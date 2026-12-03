@@ -485,9 +485,9 @@ if (fs.existsSync(WEB_DIR)) {
       selectedLocation = {
         lat,
         lon,
-        ar: `${matchedState.ar}، ${countryObj.ar}`,
-        fr: `${matchedState.fr}, ${countryObj.fr}`,
-        en: `${matchedState.en}, ${countryObj.en}`
+        ar: matchedState.ar + "، " + countryObj.ar,
+        fr: matchedState.fr + ", " + countryObj.fr,
+        en: matchedState.en + ", " + countryObj.en
       };
 
       if (typeof persistState === "function") persistState();
