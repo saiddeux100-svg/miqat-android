@@ -1,3 +1,13 @@
+/**
+ * install-miqat-v3.mjs
+ * سكربت تنصيب تلقائي شامل لتطبيق ميقات (الإصدار v3):
+ * - يركّب الـ 5 Widgets الجديدة (بدون خانات ولا إطارات، مع شريط ملون متناسق للصلاة القادمة فقط).
+ * - يزيل الويدجت القديم المعطّل من AndroidManifest ويحوّل أي تحديث قديم نحو الـ 5 Widgets الجديدة.
+ * - يركّب إضافتي MiqatAudioPlugin (5 أذانات + تحميل صوت من الهاتف + رنات الهاتف)
+ *   و MiqatLocationPlugin (إذن الموقع -> تشغيل GPS -> تحديث البلد والمدينة تلقائياً).
+ * - يحافظ على MiqatNativePlugin وجدولة الأذان في الخلفية ويسجل الإضافات الثلاث في MainActivity.
+ * - يربط واجهة www/index.html تلقائياً دون أي تعديل يدوي على ملف index.html!
+ */
 import fs from "fs";
 import path from "path";
 
@@ -23,10 +33,12 @@ function copyRecursive(srcDir, destDir) {
   }
 }
 
+// ---------- 1) نسخ ملفات الموارد والـ Java من miqat_v3 ----------
 console.log("==> 1) نسخ موارد الـ 5 Widgets وملفات Java...");
 copyRecursive(path.join(SRC, "res"), path.join(ANDROID_MAIN, "res"));
 copyRecursive(path.join(SRC, "java"), path.join(ANDROID_MAIN, "java"));
 
+// ---------- 2) ضمان قراءة الـ 5 Widgets من المخزنين (MiqatPrayerPrefs + miqat_prayer_prefs) ----------
 const baseWidgetPath = path.join(JAVA_PKG_DIR, "BasePrayerWidgetProvider.java");
 if (fs.existsSync(baseWidgetPath)) {
   let bw = fs.readFileSync(baseWidgetPath, "utf8");
@@ -64,6 +76,8 @@ if (fs.existsSync(baseWidgetPath)) {
   }
 }
 
+
+// ---------- 2.5) ضمان نسخة نظيفة من MiqatLocationPlugin بدون مكتبات GMS خارجية ----------
 const locPluginPath = path.join(JAVA_PKG_DIR, "MiqatLocationPlugin.java");
 if (!fs.existsSync(locPluginPath) || fs.readFileSync(locPluginPath, "utf8").includes("com.google.android.gms")) {
   console.log("==> تصحيح MiqatLocationPlugin.java للعمل مباشرة بدون مكتبات GMS...");
@@ -78,7 +92,6 @@ import android.location.Geocoder;
 import android.location.Location;
 import android.location.LocationListener;
 import android.location.LocationManager;
-import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
@@ -284,6 +297,7 @@ public class MiqatLocationPlugin extends Plugin {
 `, "utf8");
 }
 
+// ---------- 3) تحويل PrayerWidgetProvider القديم ليحدّث الـ 5 Widgets الجديدة ----------
 const oldWidgetJava = path.join(JAVA_PKG_DIR, "PrayerWidgetProvider.java");
 fs.mkdirSync(JAVA_PKG_DIR, { recursive: true });
 fs.writeFileSync(oldWidgetJava, `package com.miqat.app;
@@ -304,6 +318,7 @@ public class PrayerWidgetProvider extends AppWidgetProvider {
 }
 `, "utf8");
 
+// ---------- 4) تجهيز 5 أصوات أذان في res/raw/ (MP3 إن وُجدت في adhans/ وإلا نغمات WAV مميزة) ----------
 console.log("==> 2) تجهيز ملفات الأذان الـ 5 في res/raw/...");
 const rawDir = path.join(ANDROID_MAIN, "res/raw");
 fs.mkdirSync(rawDir, { recursive: true });
@@ -363,8 +378,10 @@ for (const v of adhanVoices) {
   }
 }
 
+// ---------- 5) لا حاجة لمكتبات GMS خارجية (الموقع يعمل مباشرة بنظام أندرويد الأصلي) ----------
 console.log("==> 3) جاهز بدون مكتبات خارجية إضافية...");
 
+// ---------- 6) تسجيل الإضافات الثلاث في MainActivity.java ----------
 console.log("==> 4) تسجيل الإضافات (MiqatNative + MiqatAudio + MiqatLocation) في MainActivity.java...");
 const hasLegacyNative = fs.existsSync(path.join(JAVA_PKG_DIR, "MiqatNativePlugin.java"));
 const mainActivityCode = `package com.miqat.app;
@@ -384,6 +401,7 @@ public class MainActivity extends BridgeActivity {
 `;
 fs.writeFileSync(MAIN_ACTIVITY, mainActivityCode, "utf8");
 
+// ---------- 7) تحديث AndroidManifest.xml (الأذونات + استبدال الويدجت القديم بالـ 5 Widgets الجديدة) ----------
 console.log("==> 5) تحديث AndroidManifest.xml...");
 if (fs.existsSync(MANIFEST)) {
   let xml = fs.readFileSync(MANIFEST, "utf8");
@@ -401,6 +419,7 @@ if (fs.existsSync(MANIFEST)) {
     }
   }
 
+  // إزالة الويدجت القديم المعطّل من قائمة الويدجت في الهاتف
   xml = xml.replace(/<receiver[^>]*android:name="[^"]*PrayerWidgetProvider"[\s\S]*?<\/receiver>\s*/g, "");
 
   const widgetsBlock = `
@@ -432,6 +451,7 @@ if (fs.existsSync(MANIFEST)) {
   fs.writeFileSync(MANIFEST, xml, "utf8");
 }
 
+// ---------- 8) حقن الجسر والواجهة المحدّثة تلقائياً داخل www/index.html ----------
 console.log("==> 6) ربط واجهة الأذان والـ GPS والـ 5 Widgets داخل www/index.html تلقائياً...");
 const bridgeSrc = path.join(SRC, "web/miqat-native-bridge.js");
 if (fs.existsSync(WEB_DIR)) {
@@ -439,12 +459,19 @@ if (fs.existsSync(WEB_DIR)) {
     fs.copyFileSync(bridgeSrc, path.join(WEB_DIR, "miqat-native-bridge.js"));
   }
 
-  const runtimeJs = `
+  const runtimeJs = `/**
+ * miqat-v3-runtime.js
+ * يربط واجهة تطبيق ميقات تلقائياً بـ:
+ * 1) 5 أصوات أذان مجانية + تحميل صوت من الهاتف + اختيار رنة من رنات الهاتف
+ * 2) زر GPS: طلب إذن الموقع -> نافذة تشغيل GPS -> تحديث البلد والمدينة أوتوماتيكياً
+ * 3) مزامنة فورية للـ 5 Widgets الجديدة
+ */
 (function () {
   function initMiqatV3() {
     if (!window.MiqatNative) return;
     const M = window.MiqatNative;
 
+    // 1) تحديث قائمة الأصوات إلى 5 أذانات مجانية + ملف من الهاتف + رنة من الهاتف + صامت
     if (typeof SOUND_CATALOG !== "undefined" && Array.isArray(SOUND_CATALOG)) {
       SOUND_CATALOG.splice(0, SOUND_CATALOG.length,
         { id: "adhan_makkah",   ar: "أذان المسجد الحرام (مكة المكرمة)",     fr: "Adhan La Mecque (Masjid al-Haram)", en: "Makkah Adhan (Al-Haram)",     type: "preset", notes: [[293.66,.65,.08],[311.13,.6,.08],[369.99,.8,.1],[392,.9,.1]] },
@@ -458,10 +485,12 @@ if (fs.existsSync(WEB_DIR)) {
       );
     }
 
+    // حفظ مسار الصوت المخصص / الرنة في localStorage
     let savedNativeSound = JSON.parse(localStorage.getItem("miqat_v3_sound") || "null") || {
       type: "preset", value: "adhan_makkah", title: "أذان المسجد الحرام (مكة المكرمة)"
     };
 
+    // 2) إضافة زر "اختيار رنة من رنات الهاتف" داخل نافذة الأصوات #soundModal
     const soundModal = document.getElementById("soundModal");
     if (soundModal && !document.getElementById("pickRingtoneNativeBtn")) {
       const uploadBox = soundModal.querySelector(".upload-box");
@@ -507,6 +536,7 @@ if (fs.existsSync(WEB_DIR)) {
           }
         });
 
+        // داخل التطبيق الأصلي: زر التحميل يفتح متصفح ملفات الصوت الأصلي مع إذن دائم
         if (M.isNative) {
           uploadBox.addEventListener("click", async (ev) => {
             ev.preventDefault();
@@ -539,6 +569,7 @@ if (fs.existsSync(WEB_DIR)) {
       }
     }
 
+    // 3) ترقية تشغيل وإيقاف المعاينة الصوتية لاستخدام MiqatAudioPlugin
     const origPlay = window.playSoundById;
     const origStop = window.stopSoundPlayback;
 
@@ -575,6 +606,7 @@ if (fs.existsSync(WEB_DIR)) {
       if (typeof origPlay === "function") origPlay(soundId);
     };
 
+    // 4) ترقية مزامنة الـ 5 Widgets الجديدة تلقائياً عند كل تحديث لمواقيت الصلاة
     const origSync = window.syncNativePrayerBridge;
     window.syncNativePrayerBridge = function (timings) {
       if (typeof origSync === "function") origSync(timings);
@@ -598,7 +630,8 @@ if (fs.existsSync(WEB_DIR)) {
       } catch (_) {}
     };
 
-    function normAr(s) {
+    // 5) ترقية الـ GPS: إذن الموقع من الهاتف -> شاشة تشغيل GPS -> تحديث البلد والمدينة أوتوماتيكياً
+    function normLoc(s) {
       return String(s || "").trim().toLowerCase()
         .replace(/[أإآ]/g, "ا").replace(/ة/g, "ه").replace(/ى/g, "ي").replace(/^ال/, "");
     }
@@ -611,12 +644,16 @@ if (fs.existsSync(WEB_DIR)) {
       const countryName = (res.country || "").trim();
       const cityName = (res.city || res.state || "").trim();
 
-      let countryObj = LOCATIONS_DATA.find(c => code && c.code === code);
+      let countryObj = null;
+      if (code) {
+        countryObj = LOCATIONS_DATA.find(c => String(c.code || "").toUpperCase() === code);
+      }
       if (!countryObj && countryName) {
-        const nc = normAr(countryName);
+        const nc = normLoc(countryName);
         countryObj = LOCATIONS_DATA.find(c =>
-          normAr(c.ar).includes(nc) || nc.includes(normAr(c.ar)) ||
-          normAr(c.en).includes(nc) || normAr(c.fr).includes(nc)
+          normLoc(c.ar).includes(nc) || nc.includes(normLoc(c.ar)) ||
+          normLoc(c.en).includes(nc) || nc.includes(normLoc(c.en)) ||
+          normLoc(c.fr).includes(nc) || nc.includes(normLoc(c.fr))
         );
       }
       if (!countryObj) {
@@ -631,44 +668,73 @@ if (fs.existsSync(WEB_DIR)) {
         LOCATIONS_DATA.unshift(countryObj);
       }
 
-      selectedCountryCode = countryObj.code;
-      if (countryObj.defaultMethod) {
+      if (typeof selectedCountryCode !== "undefined") {
+        selectedCountryCode = countryObj.code;
+      }
+      if (countryObj.defaultMethod && typeof authorityMethod !== "undefined") {
         authorityMethod = countryObj.defaultMethod;
         const authEl = document.getElementById("authoritySelect");
         if (authEl) authEl.value = authorityMethod;
       }
 
-      let matchedState = null;
-      if (cityName) {
-        const nt = normAr(cityName);
-        matchedState = countryObj.states.find(st =>
-          normAr(st.ar).includes(nt) || nt.includes(normAr(st.ar)) ||
-          normAr(st.fr).includes(nt) || normAr(st.en).includes(nt)
+      let matchedIdx = -1;
+      if (cityName && Array.isArray(countryObj.states)) {
+        const nt = normLoc(cityName);
+        matchedIdx = countryObj.states.findIndex(st =>
+          normLoc(st.ar).includes(nt) || nt.includes(normLoc(st.ar)) ||
+          normLoc(st.fr).includes(nt) || nt.includes(normLoc(st.fr)) ||
+          normLoc(st.en).includes(nt) || nt.includes(normLoc(st.en))
         );
       }
-      if (!matchedState) {
+
+      let matchedState = null;
+      if (matchedIdx >= 0) {
+        matchedState = countryObj.states[matchedIdx];
+        matchedState.lat = lat;
+        matchedState.lon = lon;
+      } else {
         const label = cityName || countryObj.ar;
         const existingGpsIdx = countryObj.states.findIndex(st => st.__gps);
         const gpsState = { lat, lon, ar: label, fr: label, en: label, __gps: true };
-        if (existingGpsIdx >= 0) countryObj.states[existingGpsIdx] = gpsState;
-        else countryObj.states.unshift(gpsState);
+        if (existingGpsIdx >= 0) {
+          countryObj.states[existingGpsIdx] = gpsState;
+          matchedIdx = existingGpsIdx;
+        } else {
+          countryObj.states.unshift(gpsState);
+          matchedIdx = 0;
+        }
         matchedState = gpsState;
-      } else {
-        matchedState.lat = lat;
-        matchedState.lon = lon;
       }
 
-      selectedLocation = {
-        lat,
-        lon,
-        ar: matchedState.ar + "، " + countryObj.ar,
-        fr: matchedState.fr + ", " + countryObj.fr,
-        en: matchedState.en + ", " + countryObj.en
-      };
+      const arFull = matchedState.ar + "، " + countryObj.ar;
+      const frFull = matchedState.fr + ", " + countryObj.fr;
+      const enFull = matchedState.en + ", " + countryObj.en;
+
+      if (typeof selectedLocation !== "undefined") {
+        selectedLocation = { lat, lon, ar: arFull, fr: frFull, en: enFull };
+      }
 
       if (typeof persistState === "function") persistState();
-      if (typeof applyLanguageUI === "function") applyLanguageUI();
-      if (typeof fetchAndRenderTimings === "function") fetchAndRenderTimings();
+      if (typeof populateCountryAndStateSelectors === "function") {
+        populateCountryAndStateSelectors();
+      }
+      const cSel = document.getElementById("countrySelect");
+      if (cSel) {
+        cSel.value = countryObj.code;
+        cSel.dispatchEvent(new Event("change", { bubbles: true }));
+      }
+      setTimeout(() => {
+        const sSel = document.getElementById("stateSelect");
+        if (sSel && matchedIdx >= 0) {
+          sSel.value = String(matchedIdx);
+        }
+        if (typeof selectedLocation !== "undefined") {
+          selectedLocation = { lat, lon, ar: arFull, fr: frFull, en: enFull };
+        }
+        if (typeof persistState === "function") persistState();
+        if (typeof applyLanguageUI === "function") applyLanguageUI();
+        if (typeof fetchAndRenderTimings === "function") fetchAndRenderTimings();
+      }, 40);
     }
 
     async function runFullNativeGps(actionType) {
@@ -723,6 +789,7 @@ if (fs.existsSync(WEB_DIR)) {
       });
     }
 
+    // مزامنة أولية للويدجت إن كانت المواقيت محسوبة بالفعل
     if (typeof baseTimings !== "undefined" && baseTimings) {
       window.syncNativePrayerBridge(baseTimings);
     }
@@ -736,402 +803,26 @@ if (fs.existsSync(WEB_DIR)) {
 })();
 `;
 
-  const offsetUpgradeJs = `
-(function () {
-  const OFFSET_STORAGE_KEY = "miqat_prayer_offsets_v1";
-  const OFFSET_MIN = -30;
-  const OFFSET_MAX = 30;
-
-  let prayerOffsets = loadOffsets();
-  let draftOffsets = { ...prayerOffsets };
-  let isEditingOffsets = false;
-  let dustDismissTimer = null;
-
-  function loadOffsets() {
-    try {
-      const raw = JSON.parse(localStorage.getItem(OFFSET_STORAGE_KEY) || "{}");
-      const out = { Fajr: 0, Sunrise: 0, Dhuhr: 0, Asr: 0, Maghrib: 0, Isha: 0 };
-      Object.keys(out).forEach((k) => {
-        const v = Number(raw && raw[k]);
-        if (!Number.isNaN(v)) out[k] = Math.max(OFFSET_MIN, Math.min(OFFSET_MAX, Math.round(v)));
-      });
-      return out;
-    } catch (_) {
-      return { Fajr: 0, Sunrise: 0, Dhuhr: 0, Asr: 0, Maghrib: 0, Isha: 0 };
+  fs.writeFileSync(path.join(WEB_DIR, "miqat-v3-runtime.js"), runtimeJs, "utf8");
+  fs.writeFileSync(path.join(WEB_DIR, "miqat-offset-dust.js"), '\n(function () {\n  const OFFSET_KEY = "miqat_prayer_offsets_v1";\n  const MIN_OFFSET = -30;\n  const MAX_OFFSET = 30;\n\n  let savedOffsets = loadSavedOffsets();\n  let draftOffsets = { ...savedOffsets };\n  let editMode = false;\n  let rawSourceTimings = null;\n  let dustTimer = null;\n\n  function loadSavedOffsets() {\n    try {\n      const parsed = JSON.parse(localStorage.getItem(OFFSET_KEY) || "{}");\n      const base = { Fajr: 0, Sunrise: 0, Dhuhr: 0, Asr: 0, Maghrib: 0, Isha: 0 };\n      Object.keys(base).forEach((k) => {\n        const val = Number(parsed && parsed[k]);\n        if (!Number.isNaN(val)) {\n          base[k] = Math.max(MIN_OFFSET, Math.min(MAX_OFFSET, Math.round(val)));\n        }\n      });\n      return base;\n    } catch (_) {\n      return { Fajr: 0, Sunrise: 0, Dhuhr: 0, Asr: 0, Maghrib: 0, Isha: 0 };\n    }\n  }\n\n  function persistOffsets(mapObj) {\n    try {\n      localStorage.setItem(OFFSET_KEY, JSON.stringify(mapObj));\n    } catch (_) {}\n  }\n\n  function fmtSigned(num) {\n    const n = Number(num) || 0;\n    return n > 0 ? "+" + n : String(n);\n  }\n\n  function addMinutesToClock(timeStr, deltaMin) {\n    const clean = String(timeStr || "00:00").trim().split(" ")[0];\n    const parts = clean.split(":");\n    const hh = Number(parts[0]);\n    const mm = Number(parts[1]);\n    if (Number.isNaN(hh) || Number.isNaN(mm)) return clean;\n    const total = (((hh * 60 + mm + (Number(deltaMin) || 0)) % 1440) + 1440) % 1440;\n    const outH = String(Math.floor(total / 60)).padStart(2, "0");\n    const outM = String(total % 60).padStart(2, "0");\n    return outH + ":" + outM;\n  }\n\n  function buildShiftedTimings(source, mapObj) {\n    if (!source) return source;\n    const out = { ...source };\n    Object.keys(mapObj).forEach((key) => {\n      const delta = Number(mapObj[key]) || 0;\n      if (out[key]) {\n        const extra = String(out[key]).includes(" ") ? " " + String(out[key]).split(" ").slice(1).join(" ") : "";\n        out[key] = addMinutesToClock(out[key], delta) + extra;\n      }\n    });\n    return out;\n  }\n\n  function injectOffsetCss() {\n    if (document.getElementById("mqOffsetFeatureCss")) return;\n    const style = document.createElement("style");\n    style.id = "mqOffsetFeatureCss";\n    style.textContent = `\n      #pagePrayers {\n        padding-bottom: 122px;\n      }\n      #pagePrayers .top-header {\n        gap: 5px;\n      }\n      #pagePrayers .prayers-stack {\n        gap: 5.5px;\n      }\n      #pagePrayers .prayer-card {\n        padding: 8px 10px;\n        gap: 6px;\n        border-radius: 13px;\n      }\n\n      .mq-actions-row {\n        margin-top: 7px;\n        display: flex;\n        align-items: center;\n        justify-content: stretch;\n        gap: 8px;\n      }\n      .mq-btn-main,\n      .mq-btn-cancel {\n        flex: 1;\n        min-width: 0;\n        border-radius: 12px;\n        padding: 8.5px 10px;\n        font-size: 0.8rem;\n        font-weight: 700;\n        cursor: pointer;\n        backdrop-filter: blur(10px);\n        -webkit-backdrop-filter: blur(10px);\n        transition: transform 0.14s ease, opacity 0.18s ease, background 0.18s ease;\n        white-space: nowrap;\n      }\n      .mq-btn-main:active,\n      .mq-btn-cancel:active {\n        transform: scale(0.97);\n      }\n      .mq-btn-main {\n        background: var(--card);\n        color: #ffffff;\n        border: 1px solid rgba(255, 255, 255, 0.24);\n      }\n      .mq-btn-main.save-mode {\n        background: rgba(16, 185, 129, 0.26);\n        border-color: rgba(110, 231, 183, 0.65);\n        color: #ecfdf5;\n      }\n      .mq-btn-cancel {\n        background: rgba(15, 23, 42, 0.75);\n        border: 1px solid rgba(248, 113, 113, 0.5);\n        color: #fecaca;\n      }\n\n      .mq-edit-group {\n        display: inline-flex;\n        align-items: center;\n        gap: 3px;\n        flex-shrink: 0;\n        direction: ltr;\n      }\n      .mq-pm-btn {\n        width: 22px;\n        height: 24px;\n        border-radius: 6px;\n        border: 0.8px solid rgba(255, 255, 255, 0.25);\n        background: var(--card);\n        color: #ffffff;\n        font-size: 0.88rem;\n        font-weight: 300;\n        line-height: 1;\n        padding: 0;\n        display: inline-flex;\n        align-items: center;\n        justify-content: center;\n        cursor: pointer;\n      }\n      .mq-pm-btn:active {\n        transform: scale(0.92);\n      }\n      .mq-val-box {\n        min-width: 30px;\n        height: 24px;\n        padding: 0 5px;\n        border-radius: 6px;\n        border: 0.8px solid rgba(255, 255, 255, 0.34);\n        background: var(--card);\n        color: #ffffff;\n        font-size: 0.74rem;\n        font-weight: 300;\n        font-variant-numeric: tabular-nums;\n        display: inline-flex;\n        align-items: center;\n        justify-content: center;\n        user-select: none;\n      }\n      .mq-val-box.saved-only {\n        min-width: 24px;\n        height: 20px;\n        padding: 0 4px;\n        font-size: 0.68rem;\n        font-weight: 400;\n        border-color: rgba(255, 224, 102, 0.55);\n        color: #ffe082;\n        cursor: pointer;\n      }\n\n      .mq-dust-overlay {\n        position: fixed;\n        inset: 0;\n        z-index: 240;\n        background: rgba(2, 6, 23, 0.52);\n        backdrop-filter: blur(4px);\n        -webkit-backdrop-filter: blur(4px);\n        display: none;\n        align-items: center;\n        justify-content: center;\n        padding: 18px;\n      }\n      .mq-dust-overlay.open {\n        display: flex;\n      }\n      .mq-dust-panel {\n        position: relative;\n        width: 100%;\n        max-width: 325px;\n        background: rgba(15, 23, 42, 0.95);\n        border: 1px solid rgba(255, 255, 255, 0.16);\n        border-radius: 18px;\n        padding: 18px 16px 15px;\n        color: #f8fafc;\n        box-shadow: 0 18px 42px rgba(0, 0, 0, 0.55);\n        text-align: center;\n        overflow: visible;\n        animation: mqPanelIn 0.24s cubic-bezier(0.16, 1, 0.3, 1) forwards;\n      }\n      @keyframes mqPanelIn {\n        0% { opacity: 0; transform: scale(0.92) translateY(8px); filter: blur(6px); }\n        100% { opacity: 1; transform: scale(1) translateY(0); filter: blur(0); }\n      }\n      .mq-dust-panel.dust-vanish {\n        animation: mqDustVanish 0.72s cubic-bezier(0.22, 1, 0.36, 1) forwards;\n        pointer-events: none;\n      }\n      @keyframes mqDustVanish {\n        0% { opacity: 1; transform: scale(1) translateY(0); filter: blur(0px); }\n        45% { opacity: 0.72; transform: scale(1.03) translateY(-4px); filter: blur(3.5px); }\n        100% { opacity: 0; transform: scale(1.14) translateY(-18px); filter: blur(14px); }\n      }\n      .mq-dust-title {\n        font-size: 0.94rem;\n        font-weight: 700;\n        color: #ffe082;\n        margin-bottom: 6px;\n      }\n      .mq-dust-desc {\n        font-size: 0.79rem;\n        font-weight: 300;\n        color: #cbd5e1;\n        line-height: 1.5;\n        margin-bottom: 14px;\n      }\n      .mq-dust-btns {\n        display: flex;\n        gap: 8px;\n      }\n      .mq-dust-action {\n        flex: 1;\n        padding: 9px 10px;\n        border-radius: 11px;\n        border: 1px solid rgba(255, 255, 255, 0.16);\n        font-size: 0.79rem;\n        font-weight: 700;\n        cursor: pointer;\n      }\n      .mq-dust-action.yes {\n        background: rgba(239, 68, 68, 0.25);\n        border-color: rgba(248, 113, 113, 0.55);\n        color: #fecaca;\n      }\n      .mq-dust-action.no {\n        background: rgba(255, 255, 255, 0.08);\n        color: #f8fafc;\n      }\n      .mq-dust-speck {\n        position: absolute;\n        border-radius: 50%;\n        pointer-events: none;\n        background: rgba(255, 255, 255, 0.88);\n        box-shadow: 0 0 6px rgba(255, 242, 198, 0.7);\n        animation: mqSpeckDrift var(--dur, 680ms) ease-out forwards;\n      }\n      @keyframes mqSpeckDrift {\n        0% { opacity: 0.95; transform: translate(0, 0) scale(1); }\n        100% { opacity: 0; transform: translate(var(--tx, 20px), var(--ty, -32px)) scale(0.15); }\n      }\n    `;\n    document.head.appendChild(style);\n  }\n\n  function createDustDialog() {\n    if (document.getElementById("mqDustDialog")) return;\n    const wrap = document.createElement("div");\n    wrap.id = "mqDustDialog";\n    wrap.className = "mq-dust-overlay";\n    wrap.setAttribute("role", "dialog");\n    wrap.setAttribute("aria-modal", "true");\n    wrap.innerHTML = `\n      <div class="mq-dust-panel" id="mqDustPanel">\n        <div class="mq-dust-title">تأكيد إلغاء التعديلات</div>\n        <div class="mq-dust-desc">هل تريد إلغاء جميع تعديلات الدقائق وإرجاع مواقيت الصلاة إلى أصلها؟</div>\n        <div class="mq-dust-btns">\n          <button type="button" class="mq-dust-action yes" id="mqDustYesBtn">إلغاء التعديلات</button>\n          <button type="button" class="mq-dust-action no" id="mqDustNoBtn">تراجع</button>\n        </div>\n      </div>\n    `;\n    document.body.appendChild(wrap);\n\n    document.getElementById("mqDustNoBtn").addEventListener("click", () => {\n      wrap.classList.remove("open");\n    });\n\n    document.getElementById("mqDustYesBtn").addEventListener("click", () => {\n      const panel = document.getElementById("mqDustPanel");\n      emitDustSpecks(panel);\n      if (panel) panel.classList.add("dust-vanish");\n      clearTimeout(dustTimer);\n      dustTimer = setTimeout(() => {\n        wrap.classList.remove("open");\n        if (panel) panel.classList.remove("dust-vanish");\n        savedOffsets = { Fajr: 0, Sunrise: 0, Dhuhr: 0, Asr: 0, Maghrib: 0, Isha: 0 };\n        draftOffsets = { ...savedOffsets };\n        editMode = false;\n        persistOffsets(savedOffsets);\n        redrawList();\n      }, 720);\n    });\n  }\n\n  function emitDustSpecks(panelEl) {\n    if (!panelEl) return;\n    panelEl.querySelectorAll(".mq-dust-speck").forEach((n) => n.remove());\n    const rect = panelEl.getBoundingClientRect();\n    for (let i = 0; i < 44; i++) {\n      const speck = document.createElement("span");\n      speck.className = "mq-dust-speck";\n      const sz = 2 + Math.random() * 3.5;\n      speck.style.width = sz + "px";\n      speck.style.height = sz + "px";\n      speck.style.left = (Math.random() * rect.width) + "px";\n      speck.style.top = (Math.random() * rect.height) + "px";\n      speck.style.opacity = String(0.55 + Math.random() * 0.45);\n      speck.style.setProperty("--tx", ((Math.random() - 0.5) * 95).toFixed(1) + "px");\n      speck.style.setProperty("--ty", (-20 - Math.random() * 58).toFixed(1) + "px");\n      speck.style.setProperty("--dur", Math.round(520 + Math.random() * 240) + "ms");\n      panelEl.appendChild(speck);\n    }\n  }\n\n  function renderActionButtons() {\n    const stack = document.getElementById("prayersStack");\n    if (!stack) return;\n    let bar = document.getElementById("mqOffsetActionsRow");\n    if (!bar) {\n      bar = document.createElement("div");\n      bar.id = "mqOffsetActionsRow";\n      bar.className = "mq-actions-row";\n      stack.insertAdjacentElement("afterend", bar);\n    }\n    bar.innerHTML = "";\n\n    if (!editMode) {\n      const editBtn = document.createElement("button");\n      editBtn.type = "button";\n      editBtn.className = "mq-btn-main";\n      editBtn.textContent = "تعديل مواقيت الصلاة";\n      editBtn.addEventListener("click", () => {\n        draftOffsets = { ...savedOffsets };\n        editMode = true;\n        redrawList();\n      });\n      bar.appendChild(editBtn);\n    } else {\n      const saveBtn = document.createElement("button");\n      saveBtn.type = "button";\n      saveBtn.className = "mq-btn-main save-mode";\n      saveBtn.textContent = "حفظ التعديلات";\n      saveBtn.addEventListener("click", () => {\n        savedOffsets = { ...draftOffsets };\n        editMode = false;\n        persistOffsets(savedOffsets);\n        redrawList();\n      });\n\n      const cancelBtn = document.createElement("button");\n      cancelBtn.type = "button";\n      cancelBtn.className = "mq-btn-cancel";\n      cancelBtn.textContent = "إلغاء التعديلات";\n      cancelBtn.addEventListener("click", () => {\n        createDustDialog();\n        const wrap = document.getElementById("mqDustDialog");\n        const panel = document.getElementById("mqDustPanel");\n        if (panel) panel.classList.remove("dust-vanish");\n        if (wrap) wrap.classList.add("open");\n      });\n\n      bar.appendChild(saveBtn);\n      bar.appendChild(cancelBtn);\n    }\n  }\n\n  function attachControlsToCards() {\n    const stack = document.getElementById("prayersStack");\n    if (!stack || typeof PRAYERS === "undefined") return;\n    const cards = stack.querySelectorAll(".prayer-card");\n\n    cards.forEach((card, idx) => {\n      const p = PRAYERS[idx];\n      if (!p) return;\n      const right = card.querySelector(".p-right");\n      const clockEl = right ? right.querySelector(".p-clock") : null;\n      if (!right || !clockEl) return;\n\n      right.querySelectorAll(".mq-edit-group, .mq-val-box").forEach((n) => n.remove());\n\n      const curVal = editMode ? (Number(draftOffsets[p.key]) || 0) : (Number(savedOffsets[p.key]) || 0);\n\n      if (editMode) {\n        const grp = document.createElement("div");\n        grp.className = "mq-edit-group";\n\n        const plusBtn = document.createElement("button");\n        plusBtn.type = "button";\n        plusBtn.className = "mq-pm-btn";\n        plusBtn.textContent = "+";\n        plusBtn.setAttribute("aria-label", "زيادة دقيقة");\n\n        const valBox = document.createElement("span");\n        valBox.className = "mq-val-box";\n        valBox.textContent = fmtSigned(curVal);\n\n        const minusBtn = document.createElement("button");\n        minusBtn.type = "button";\n        minusBtn.className = "mq-pm-btn";\n        minusBtn.textContent = "-";\n        minusBtn.setAttribute("aria-label", "إنقاص دقيقة");\n\n        const refreshRowTime = () => {\n          const v = Number(draftOffsets[p.key]) || 0;\n          valBox.textContent = fmtSigned(v);\n          if (rawSourceTimings && rawSourceTimings[p.key]) {\n            clockEl.textContent = addMinutesToClock(rawSourceTimings[p.key], v);\n          }\n        };\n\n        plusBtn.addEventListener("click", (ev) => {\n          ev.stopPropagation();\n          const v = Number(draftOffsets[p.key]) || 0;\n          draftOffsets[p.key] = Math.min(MAX_OFFSET, v + 1);\n          refreshRowTime();\n        });\n\n        minusBtn.addEventListener("click", (ev) => {\n          ev.stopPropagation();\n          const v = Number(draftOffsets[p.key]) || 0;\n          draftOffsets[p.key] = Math.max(MIN_OFFSET, v - 1);\n          refreshRowTime();\n        });\n\n        grp.appendChild(plusBtn);\n        grp.appendChild(valBox);\n        grp.appendChild(minusBtn);\n        right.insertBefore(grp, clockEl);\n      } else if (curVal !== 0) {\n        const badge = document.createElement("span");\n        badge.className = "mq-val-box saved-only";\n        badge.textContent = fmtSigned(curVal);\n        badge.addEventListener("click", (ev) => {\n          ev.stopPropagation();\n          draftOffsets = { ...savedOffsets };\n          editMode = true;\n          redrawList();\n        });\n        right.insertBefore(badge, clockEl);\n      }\n    });\n\n    renderActionButtons();\n  }\n\n  let busyRedraw = false;\n  function redrawList() {\n    if (busyRedraw) return;\n    busyRedraw = true;\n    try {\n      const srcTimings = rawSourceTimings || (typeof baseTimings !== "undefined" ? baseTimings : null);\n      if (srcTimings && typeof origRenderPrayers === "function") {\n        const activeMap = editMode ? draftOffsets : savedOffsets;\n        origRenderPrayers(buildShiftedTimings(srcTimings, activeMap));\n        if (typeof baseTimings !== "undefined") {\n          baseTimings = srcTimings;\n        }\n        attachControlsToCards();\n      } else {\n        attachControlsToCards();\n      }\n    } finally {\n      busyRedraw = false;\n    }\n  }\n\n  const origRenderPrayers = window.renderPrayersList;\n  if (typeof origRenderPrayers === "function") {\n    window.renderPrayersList = function (timings) {\n      if (busyRedraw) {\n        origRenderPrayers(timings);\n        attachControlsToCards();\n        return;\n      }\n      if (timings) {\n        rawSourceTimings = { ...timings };\n      }\n      busyRedraw = true;\n      try {\n        const activeMap = editMode ? draftOffsets : savedOffsets;\n        const shifted = buildShiftedTimings(rawSourceTimings, activeMap);\n        origRenderPrayers(shifted);\n        if (typeof baseTimings !== "undefined" && rawSourceTimings) {\n          baseTimings = rawSourceTimings;\n        }\n        attachControlsToCards();\n      } finally {\n        busyRedraw = false;\n      }\n    };\n  }\n\n  injectOffsetCss();\n  createDustDialog();\n  if (document.readyState === "loading") {\n    document.addEventListener("DOMContentLoaded", redrawList);\n  } else {\n    redrawList();\n  }\n})();\n', "utf8");
+  const idxOffsetPath = path.join(WEB_DIR, "index.html");
+  if (fs.existsSync(idxOffsetPath)) {
+    let idxHtml = fs.readFileSync(idxOffsetPath, "utf8");
+    if (!idxHtml.includes("miqat-offset-dust.js")) {
+      idxHtml = idxHtml.replace("</body>", '\n<script src="./miqat-offset-dust.js"></script>\n</body>');
+      fs.writeFileSync(idxOffsetPath, idxHtml, "utf8");
     }
   }
 
-  function saveOffsets(obj) {
-    localStorage.setItem(OFFSET_STORAGE_KEY, JSON.stringify(obj));
-  }
-
-  function formatSignedOffset(val) {
-    const n = Number(val) || 0;
-    if (n > 0) return "+" + n;
-    return String(n);
-  }
-
-  function shiftClockString(clockStr, deltaMin) {
-    const clean = String(clockStr || "00:00").trim().split(" ")[0];
-    const parts = clean.split(":");
-    const h = Number(parts[0]);
-    const m = Number(parts[1]);
-    if (Number.isNaN(h) || Number.isNaN(m)) return clean;
-    const total = (((h * 60 + m + (Number(deltaMin) || 0)) % 1440) + 1440) % 1440;
-    const nh = String(Math.floor(total / 60)).padStart(2, "0");
-    const nm = String(total % 60).padStart(2, "0");
-    return nh + ":" + nm;
-  }
-
-  function applyOffsetsToTimings(rawTimings) {
-    if (!rawTimings) return rawTimings;
-    const out = { ...rawTimings };
-    Object.keys(prayerOffsets).forEach((key) => {
-      const delta = Number(prayerOffsets[key]) || 0;
-      if (out[key] && delta !== 0) {
-        const suffix = String(out[key]).includes(" ") ? " " + String(out[key]).split(" ").slice(1).join(" ") : "";
-        out[key] = shiftClockString(out[key], delta) + suffix;
-      }
-    });
-    return out;
-  }
-
-  function injectOffsetStyles() {
-    if (document.getElementById("miqatOffsetStyles")) return;
-    const st = document.createElement("style");
-    st.id = "miqatOffsetStyles";
-    st.textContent = \`
-      #pagePrayers { padding-bottom: 128px; }
-      #pagePrayers .top-header { gap: 6px; }
-      #pagePrayers .prayers-stack { gap: 6px; }
-      #pagePrayers .prayer-card { padding: 8.5px 10px; gap: 6px; border-radius: 13px; }
-      .mq-offset-bar { margin-top: 8px; display: flex; align-items: center; justify-content: center; gap: 8px; }
-      .mq-offset-main-btn, .mq-offset-cancel-btn {
-        border: 1px solid var(--bdr); border-radius: 12px; padding: 9px 12px;
-        font-size: 0.82rem; font-weight: 700; cursor: pointer;
-        backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
-        transition: transform 0.14s ease, opacity 0.18s ease, background 0.18s ease; white-space: nowrap;
-      }
-      .mq-offset-main-btn:active, .mq-offset-cancel-btn:active { transform: scale(0.97); }
-      .mq-offset-main-btn { flex: 1; background: var(--card); color: #ffffff; border-color: rgba(255, 255, 255, 0.24); }
-      .mq-offset-main-btn.saving { background: rgba(0, 184, 107, 0.28); border-color: rgba(110, 231, 183, 0.65); color: #ecfdf5; }
-      .mq-offset-cancel-btn { flex: 1; background: rgba(15, 23, 42, 0.72); border-color: rgba(248, 113, 113, 0.45); color: #fecaca; }
-      .mq-offset-control { display: inline-flex; align-items: center; gap: 4px; flex-shrink: 0; direction: ltr; }
-      .mq-step-btn {
-        width: 24px; height: 26px; border-radius: 7px; border: 0.8px solid rgba(255, 255, 255, 0.26);
-        background: var(--card); color: #ffffff; font-size: 0.92rem; font-weight: 300; line-height: 1;
-        display: inline-flex; align-items: center; justify-content: center; cursor: pointer; padding: 0;
-      }
-      .mq-step-btn:active { transform: scale(0.92); }
-      .mq-offset-box {
-        min-width: 34px; height: 26px; padding: 0 6px; border-radius: 7px;
-        border: 0.8px solid rgba(255, 255, 255, 0.34); background: var(--card); color: #ffffff;
-        font-size: 0.78rem; font-weight: 300; font-variant-numeric: tabular-nums;
-        display: inline-flex; align-items: center; justify-content: center; user-select: none;
-      }
-      .mq-offset-box.saved-badge {
-        min-width: 28px; height: 22px; padding: 0 5px; font-size: 0.72rem; font-weight: 400;
-        border-color: rgba(255, 224, 102, 0.55); color: #ffe082; cursor: pointer;
-      }
-      .mq-dust-backdrop {
-        position: fixed; inset: 0; z-index: 220; background: rgba(2, 6, 23, 0.52);
-        backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px);
-        display: none; align-items: center; justify-content: center; padding: 18px;
-      }
-      .mq-dust-backdrop.open { display: flex; }
-      .mq-dust-card {
-        position: relative; width: 100%; max-width: 330px; background: rgba(15, 23, 42, 0.94);
-        border: 1px solid rgba(255, 255, 255, 0.16); border-radius: 18px; padding: 18px 16px 15px;
-        color: #f8fafc; box-shadow: 0 18px 42px rgba(0, 0, 0, 0.55); text-align: center;
-        overflow: visible; animation: mqDustAppear 0.24s cubic-bezier(0.16, 1, 0.3, 1) forwards;
-      }
-      @keyframes mqDustAppear {
-        0% { opacity: 0; transform: scale(0.92) translateY(8px); filter: blur(6px); }
-        100% { opacity: 1; transform: scale(1) translateY(0); filter: blur(0); }
-      }
-      .mq-dust-card.disintegrating {
-        animation: mqDustDisperse 0.68s cubic-bezier(0.22, 1, 0.36, 1) forwards;
-        pointer-events: none;
-      }
-      @keyframes mqDustDisperse {
-        0% { opacity: 1; transform: scale(1) translateY(0); filter: blur(0px); }
-        45% { opacity: 0.72; transform: scale(1.03) translateY(-4px); filter: blur(3px); }
-        100% { opacity: 0; transform: scale(1.12) translateY(-16px); filter: blur(13px); }
-      }
-      .mq-dust-title { font-size: 0.95rem; font-weight: 700; color: #ffe082; margin-bottom: 6px; }
-      .mq-dust-msg { font-size: 0.8rem; font-weight: 300; color: #cbd5e1; line-height: 1.5; margin-bottom: 14px; }
-      .mq-dust-actions { display: flex; gap: 8px; }
-      .mq-dust-btn {
-        flex: 1; padding: 9px 10px; border-radius: 11px; border: 1px solid rgba(255, 255, 255, 0.16);
-        font-size: 0.8rem; font-weight: 700; cursor: pointer;
-      }
-      .mq-dust-btn.confirm { background: rgba(239, 68, 68, 0.24); border-color: rgba(248, 113, 113, 0.55); color: #fecaca; }
-      .mq-dust-btn.keep { background: rgba(255, 255, 255, 0.08); color: #f8fafc; }
-      .mq-dust-particle {
-        position: absolute; border-radius: 50%; pointer-events: none;
-        background: rgba(255, 255, 255, 0.85); box-shadow: 0 0 6px rgba(255, 240, 190, 0.65);
-        animation: mqParticleFly var(--dur, 650ms) ease-out forwards;
-      }
-      @keyframes mqParticleFly {
-        0% { opacity: 0.95; transform: translate(0, 0) scale(1); }
-        100% { opacity: 0; transform: translate(var(--dx, 24px), var(--dy, -28px)) scale(0.15); }
-      }
-    \`;
-    document.head.appendChild(st);
-  }
-
-  function ensureDustModal() {
-    if (document.getElementById("mqDustConfirmModal")) return;
-    const backdrop = document.createElement("div");
-    backdrop.id = "mqDustConfirmModal";
-    backdrop.className = "mq-dust-backdrop";
-    backdrop.setAttribute("role", "dialog");
-    backdrop.setAttribute("aria-modal", "true");
-    backdrop.innerHTML = \`
-      <div class="mq-dust-card" id="mqDustCard">
-        <div class="mq-dust-title">تأكيد إلغاء التعديلات</div>
-        <div class="mq-dust-msg">هل تريد إلغاء جميع تعديلات دقائق الأذان وإرجاع المواقيت إلى أصلها؟</div>
-        <div class="mq-dust-actions">
-          <button type="button" class="mq-dust-btn confirm" id="mqDustConfirmBtn">إلغاء التعديلات</button>
-          <button type="button" class="mq-dust-btn keep" id="mqDustKeepBtn">تراجع</button>
-        </div>
-      </div>
-    \`;
-    document.body.appendChild(backdrop);
-
-    document.getElementById("mqDustKeepBtn").addEventListener("click", () => {
-      backdrop.classList.remove("open");
-    });
-
-    document.getElementById("mqDustConfirmBtn").addEventListener("click", () => {
-      spawnTelegramDust(document.getElementById("mqDustCard"));
-      document.getElementById("mqDustCard").classList.add("disintegrating");
-      clearTimeout(dustDismissTimer);
-      dustDismissTimer = setTimeout(() => {
-        backdrop.classList.remove("open");
-        const card = document.getElementById("mqDustCard");
-        if (card) card.classList.remove("disintegrating");
-        prayerOffsets = { Fajr: 0, Sunrise: 0, Dhuhr: 0, Asr: 0, Maghrib: 0, Isha: 0 };
-        draftOffsets = { ...prayerOffsets };
-        isEditingOffsets = false;
-        saveOffsets(prayerOffsets);
-        refreshPrayersWithOffsets();
-      }, 680);
-    });
-  }
-
-  function spawnTelegramDust(cardEl) {
-    if (!cardEl) return;
-    cardEl.querySelectorAll(".mq-dust-particle").forEach((n) => n.remove());
-    const rect = cardEl.getBoundingClientRect();
-    const count = 42;
-    for (let i = 0; i < count; i++) {
-      const dot = document.createElement("span");
-      dot.className = "mq-dust-particle";
-      const size = 2 + Math.random() * 3.5;
-      const x = Math.random() * rect.width;
-      const y = Math.random() * rect.height;
-      const dx = (Math.random() - 0.5) * 90;
-      const dy = -18 - Math.random() * 55;
-      const dur = 500 + Math.random() * 260;
-      dot.style.width = size + "px";
-      dot.style.height = size + "px";
-      dot.style.left = x + "px";
-      dot.style.top = y + "px";
-      dot.style.opacity = String(0.55 + Math.random() * 0.45);
-      dot.style.setProperty("--dx", dx.toFixed(1) + "px");
-      dot.style.setProperty("--dy", dy.toFixed(1) + "px");
-      dot.style.setProperty("--dur", Math.round(dur) + "ms");
-      cardEl.appendChild(dot);
-    }
-  }
-
-  function ensureBottomActionBar() {
-    const stack = document.getElementById("prayersStack");
-    if (!stack) return null;
-    let bar = document.getElementById("mqOffsetActionBar");
-    if (!bar) {
-      bar = document.createElement("div");
-      bar.id = "mqOffsetActionBar";
-      bar.className = "mq-offset-bar";
-      stack.insertAdjacentElement("afterend", bar);
-    }
-    bar.innerHTML = "";
-
-    if (!isEditingOffsets) {
-      const editBtn = document.createElement("button");
-      editBtn.type = "button";
-      editBtn.className = "mq-offset-main-btn";
-      editBtn.textContent = "تعديل مواقيت الصلاة";
-      editBtn.addEventListener("click", () => {
-        draftOffsets = { ...prayerOffsets };
-        isEditingOffsets = true;
-        refreshPrayersWithOffsets();
-      });
-      bar.appendChild(editBtn);
-    } else {
-      const saveBtn = document.createElement("button");
-      saveBtn.type = "button";
-      saveBtn.className = "mq-offset-main-btn saving";
-      saveBtn.textContent = "حفظ التعديلات";
-      saveBtn.addEventListener("click", () => {
-        prayerOffsets = { ...draftOffsets };
-        isEditingOffsets = false;
-        saveOffsets(prayerOffsets);
-        refreshPrayersWithOffsets();
-      });
-
-      const cancelBtn = document.createElement("button");
-      cancelBtn.type = "button";
-      cancelBtn.className = "mq-offset-cancel-btn";
-      cancelBtn.textContent = "إلغاء التعديلات";
-      cancelBtn.addEventListener("click", () => {
-        ensureDustModal();
-        const modal = document.getElementById("mqDustConfirmModal");
-        const card = document.getElementById("mqDustCard");
-        if (card) card.classList.remove("disintegrating");
-        if (modal) modal.classList.add("open");
-      });
-
-      bar.appendChild(saveBtn);
-      bar.appendChild(cancelBtn);
-    }
-    return bar;
-  }
-
-  function decoratePrayerCards() {
-    const stack = document.getElementById("prayersStack");
-    if (!stack || typeof PRAYERS === "undefined") return;
-    const cards = stack.querySelectorAll(".prayer-card");
-    cards.forEach((card, idx) => {
-      const p = PRAYERS[idx];
-      if (!p) return;
-      const right = card.querySelector(".p-right");
-      const clockEl = right ? right.querySelector(".p-clock") : null;
-      if (!right || !clockEl) return;
-
-      right.querySelectorAll(".mq-offset-control, .mq-offset-box").forEach((n) => n.remove());
-
-      const activeVal = isEditingOffsets ? (Number(draftOffsets[p.key]) || 0) : (Number(prayerOffsets[p.key]) || 0);
-
-      if (isEditingOffsets) {
-        const ctrl = document.createElement("div");
-        ctrl.className = "mq-offset-control";
-
-        const plusBtn = document.createElement("button");
-        plusBtn.type = "button";
-        plusBtn.className = "mq-step-btn";
-        plusBtn.textContent = "+";
-        plusBtn.setAttribute("aria-label", "زيادة دقيقة");
-
-        const box = document.createElement("span");
-        box.className = "mq-offset-box";
-        box.textContent = formatSignedOffset(activeVal);
-
-        const minusBtn = document.createElement("button");
-        minusBtn.type = "button";
-        minusBtn.className = "mq-step-btn";
-        minusBtn.textContent = "-";
-        minusBtn.setAttribute("aria-label", "إنقاص دقيقة");
-
-        const syncStepPreview = () => {
-          const curVal = Number(draftOffsets[p.key]) || 0;
-          box.textContent = formatSignedOffset(curVal);
-          if (typeof baseTimings !== "undefined" && baseTimings && baseTimings[p.key]) {
-            const rawClock = String(baseTimings[p.key]).split(" ")[0];
-            clockEl.textContent = shiftClockString(rawClock, curVal);
-          }
-        };
-
-        plusBtn.addEventListener("click", (ev) => {
-          ev.stopPropagation();
-          const cur = Number(draftOffsets[p.key]) || 0;
-          draftOffsets[p.key] = Math.min(OFFSET_MAX, cur + 1);
-          syncStepPreview();
-        });
-
-        minusBtn.addEventListener("click", (ev) => {
-          ev.stopPropagation();
-          const cur = Number(draftOffsets[p.key]) || 0;
-          draftOffsets[p.key] = Math.max(OFFSET_MIN, cur - 1);
-          syncStepPreview();
-        });
-
-        ctrl.appendChild(plusBtn);
-        ctrl.appendChild(box);
-        ctrl.appendChild(minusBtn);
-        right.insertBefore(ctrl, clockEl);
-      } else if (activeVal !== 0) {
-        const badge = document.createElement("span");
-        badge.className = "mq-offset-box saved-badge";
-        badge.textContent = formatSignedOffset(activeVal);
-        badge.addEventListener("click", (ev) => {
-          ev.stopPropagation();
-          draftOffsets = { ...prayerOffsets };
-          isEditingOffsets = true;
-          refreshPrayersWithOffsets();
-        });
-        right.insertBefore(badge, clockEl);
-      }
-    });
-
-    ensureBottomActionBar();
-  }
-
-  let isRenderingOffset = false;
-  function refreshPrayersWithOffsets() {
-    if (isRenderingOffset) return;
-    isRenderingOffset = true;
-    try {
-      if (typeof baseTimings !== "undefined" && baseTimings && typeof renderPrayersList === "function") {
-        renderPrayersList(baseTimings);
-      } else {
-        decoratePrayerCards();
-      }
-    } finally {
-      isRenderingOffset = false;
-    }
-  }
-
-  const origRenderPrayers = window.renderPrayersList;
-  if (typeof origRenderPrayers === "function") {
-    window.renderPrayersList = function (timings) {
-      if (isRenderingOffset) {
-        origRenderPrayers(applyOffsetsToTimings(timings));
-        decoratePrayerCards();
-        return;
-      }
-      isRenderingOffset = true;
-      try {
-        origRenderPrayers(applyOffsetsToTimings(timings));
-        decoratePrayerCards();
-      } finally {
-        isRenderingOffset = false;
-      }
-    };
-  }
-
-  injectOffsetStyles();
-  ensureDustModal();
-  if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", refreshPrayersWithOffsets);
-  } else {
-    refreshPrayersWithOffsets();
-  }
-})();
-`;
-
-  fs.writeFileSync(path.join(WEB_DIR, "miqat-native-bridge.js"), runtimeJs, "utf8");
-  fs.writeFileSync(path.join(WEB_DIR, "miqat-offset-dust.js"), offsetUpgradeJs, "utf8");
 
   const indexPath = path.join(WEB_DIR, "index.html");
   if (fs.existsSync(indexPath)) {
     let html = fs.readFileSync(indexPath, "utf8");
-    const injectTags = `\n<script src="./miqat-native-bridge.js"></script>\n<script src="./miqat-offset-dust.js"></script>\n</body>`;
-    if (!html.includes("miqat-offset-dust.js")) {
+    const injectTags = `\n<script src="./miqat-native-bridge.js"></script>\n<script src="./miqat-v3-runtime.js"></script>\n</body>`;
+    if (!html.includes("miqat-v3-runtime.js")) {
       html = html.replace("</body>", injectTags);
       fs.writeFileSync(indexPath, html, "utf8");
-      console.log("✔ تم حقن miqat-native-bridge.js و miqat-offset-dust.js داخل www/index.html بنجاح.");
+      console.log("✔ تم حقن miqat-native-bridge.js و miqat-v3-runtime.js داخل www/index.html بنجاح.");
     }
   }
 }
