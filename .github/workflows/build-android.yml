@@ -1,0 +1,76 @@
+name: Build Miqat Android APK
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+    inputs:
+      build_type:
+        description: "نوع الملف (apk للتجربة / aab لمتجر Google Play)"
+        required: false
+        default: "apk"
+        type: choice
+        options:
+          - apk
+          - aab
+
+jobs:
+  build-android:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Extract Miqat project archive
+        run: |
+          ZIP_FILE=$(ls *.zip | head -n 1)
+          unzip -o "$ZIP_FILE" -x ".github/*"
+
+      - name: Set up Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: "temurin"
+          java-version: "17"
+
+      - name: Install Capacitor dependencies
+        run: npm install
+
+      - name: Add Android platform
+        run: npx cap add android
+
+      - name: Configure Miqat Widget, Background Adhan & Icons
+        run: node scripts/configure-android.mjs
+
+      - name: Sync Web Assets to Android
+        run: npx cap sync android
+
+      - name: Build Android Package
+        run: |
+          cd android
+          chmod +x gradlew
+          if [ "${{ github.event.inputs.build_type }}" = "aab" ]; then
+            ./gradlew bundleRelease
+          else
+            ./gradlew assembleDebug
+          fi
+
+      - name: Upload Miqat APK Artifact
+        if: github.event.inputs.build_type != 'aab'
+        uses: actions/upload-artifact@v4
+        with:
+          name: miqat-android-apk
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          retention-days: 30
+
+      - name: Upload Miqat AAB Artifact
+        if: github.event.inputs.build_type == 'aab'
+        uses: actions/upload-artifact@v4
+        with:
+          name: miqat-google-play-aab
+          path: android/app/build/outputs/bundle/release/app-release.aab
+          retention-days: 30
