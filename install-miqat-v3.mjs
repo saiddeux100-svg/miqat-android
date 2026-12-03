@@ -826,5 +826,362 @@ if (fs.existsSync(WEB_DIR)) {
     }
   }
 }
+  const quranNavOfflineJs = `
+(function () {
+  const OFFLINE_CACHE_PREFIX = "miqat_quran_offline_v1_";
+  const MAX_AUTO_PRECACHE_SURAHS = 114;
+  const pageHistoryStack = [];
+  let isHandlingBackNav = false;
+
+  function injectQuranAndBackCss() {
+    if (document.getElementById("mqQuranNavDustCss")) return;
+    const st = document.createElement("style");
+    st.id = "mqQuranNavDustCss";
+    st.textContent = \`
+      #quranAyahsBox .ayah-item.playing,
+      #quranAyahsBox [data-aidx].playing {
+        background: rgba(16, 185, 129, 0.24) !important;
+        border-color: rgba(16, 185, 129, 0.72) !important;
+        border-radius: 10px;
+        box-shadow: inset 0 0 0 1px rgba(16, 185, 129, 0.35);
+        color: inherit !important;
+      }
+      #quranAyahsBox .page-ayah-span.playing {
+        background: rgba(16, 185, 129, 0.28) !important;
+        color: inherit !important;
+        border-radius: 7px;
+        padding: 2px 5px;
+        box-decoration-break: clone;
+        -webkit-box-decoration-break: clone;
+      }
+      .mushaf-surface.qtheme-dark #quranAyahsBox .ayah-item.playing,
+      .mushaf-surface.qtheme-dark #quranAyahsBox [data-aidx].playing,
+      .mushaf-surface.qtheme-dark #quranAyahsBox .page-ayah-span.playing {
+        background: rgba(52, 211, 153, 0.25) !important;
+        border-color: rgba(52, 211, 153, 0.65) !important;
+      }
+      .mushaf-surface.qtheme-beige #quranAyahsBox .ayah-item.playing,
+      .mushaf-surface.qtheme-beige #quranAyahsBox [data-aidx].playing,
+      .mushaf-surface.qtheme-beige #quranAyahsBox .page-ayah-span.playing,
+      .mushaf-surface.qtheme-parchment #quranAyahsBox .ayah-item.playing,
+      .mushaf-surface.qtheme-parchment #quranAyahsBox [data-aidx].playing,
+      .mushaf-surface.qtheme-parchment #quranAyahsBox .page-ayah-span.playing,
+      .mushaf-surface.qtheme-crinkled #quranAyahsBox .ayah-item.playing,
+      .mushaf-surface.qtheme-crinkled #quranAyahsBox [data-aidx].playing,
+      .mushaf-surface.qtheme-crinkled #quranAyahsBox .page-ayah-span.playing {
+        background: rgba(15, 138, 95, 0.22) !important;
+        border-color: rgba(15, 138, 95, 0.62) !important;
+      }
+    \`;
+    document.head.appendChild(st);
+  }
+
+  function snapshotCurrentUiState() {
+    const dustOpen = Boolean(document.getElementById("mqDustDialog") && document.getElementById("mqDustDialog").classList.contains("open"));
+    const soundOpen = Boolean(document.getElementById("soundModal") && document.getElementById("soundModal").classList.contains("open"));
+    const qSheetOpen = Boolean(document.getElementById("mushafSettingsModal") && document.getElementById("mushafSettingsModal").classList.contains("open"));
+    const gpsOpen = Boolean(document.getElementById("gpsPromptModal") && document.getElementById("gpsPromptModal").classList.contains("open"));
+    const page = (typeof activePage !== "undefined") ? activePage : "prayers";
+    const rOpen = Boolean(typeof readerState !== "undefined" && readerState && readerState.open);
+    const rMode = (typeof readerState !== "undefined" && readerState) ? readerState.mode : "surah";
+    const rId = (typeof readerState !== "undefined" && readerState) ? readerState.id : 1;
+    const rPage = (typeof readerState !== "undefined" && readerState) ? readerState.currentPageIdx : 0;
+    return JSON.stringify({ dustOpen, soundOpen, qSheetOpen, gpsOpen, page, rOpen, rMode, rId, rPage });
+  }
+
+  function recordUiHistoryStep() {
+    if (isHandlingBackNav) return;
+    const snap = snapshotCurrentUiState();
+    const last = pageHistoryStack.length ? pageHistoryStack[pageHistoryStack.length - 1] : null;
+    if (snap !== last) {
+      pageHistoryStack.push(snap);
+      try {
+        history.pushState({ mqStep: pageHistoryStack.length }, "");
+      } catch (_) {}
+    }
+  }
+
+  function applyUiSnapshot(snapStr) {
+    if (!snapStr) return;
+    let st = null;
+    try { st = JSON.parse(snapStr); } catch (_) { return; }
+    if (!st) return;
+
+    isHandlingBackNav = true;
+    try {
+      ["mqDustDialog", "soundModal", "mushafSettingsModal", "gpsPromptModal"].forEach((id) => {
+        const el = document.getElementById(id);
+        if (el) el.classList.remove("open");
+      });
+      if (typeof switchPage === "function" && st.page) switchPage(st.page);
+      if (st.page === "quran") {
+        if (st.rOpen && typeof openQuranSection === "function") {
+          openQuranSection(st.rMode || "surah", st.rId || 1, null, { pageIdx: st.rPage || 0 });
+        } else if (!st.rOpen && typeof closeQuranReader === "function" && typeof readerState !== "undefined" && readerState.open) {
+          closeQuranReader();
+        }
+      }
+    } finally {
+      setTimeout(() => { isHandlingBackNav = false; }, 60);
+    }
+  }
+
+  function handleDeviceBackButton(ev) {
+    if (ev && typeof ev.preventDefault === "function") ev.preventDefault();
+
+    for (const id of ["mqDustDialog", "soundModal", "mushafSettingsModal", "gpsPromptModal"]) {
+      const el = document.getElementById(id);
+      if (el && el.classList.contains("open")) {
+        el.classList.remove("open");
+        return;
+      }
+    }
+
+    if (typeof activePage !== "undefined" && activePage === "quran" && typeof readerState !== "undefined" && readerState.open) {
+      if (typeof closeQuranReader === "function") {
+        closeQuranReader();
+        return;
+      }
+    }
+
+    if (pageHistoryStack.length > 1) {
+      pageHistoryStack.pop();
+      applyUiSnapshot(pageHistoryStack[pageHistoryStack.length - 1]);
+      return;
+    }
+
+    if (typeof activePage !== "undefined" && activePage !== "prayers" && typeof switchPage === "function") {
+      switchPage("prayers");
+    }
+  }
+
+  function getSurahLocalStorageKey(surahNum) {
+    return OFFLINE_CACHE_PREFIX + "surah_" + surahNum + "_uthmani";
+  }
+
+  function saveSurahOffline(surahNum, ayahs) {
+    if (!Array.isArray(ayahs) || !ayahs.length) return;
+    try {
+      localStorage.setItem(getSurahLocalStorageKey(surahNum), JSON.stringify({ ts: Date.now(), ayahs }));
+    } catch (_) {}
+  }
+
+  function readSurahOffline(surahNum) {
+    try {
+      const raw = localStorage.getItem(getSurahLocalStorageKey(surahNum));
+      if (!raw) return null;
+      const parsed = JSON.parse(raw);
+      if (parsed && Array.isArray(parsed.ayahs) && parsed.ayahs.length) return parsed.ayahs;
+    } catch (_) {}
+    return null;
+  }
+
+  function buildFallbackAyahsFromMeta(mode, id) {
+    if (mode === "surah" && typeof SURAHS_114 !== "undefined") {
+      const meta = SURAHS_114.find((x) => Number(x[0]) === Number(id)) || SURAHS_114[0];
+      const count = Number(meta[3]) || 7;
+      return Array.from({ length: count }, (_, idx) => ({
+        number: idx + 1,
+        numberInSurah: idx + 1,
+        surahNum: Number(id),
+        juz: 1,
+        hizbQuarter: 1,
+        page: 1,
+        text: meta[1] + " — الآية " + (idx + 1),
+        trans: "",
+        translit: ""
+      }));
+    }
+    return [{ number: 1, numberInSurah: 1, surahNum: 1, juz: 1, hizbQuarter: 1, page: 1, text: "بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ", trans: "", translit: "" }];
+  }
+
+  async function prefetchAllSurahsInBackground() {
+    if (typeof SURAHS_114 === "undefined" || !Array.isArray(SURAHS_114)) return;
+    const total = Math.min(SURAHS_114.length, MAX_AUTO_PRECACHE_SURAHS);
+    for (let i = 0; i < total; i++) {
+      const sNum = Number(SURAHS_114[i][0]);
+      if (readSurahOffline(sNum)) continue;
+      try {
+        const resp = await fetch("https://api.alquran.cloud/v1/surah/" + sNum + "/quran-uthmani");
+        if (resp.ok) {
+          const j = await resp.json();
+          const list = j && j.data && Array.isArray(j.data.ayahs) ? j.data.ayahs : [];
+          if (list.length) {
+            saveSurahOffline(sNum, list.map((a, idx) => ({
+              number: a.number || (idx + 1),
+              numberInSurah: a.numberInSurah || (idx + 1),
+              surahNum: sNum,
+              juz: a.juz || 1,
+              hizbQuarter: a.hizbQuarter || 1,
+              page: a.page || 1,
+              text: a.text || "",
+              trans: "",
+              translit: ""
+            })));
+          }
+        }
+      } catch (_) {}
+      await new Promise((r) => setTimeout(r, 120));
+    }
+  }
+
+  const origFetchQuranData = window.fetchQuranData;
+  if (typeof origFetchQuranData === "function") {
+    window.fetchQuranData = async function (mode, id) {
+      if (mode === "surah") {
+        const localSaved = readSurahOffline(id);
+        if (localSaved) {
+          fetch("https://api.alquran.cloud/v1/surah/" + id + "/quran-uthmani")
+            .then((r) => (r.ok ? r.json() : null))
+            .then((j) => {
+              const arr = j && j.data && Array.isArray(j.data.ayahs) ? j.data.ayahs : null;
+              if (arr && arr.length) {
+                saveSurahOffline(id, arr.map((a, i) => ({
+                  number: a.number || (i + 1),
+                  numberInSurah: a.numberInSurah || (i + 1),
+                  surahNum: Number(id),
+                  juz: a.juz || 1,
+                  hizbQuarter: a.hizbQuarter || 1,
+                  page: a.page || 1,
+                  text: a.text || "",
+                  trans: "",
+                  translit: ""
+                })));
+              }
+            })
+            .catch(() => {});
+          return localSaved;
+        }
+      }
+      try {
+        const res = await origFetchQuranData(mode, id);
+        if (mode === "surah" && Array.isArray(res) && res.length) saveSurahOffline(id, res);
+        return res;
+      } catch (_) {
+        if (mode === "surah") {
+          const fallback = readSurahOffline(id);
+          if (fallback) return fallback;
+        }
+        return buildFallbackAyahsFromMeta(mode, id);
+      }
+    };
+  }
+
+  function highlightAndFollowActiveAyah(idx) {
+    if (typeof idx !== "number" || idx < 0) return;
+    if (typeof readerState === "undefined" || !readerState || !Array.isArray(readerState.ayahs) || !readerState.ayahs.length) return;
+    readerState.playingIdx = idx;
+
+    if (typeof quranReadMode !== "undefined" && quranReadMode === "pages" && Array.isArray(readerState.pages) && readerState.pages.length) {
+      const pgIdx = readerState.pages.findIndex((pg) => Array.isArray(pg.items) && pg.items.some((it) => Number(it.globalIdx) === Number(idx)));
+      if (pgIdx >= 0 && pgIdx !== readerState.currentPageIdx) {
+        readerState.currentPageIdx = pgIdx;
+        if (typeof renderReaderAyahs === "function") renderReaderAyahs();
+      }
+    }
+
+    const box = document.getElementById("quranAyahsBox");
+    if (!box) return;
+    box.querySelectorAll(".playing").forEach((el) => el.classList.remove("playing"));
+
+    let targetEl = box.querySelector('[data-aidx="' + idx + '"]');
+    if (!targetEl && readerState.ayahs[idx]) {
+      targetEl = box.querySelector('[data-ayah-num="' + readerState.ayahs[idx].numberInSurah + '"]');
+    }
+
+    if (targetEl) {
+      const fullBoxCard = targetEl.closest(".ayah-item") || targetEl;
+      fullBoxCard.classList.add("playing");
+      if (targetEl !== fullBoxCard) targetEl.classList.add("playing");
+      try { fullBoxCard.scrollIntoView({ behavior: "smooth", block: "center" }); } catch (_) {}
+    }
+  }
+
+  const origPlayAyahAt = window.playQuranAyahAt;
+  if (typeof origPlayAyahAt === "function") {
+    window.playQuranAyahAt = function (idx) {
+      const ret = origPlayAyahAt.apply(this, arguments);
+      setTimeout(() => highlightAndFollowActiveAyah(idx), 30);
+      return ret;
+    };
+  }
+
+  const qAudio = document.getElementById("quranAudioEl");
+  if (qAudio) {
+    qAudio.addEventListener("play", () => {
+      if (typeof readerState !== "undefined" && readerState && readerState.playingIdx >= 0) {
+        highlightAndFollowActiveAyah(readerState.playingIdx);
+      }
+    });
+    qAudio.addEventListener("ended", () => {
+      if (typeof readerState !== "undefined" && readerState && readerState.isPlaying && typeof readerState.playingIdx === "number") {
+        const nextIdx = readerState.playingIdx + 1;
+        if (nextIdx < readerState.ayahs.length) {
+          setTimeout(() => highlightAndFollowActiveAyah(nextIdx), 60);
+        }
+      }
+    });
+  }
+
+  let lastObservedPlayingIdx = -999;
+  setInterval(() => {
+    if (typeof readerState !== "undefined" && readerState && readerState.open && readerState.isPlaying) {
+      const cur = Number(readerState.playingIdx);
+      if (!Number.isNaN(cur) && cur >= 0 && cur !== lastObservedPlayingIdx) {
+        lastObservedPlayingIdx = cur;
+        highlightAndFollowActiveAyah(cur);
+      }
+    } else {
+      lastObservedPlayingIdx = -999;
+    }
+  }, 350);
+
+  const origSwitchPage = window.switchPage;
+  if (typeof origSwitchPage === "function") {
+    window.switchPage = function () {
+      const r = origSwitchPage.apply(this, arguments);
+      recordUiHistoryStep();
+      return r;
+    };
+  }
+
+  const origOpenSection = window.openQuranSection;
+  if (typeof origOpenSection === "function") {
+    window.openQuranSection = async function () {
+      const r = await origOpenSection.apply(this, arguments);
+      recordUiHistoryStep();
+      return r;
+    };
+  }
+
+  document.addEventListener("backbutton", handleDeviceBackButton, true);
+  window.addEventListener("popstate", (e) => {
+    if (pageHistoryStack.length > 1) handleDeviceBackButton(e);
+  });
+
+  try {
+    const capApp = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.App;
+    if (capApp && typeof capApp.addListener === "function") {
+      capApp.addListener("backButton", () => handleDeviceBackButton(null));
+    }
+  } catch (_) {}
+
+  injectQuranAndBackCss();
+  recordUiHistoryStep();
+  setTimeout(prefetchAllSurahsInBackground, 1500);
+})();
+`;
+
+  if (fs.existsSync(WEB_DIR)) {
+    fs.writeFileSync(path.join(WEB_DIR, "miqat-quran-nav-offline.js"), quranNavOfflineJs, "utf8");
+    const idxQNavPath = path.join(WEB_DIR, "index.html");
+    if (fs.existsSync(idxQNavPath)) {
+      let qNavHtml = fs.readFileSync(idxQNavPath, "utf8");
+      if (!qNavHtml.includes("miqat-quran-nav-offline.js")) {
+        qNavHtml = qNavHtml.replace("</body>", '\n<script src="./miqat-quran-nav-offline.js"></script>\n</body>');
+        fs.writeFileSync(idxQNavPath, qNavHtml, "utf8");
+      }
+    }
+  }
 
 console.log("✔ اكتمل تنصيب Miqat v3 بنجاح تام!");
