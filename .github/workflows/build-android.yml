@@ -65,9 +65,9 @@ jobs:
           cd android
           chmod +x gradlew
           if [ "${{ github.event.inputs.build_type }}" = "aab" ]; then
-            ./gradlew bundleRelease
+            ./gradlew bundleRelease --console=plain
           else
-            ./gradlew assembleDebug
+            ./gradlew assembleDebug --console=plain
           fi
 
       - name: Upload Miqat APK Artifact
