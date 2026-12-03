@@ -21,10 +21,11 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Extract Miqat project archive
+      - name: Extract and fix Miqat project archive
         run: |
           ZIP_FILE=$(ls *.zip | head -n 1)
           unzip -o "$ZIP_FILE" -x ".github/*"
+          python3 -c 'import re; p="scripts/configure-android.mjs"; q=chr(39); d=chr(34); t=open(p,encoding="utf-8").read(); t=re.sub(q+"<application\\s+android:supportsRtl="+d+"true"+d+q, "`<application android:supportsRtl="+d+"true"+d+"`", t); open(p,"w",encoding="utf-8").write(t)'
 
       - name: Set up Node.js 20
         uses: actions/setup-node@v4
