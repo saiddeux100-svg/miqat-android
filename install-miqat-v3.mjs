@@ -54,7 +54,7 @@ if (fs.existsSync(baseWidgetPath)) {
     }
 `;
   if (!bw.includes("pickPref(")) {
-    bw = bw.replace(
+    bw = bw.replaceAll(
       'SharedPreferences prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);',
       'SharedPreferences prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);\n        SharedPreferences legacy = context.getSharedPreferences("miqat_prayer_prefs", Context.MODE_PRIVATE);'
     );
@@ -74,6 +74,227 @@ if (fs.existsSync(baseWidgetPath)) {
     bw = bw.replace('private static String safeTime(', fallbackHelper + '\n    private static String safeTime(');
     fs.writeFileSync(baseWidgetPath, bw, "utf8");
   }
+}
+
+
+// ---------- 2.5) ضمان نسخة نظيفة من MiqatLocationPlugin بدون مكتبات GMS خارجية ----------
+const locPluginPath = path.join(JAVA_PKG_DIR, "MiqatLocationPlugin.java");
+if (!fs.existsSync(locPluginPath) || fs.readFileSync(locPluginPath, "utf8").includes("com.google.android.gms")) {
+  console.log("==> تصحيح MiqatLocationPlugin.java للعمل مباشرة بدون مكتبات GMS...");
+  fs.writeFileSync(locPluginPath, `package com.miqat.app;
+
+import android.Manifest;
+import android.annotation.SuppressLint;
+import android.content.Context;
+import android.content.Intent;
+import android.location.Address;
+import android.location.Geocoder;
+import android.location.Location;
+import android.location.LocationListener;
+import android.location.LocationManager;
+import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.provider.Settings;
+
+import androidx.activity.result.ActivityResult;
+import androidx.annotation.NonNull;
+
+import com.getcapacitor.JSObject;
+import com.getcapacitor.PermissionState;
+import com.getcapacitor.Plugin;
+import com.getcapacitor.PluginCall;
+import com.getcapacitor.PluginMethod;
+import com.getcapacitor.annotation.ActivityCallback;
+import com.getcapacitor.annotation.CapacitorPlugin;
+import com.getcapacitor.annotation.Permission;
+import com.getcapacitor.annotation.PermissionCallback;
+
+import java.util.List;
+import java.util.Locale;
+
+@CapacitorPlugin(
+    name = "MiqatLocation",
+    permissions = {
+        @Permission(
+            alias = "location",
+            strings = {
+                Manifest.permission.ACCESS_FINE_LOCATION,
+                Manifest.permission.ACCESS_COARSE_LOCATION
+            }
+        )
+    }
+)
+public class MiqatLocationPlugin extends Plugin {
+
+    @PluginMethod
+    public void detectLocationAndAddress(PluginCall call) {
+        if (getPermissionState("location") != PermissionState.GRANTED) {
+            requestPermissionForAlias("location", call, "onLocationPermissionResult");
+            return;
+        }
+        checkGpsEnabledThenFetch(call);
+    }
+
+    @PermissionCallback
+    private void onLocationPermissionResult(PluginCall call) {
+        if (getPermissionState("location") == PermissionState.GRANTED) {
+            checkGpsEnabledThenFetch(call);
+        } else {
+            call.reject("تم رفض إذن الموقع. يرجى الموافقة على الإذن لتحديد موقعك تلقائياً.", "PERMISSION_DENIED");
+        }
+    }
+
+    private void checkGpsEnabledThenFetch(PluginCall call) {
+        if (isLocationServiceEnabled()) {
+            fetchCoordinatesAndReverseGeocode(call);
+            return;
+        }
+        Intent intent = new Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS);
+        startActivityForResult(call, intent, "onGpsSettingsScreenResult");
+    }
+
+    @ActivityCallback
+    private void onGpsSettingsScreenResult(PluginCall call, ActivityResult result) {
+        if (isLocationServiceEnabled()) {
+            fetchCoordinatesAndReverseGeocode(call);
+        } else {
+            call.reject("خدمة GPS لا تزال مغلقة. يرجى تشغيلها ثم المحاولة مجدداً.", "GPS_DISABLED");
+        }
+    }
+
+    private boolean isLocationServiceEnabled() {
+        LocationManager lm = (LocationManager) getContext().getSystemService(Context.LOCATION_SERVICE);
+        if (lm == null) return false;
+        boolean gps = false;
+        boolean net = false;
+        try { gps = lm.isProviderEnabled(LocationManager.GPS_PROVIDER); } catch (Exception ignored) {}
+        try { net = lm.isProviderEnabled(LocationManager.NETWORK_PROVIDER); } catch (Exception ignored) {}
+        return gps || net;
+    }
+
+    @SuppressLint("MissingPermission")
+    private void fetchCoordinatesAndReverseGeocode(PluginCall call) {
+        final String lang = call.getString("lang", "ar");
+        final Context ctx = getContext();
+        final LocationManager lm = (LocationManager) ctx.getSystemService(Context.LOCATION_SERVICE);
+        if (lm == null) {
+            call.reject("خدمة الموقع غير متوفرة", "LOCATION_UNAVAILABLE");
+            return;
+        }
+
+        final boolean[] done = {false};
+        final Handler handler = new Handler(Looper.getMainLooper());
+
+        final LocationListener listener = new LocationListener() {
+            @Override
+            public void onLocationChanged(@NonNull Location location) {
+                if (!done[0]) {
+                    done[0] = true;
+                    handler.removeCallbacksAndMessages(null);
+                    try { lm.removeUpdates(this); } catch (Exception ignored) {}
+                    resolveAddressAndReturn(call, location.getLatitude(), location.getLongitude(), lang);
+                }
+            }
+            @Override public void onStatusChanged(String p, int s, Bundle e) {}
+            @Override public void onProviderEnabled(@NonNull String p) {}
+            @Override public void onProviderDisabled(@NonNull String p) {}
+        };
+
+        try {
+            if (lm.isProviderEnabled(LocationManager.GPS_PROVIDER)) {
+                lm.requestLocationUpdates(LocationManager.GPS_PROVIDER, 1000L, 0f, listener, Looper.getMainLooper());
+            }
+            if (lm.isProviderEnabled(LocationManager.NETWORK_PROVIDER)) {
+                lm.requestLocationUpdates(LocationManager.NETWORK_PROVIDER, 1000L, 0f, listener, Looper.getMainLooper());
+            }
+        } catch (Exception e) {
+            Location last = getBestLastKnown(lm);
+            if (last != null) {
+                resolveAddressAndReturn(call, last.getLatitude(), last.getLongitude(), lang);
+            } else {
+                call.reject("تعذر تحديد الموقع عبر GPS.", "LOCATION_ERROR");
+            }
+            return;
+        }
+
+        handler.postDelayed(() -> {
+            if (!done[0]) {
+                done[0] = true;
+                try { lm.removeUpdates(listener); } catch (Exception ignored) {}
+                Location last = getBestLastKnown(lm);
+                if (last != null) {
+                    resolveAddressAndReturn(call, last.getLatitude(), last.getLongitude(), lang);
+                } else {
+                    call.reject("انتهت مهلة التقاط إشارة GPS. حاول قرب نافذة أو في مكان مفتوح.", "LOCATION_TIMEOUT");
+                }
+            }
+        }, 12000L);
+    }
+
+    @SuppressLint("MissingPermission")
+    private Location getBestLastKnown(LocationManager lm) {
+        Location g = null;
+        Location n = null;
+        try { g = lm.getLastKnownLocation(LocationManager.GPS_PROVIDER); } catch (Exception ignored) {}
+        try { n = lm.getLastKnownLocation(LocationManager.NETWORK_PROVIDER); } catch (Exception ignored) {}
+        if (g != null && n != null) return g.getTime() >= n.getTime() ? g : n;
+        return g != null ? g : n;
+    }
+
+    private void resolveAddressAndReturn(PluginCall call, double lat, double lng, String lang) {
+        new Thread(() -> {
+            String country = "";
+            String countryCode = "";
+            String city = "";
+            String state = "";
+
+            try {
+                Locale locale = new Locale(lang != null ? lang : "ar");
+                Geocoder geocoder = new Geocoder(getContext(), locale);
+                List<Address> addresses = geocoder.getFromLocation(lat, lng, 1);
+                if (addresses != null && !addresses.isEmpty()) {
+                    Address a = addresses.get(0);
+                    country = a.getCountryName() != null ? a.getCountryName() : "";
+                    countryCode = a.getCountryCode() != null ? a.getCountryCode() : "";
+                    state = a.getAdminArea() != null ? a.getAdminArea() : "";
+                    if (a.getLocality() != null && !a.getLocality().isEmpty()) {
+                        city = a.getLocality();
+                    } else if (a.getSubAdminArea() != null && !a.getSubAdminArea().isEmpty()) {
+                        city = a.getSubAdminArea();
+                    } else {
+                        city = state;
+                    }
+                }
+            } catch (Exception ignored) {}
+
+            JSObject ret = new JSObject();
+            ret.put("lat", lat);
+            ret.put("lng", lng);
+            ret.put("country", country);
+            ret.put("countryCode", countryCode);
+            ret.put("city", city);
+            ret.put("state", state);
+            call.resolve(ret);
+        }).start();
+    }
+
+    @PluginMethod
+    public void syncWidgets(PluginCall call) {
+        BasePrayerWidgetProvider.savePrayerDataAndRefresh(
+                getContext(),
+                call.getString("fajr", "--:--"),
+                call.getString("dhuhr", "--:--"),
+                call.getString("asr", "--:--"),
+                call.getString("maghrib", "--:--"),
+                call.getString("isha", "--:--"),
+                call.getString("dateText", ""),
+                call.getString("city", "")
+        );
+        call.resolve();
+    }
+}
+`, "utf8");
 }
 
 // ---------- 3) تحويل PrayerWidgetProvider القديم ليحدّث الـ 5 Widgets الجديدة ----------
@@ -157,16 +378,8 @@ for (const v of adhanVoices) {
   }
 }
 
-// ---------- 5) تحديث build.gradle لإضافة Google Play Services Location ----------
-console.log("==> 3) تحديث android/app/build.gradle...");
-if (fs.existsSync(BUILD_GRADLE)) {
-  let gradle = fs.readFileSync(BUILD_GRADLE, "utf8");
-  const dep = "implementation 'com.google.android.gms:play-services-location:21.3.0'";
-  if (!gradle.includes("play-services-location")) {
-    gradle = gradle.replace(/dependencies\s*\{/, `dependencies {\n    ${dep}`);
-    fs.writeFileSync(BUILD_GRADLE, gradle, "utf8");
-  }
-}
+// ---------- 5) لا حاجة لمكتبات GMS خارجية (الموقع يعمل مباشرة بنظام أندرويد الأصلي) ----------
+console.log("==> 3) جاهز بدون مكتبات خارجية إضافية...");
 
 // ---------- 6) تسجيل الإضافات الثلاث في MainActivity.java ----------
 console.log("==> 4) تسجيل الإضافات (MiqatNative + MiqatAudio + MiqatLocation) في MainActivity.java...");
