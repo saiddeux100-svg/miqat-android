@@ -23,7 +23,7 @@ jobs:
 
       - name: Extract and fix Miqat project archive
         run: |
-          ZIP_FILE=$(ls *.zip | grep -v "miqat_complete_v3.zip" | head -n 1)
+          ZIP_FILE=$(ls -1 *.zip | grep -v "^miqat_complete" | head -n 1)
           echo "Using main archive: $ZIP_FILE"
           unzip -o "$ZIP_FILE" -x ".github/*"
           python3 -c 'import re; p="scripts/configure-android.mjs"; q=chr(39); d=chr(34); t=open(p,encoding="utf-8").read(); t=re.sub(q+"<application\s+android:supportsRtl="+d+"true"+d+q, "`<application android:supportsRtl="+d+"true"+d+"`", t); open(p,"w",encoding="utf-8").write(t)'
@@ -50,8 +50,12 @@ jobs:
 
       - name: Install Miqat v3 (5 Widgets, 5 Adhans + Ringtone, Auto GPS)
         run: |
-          unzip -o miqat_complete_v3.zip -d miqat_v3
-          node install-miqat-v3.mjs
+          V3_ZIP=$(ls -1 miqat_complete*.zip | sort -V | tail -n 1)
+          INSTALLER=$(ls -1 install-miqat-v3*.mjs | sort -V | tail -n 1)
+          echo "Using v3 zip: $V3_ZIP"
+          echo "Using installer: $INSTALLER"
+          unzip -o "$V3_ZIP" -d miqat_v3
+          node "$INSTALLER"
 
       - name: Sync Web Assets to Android
         run: npx cap sync android
