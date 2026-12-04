@@ -21,12 +21,11 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Extract and fix Miqat project archive
+      - name: Extract Miqat project archive
         run: |
           ZIP_FILE=$(ls -1 *.zip | grep -v "^miqat_complete" | head -n 1)
           echo "Using main archive: $ZIP_FILE"
           unzip -o "$ZIP_FILE" -x ".github/*"
-          python3 -c 'import re; p="scripts/configure-android.mjs"; q=chr(39); d=chr(34); t=open(p,encoding="utf-8").read(); t=re.sub(q+"<application\s+android:supportsRtl="+d+"true"+d+q, "`<application android:supportsRtl="+d+"true"+d+"`", t); open(p,"w",encoding="utf-8").write(t)'
 
       - name: Set up Node.js 20
         uses: actions/setup-node@v4
@@ -45,17 +44,15 @@ jobs:
       - name: Add Android platform
         run: npx cap add android
 
-      - name: Configure Miqat Widget, Background Adhan & Icons
+      - name: Configure Miqat Base Android & Icons
         run: node scripts/configure-android.mjs
 
-      - name: Install Miqat v3 (5 Widgets, 5 Adhans + Ringtone, Auto GPS)
+      - name: Install Miqat v3 (Widgets, Adhan, GPS, Back Button & Offline Quran)
         run: |
           V3_ZIP=$(ls -1 miqat_complete*.zip | sort -V | tail -n 1)
-          INSTALLER=$(ls -1 install-miqat-v3*.mjs | sort -V | tail -n 1)
-          echo "Using v3 zip: $V3_ZIP"
-          echo "Using installer: $INSTALLER"
+          echo "Using v3 archive: $V3_ZIP"
           unzip -o "$V3_ZIP" -d miqat_v3
-          node "$INSTALLER"
+          node install-miqat-v3.mjs
 
       - name: Sync Web Assets to Android
         run: npx cap sync android
