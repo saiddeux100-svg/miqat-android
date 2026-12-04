@@ -123,17 +123,182 @@ const adhanVoices = [
   { id: "adhan_afasy",   freqs: [246.94, 293.66, 329.63, 369.99, 440.00, 293.66] }
 ];
 
+const supportedExts = [".mp3", ".ogg", ".m4a", ".wav"];
+let bundledRealCount = 0;
+
 for (const v of adhanVoices) {
-  const customMp3 = path.join(customAdhansDir, `${v.id}.mp3`);
-  const existingMp3 = path.join(rawDir, `${v.id}.mp3`);
-  const targetWav = path.join(rawDir, `${v.id}.wav`);
-  if (fs.existsSync(customMp3)) {
-    fs.copyFileSync(customMp3, existingMp3);
-    if (fs.existsSync(targetWav)) fs.unlinkSync(targetWav);
-  } else if (!fs.existsSync(existingMp3) && !fs.existsSync(targetWav)) {
-    createMelodicWav(targetWav, v.freqs);
+  let foundCustom = null;
+  for (const ext of supportedExts) {
+    const candidate = path.join(customAdhansDir, `${v.id}${ext}`);
+    if (fs.existsSync(candidate) && fs.statSync(candidate).size > 1000) {
+      foundCustom = { file: candidate, ext };
+      break;
+    }
+  }
+
+  if (foundCustom) {
+    // حذف أي ملف سابق بنفس الاسم وامتداد مختلف حتى لا يحدث تعارض موارد في Android res/raw
+    for (const ext of supportedExts) {
+      const oldPath = path.join(rawDir, `${v.id}${ext}`);
+      if (fs.existsSync(oldPath)) fs.unlinkSync(oldPath);
+    }
+    fs.copyFileSync(foundCustom.file, path.join(rawDir, `${v.id}${foundCustom.ext}`));
+    bundledRealCount++;
+    console.log(`   ✔ تم دمج صوت الأذان الحقيقي: ${v.id}${foundCustom.ext}`);
+  } else {
+    const hasAny = supportedExts.some((ext) => fs.existsSync(path.join(rawDir, `${v.id}${ext}`)));
+    if (!hasAny) {
+      createMelodicWav(path.join(rawDir, `${v.id}.wav`), v.freqs);
+    }
   }
 }
+console.log(`   إجمالي أصوات الأذان الحقيقية المدمجة من مجلد adhans/: ${bundledRealCount} / 5`);
+
+// تحديث AdhanAlarmReceiver.java ليشغّل صوت الأذان المختار فعلياً (من الأصوات الـ 5 أو ملف الهاتف أو الرنة) في الخلفية
+const alarmReceiverPath = path.join(JAVA_PKG_DIR, "AdhanAlarmReceiver.java");
+fs.writeFileSync(
+  alarmReceiverPath,
+  `package com.miqat.app;
+
+import android.Manifest;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
+import android.app.PendingIntent;
+import android.content.BroadcastReceiver;
+import android.content.ContentResolver;
+import android.content.Context;
+import android.content.Intent;
+import android.content.SharedPreferences;
+import android.content.pm.PackageManager;
+import android.media.AudioAttributes;
+import android.media.RingtoneManager;
+import android.net.Uri;
+import android.os.Build;
+import androidx.core.app.NotificationCompat;
+import androidx.core.content.ContextCompat;
+
+public class AdhanAlarmReceiver extends BroadcastReceiver {
+    private static final String CHANNEL_PREFIX = "miqat_adhan_v2_";
+
+    @Override
+    public void onReceive(Context context, Intent intent) {
+        int prayerIndex = intent.getIntExtra("prayer_index", 0);
+        String prayerName = intent.getStringExtra("prayer_name");
+        String prayerTime = intent.getStringExtra("prayer_time");
+        String city = intent.getStringExtra("city");
+        String lang = intent.getStringExtra("lang");
+        boolean playSound = intent.getBooleanExtra("play_sound", true);
+
+        if (prayerName == null) prayerName = "الصلاة";
+        if (prayerTime == null) prayerTime = "";
+        if (city == null) city = "مكة المكرمة";
+        if (lang == null) lang = "ar";
+
+        PrayerWidgetProvider.updateAllWidgets(context);
+        PrayerScheduleStore.scheduleAllAlarms(context);
+
+        if (!playSound) {
+            return;
+        }
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            if (ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS)
+                    != PackageManager.PERMISSION_GRANTED) {
+                return;
+            }
+        }
+
+        SharedPreferences audioPrefs = context.getSharedPreferences(MiqatAudioPlugin.PREFS_AUDIO, Context.MODE_PRIVATE);
+        String selectedType = audioPrefs.getString("selected_type", "preset");
+        String selectedValue = audioPrefs.getString("selected_value", "adhan_makkah");
+
+        if ("silent".equals(selectedType)) {
+            return;
+        }
+
+        NotificationManager nm = (NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
+        if (nm == null) return;
+
+        Uri soundUri = null;
+        String channelKey = "default";
+
+        if ("preset".equals(selectedType)) {
+            int resId = context.getResources().getIdentifier(selectedValue, "raw", context.getPackageName());
+            if (resId == 0) {
+                resId = context.getResources().getIdentifier("adhan_makkah", "raw", context.getPackageName());
+            }
+            if (resId != 0) {
+                soundUri = Uri.parse(ContentResolver.SCHEME_ANDROID_RESOURCE + "://" + context.getPackageName() + "/" + resId);
+                channelKey = selectedValue;
+            }
+        } else if (("file".equals(selectedType) || "ringtone".equals(selectedType)) && selectedValue != null && !selectedValue.isEmpty()) {
+            try {
+                soundUri = Uri.parse(selectedValue);
+                channelKey = selectedType + "_" + Math.abs(selectedValue.hashCode());
+            } catch (Exception ignored) {}
+        }
+
+        if (soundUri == null) {
+            int defId = context.getResources().getIdentifier("adhan_default", "raw", context.getPackageName());
+            soundUri = (defId != 0)
+                    ? Uri.parse(ContentResolver.SCHEME_ANDROID_RESOURCE + "://" + context.getPackageName() + "/" + defId)
+                    : RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION);
+        }
+
+        String channelId = CHANNEL_PREFIX + channelKey;
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            NotificationChannel ch = new NotificationChannel(
+                    channelId,
+                    "مواقيت الصلاة والأذان — ميقات",
+                    NotificationManager.IMPORTANCE_HIGH
+            );
+            ch.setDescription("تنبيهات الأذان ومواقيت الصلاة في الخلفية");
+            ch.enableVibration(true);
+            AudioAttributes attrs = new AudioAttributes.Builder()
+                    .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                    .setUsage(AudioAttributes.USAGE_ALARM)
+                    .build();
+            ch.setSound(soundUri, attrs);
+            nm.createNotificationChannel(ch);
+        }
+
+        String title;
+        if ("fr".equals(lang)) {
+            title = "Heure de la prière : " + prayerName;
+        } else if ("en".equals(lang)) {
+            title = "Prayer Time: " + prayerName;
+        } else {
+            title = "حان الآن موعد أذان " + prayerName;
+        }
+
+        String body = city + (prayerTime.isEmpty() ? "" : " — " + prayerTime);
+
+        Intent openIntent = new Intent(context, MainActivity.class);
+        openIntent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+        PendingIntent openPi = PendingIntent.getActivity(
+                context,
+                6100 + prayerIndex,
+                openIntent,
+                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
+        );
+
+        NotificationCompat.Builder builder = new NotificationCompat.Builder(context, channelId)
+                .setSmallIcon(R.drawable.ic_stat_miqat)
+                .setContentTitle(title)
+                .setContentText(body)
+                .setPriority(NotificationCompat.PRIORITY_HIGH)
+                .setCategory(NotificationCompat.CATEGORY_ALARM)
+                .setSound(soundUri)
+                .setAutoCancel(true)
+                .setContentIntent(openPi);
+
+        nm.notify(7100 + prayerIndex, builder.build());
+    }
+}
+`,
+  "utf8"
+);
 
 // ---------- 3) تسجيل الإضافات الثلاث + زر العودة الأصلي في MainActivity.java ----------
 console.log("==> [3/6] تجهيز MainActivity.java بالإضافات وزر العودة الأصلي...");
