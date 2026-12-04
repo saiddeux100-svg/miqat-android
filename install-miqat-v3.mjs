@@ -4,7 +4,7 @@
  * 1) يركّب الـ 5 Widgets الجديدة وإضافتي الصوت (MiqatAudioPlugin) والموقع (MiqatLocationPlugin).
  * 2) يربط زر العودة الفعلي للهاتف (OnBackPressedCallback) في MainActivity.java مباشرة مع الواجهة.
  * 3) يحمّل ويدمج كامل القرآن الكريم بالخط العثماني (114 سورة / 6236 آية) + خط Amiri Quran داخل التطبيق للعمل دون إنترنت.
- * 4) يحقن جسر الأندرويد وملف التشغيل (miqat-v3-runtime.js) مرة واحدة فقط دون أي تكرار أو تراكم.
+ * 4) يحقن جسر الأندرويد وملف التشغيل النظيف (الأذان، الـ GPS، الـ 5 Widgets، وتعديل مواقيت الصلاة بالدقائق مع تأثير الإلغاء الغباري) مرة واحدة فقط دون أي تكرار أو تراكم.
  */
 import fs from "fs";
 import path from "path";
@@ -302,7 +302,455 @@ if (fs.existsSync(WEB_DIR)) {
   if (window.__MIQAT_V3_RUNTIME_READY__) return;
   window.__MIQAT_V3_RUNTIME_READY__ = true;
 
+    // =========================================================================
+    // 6) تعديل مواقيت الصلاة بالدقائق (-30 إلى +30) مع الحفظ وتأثير الإلغاء الغباري
+    // =========================================================================
+  function initPrayerOffsetsFeature() {
+      if (window.__MIQAT_OFFSETS_READY__) return;
+      window.__MIQAT_OFFSETS_READY__ = true;
+
+      const OFFSET_KEY = "miqat_prayer_offsets_v2";
+      const MIN_OFFSET = -30;
+      const MAX_OFFSET = 30;
+      const PRAYER_KEYS = ["Fajr", "Sunrise", "Dhuhr", "Asr", "Maghrib", "Isha"];
+
+      function zeroOffsets() {
+        return { Fajr: 0, Sunrise: 0, Dhuhr: 0, Asr: 0, Maghrib: 0, Isha: 0 };
+      }
+
+      function loadOffsets() {
+        const out = zeroOffsets();
+        try {
+          const parsed = JSON.parse(localStorage.getItem(OFFSET_KEY) || "null");
+          if (parsed && typeof parsed === "object") {
+            PRAYER_KEYS.forEach((k) => {
+              const v = Number(parsed[k]);
+              if (!Number.isNaN(v)) out[k] = Math.max(MIN_OFFSET, Math.min(MAX_OFFSET, Math.round(v)));
+            });
+          }
+        } catch (_) {}
+        return out;
+      }
+
+      function persistOffsets(map) {
+        try { localStorage.setItem(OFFSET_KEY, JSON.stringify(map)); } catch (_) {}
+      }
+
+      function getOffsetLabels() {
+        const l = (typeof lang !== "undefined" && lang) ? lang : "ar";
+        if (l === "fr") {
+          return {
+            edit: "Ajuster les horaires",
+            save: "Enregistrer",
+            cancel: "Annuler",
+            dlgTitle: "Annuler les ajustements",
+            dlgDesc: "Voulez-vous réinitialiser tous les ajustements de minutes aux horaires d'origine ?",
+            dlgYes: "Réinitialiser",
+            dlgNo: "Retour"
+          };
+        }
+        if (l === "en") {
+          return {
+            edit: "Adjust Prayer Times",
+            save: "Save Changes",
+            cancel: "Reset Changes",
+            dlgTitle: "Reset Adjustments",
+            dlgDesc: "Do you want to clear all minute adjustments and restore the original prayer times?",
+            dlgYes: "Reset",
+            dlgNo: "Back"
+          };
+        }
+        return {
+          edit: "تعديل مواقيت الصلاة",
+          save: "حفظ التعديلات",
+          cancel: "إلغاء التعديلات",
+          dlgTitle: "تأكيد إلغاء التعديلات",
+          dlgDesc: "هل تريد إلغاء جميع تعديلات الدقائق وإرجاع مواقيت الصلاة إلى أصلها؟",
+          dlgYes: "إلغاء التعديلات",
+          dlgNo: "تراجع"
+        };
+      }
+
+      function fmtDelta(v) {
+        const n = Number(v) || 0;
+        return n > 0 ? "+" + n : String(n);
+      }
+
+      function shiftTimeStr(timeStr, deltaMin) {
+        const raw = String(timeStr || "00:00").trim();
+        const parts = raw.split(" ");
+        const hm = parts[0].split(":");
+        const h = Number(hm[0]);
+        const m = Number(hm[1]);
+        if (Number.isNaN(h) || Number.isNaN(m)) return raw;
+        const total = (((h * 60 + m + (Number(deltaMin) || 0)) % 1440) + 1440) % 1440;
+        const hh = String(Math.floor(total / 60)).padStart(2, "0");
+        const mm = String(total % 60).padStart(2, "0");
+        return hh + ":" + mm + (parts.length > 1 ? " " + parts.slice(1).join(" ") : "");
+      }
+
+      function computeShiftedTimings(src, map) {
+        if (!src) return src;
+        const out = { ...src };
+        PRAYER_KEYS.forEach((k) => {
+          if (out[k]) {
+            const d = Number(map[k]) || 0;
+            out[k] = d === 0 ? out[k] : shiftTimeStr(out[k], d);
+          }
+        });
+        return out;
+      }
+
+      let savedOffsets = loadOffsets();
+      let draftOffsets = { ...savedOffsets };
+      let isEditing = false;
+      let rawTimings = null;
+      let lastAdjustedRef = null;
+      let renderGuard = false;
+      let dustTimer = null;
+
+      function injectOffsetCss() {
+        if (document.getElementById("mqPrayerOffsetsCss")) return;
+        const st = document.createElement("style");
+        st.id = "mqPrayerOffsetsCss";
+        st.textContent = [
+          "#pagePrayers { gap: 7px; }",
+          "#pagePrayers .top-header { padding: 9px 10px; gap: 6px; }",
+          "#pagePrayers .prayers-stack { gap: 5.5px; }",
+          "#pagePrayers .prayer-card { padding: 8px 10px; gap: 6px; border-radius: 13px; }",
+          ".mq-offset-bar { margin-top: 2px; display: flex; align-items: center; gap: 8px; }",
+          ".mq-offset-btn { flex: 1; min-width: 0; border-radius: 12px; padding: 8.5px 10px; font-size: 0.8rem; font-weight: 700; cursor: pointer; border: 1px solid var(--bdr); background: var(--card); color: var(--txt); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); transition: transform 0.14s ease, background 0.16s ease; white-space: nowrap; }",
+          ".mq-offset-btn:active { transform: scale(0.97); }",
+          ".mq-offset-btn.save { background: rgba(16, 185, 129, 0.24); border-color: rgba(110, 231, 183, 0.65); color: #ecfdf5; }",
+          ".mq-offset-btn.cancel { background: rgba(15, 23, 42, 0.78); border-color: rgba(248, 113, 113, 0.5); color: #fecaca; }",
+          ".mq-step-wrap { display: inline-flex; align-items: center; gap: 3px; flex-shrink: 0; direction: rtl; }",
+          ".mq-pm-btn { width: 24px; height: 24px; border-radius: 7px; padding: 0; border: 0.8px solid rgba(255, 255, 255, 0.28); background: var(--card); color: var(--txt); font-size: 0.92rem; font-weight: 400; line-height: 1; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }",
+          ".mq-pm-btn:active { transform: scale(0.9); }",
+          ".mq-val-box { min-width: 30px; height: 24px; padding: 0 5px; border-radius: 7px; border: 0.8px solid rgba(255, 255, 255, 0.34); background: var(--card); color: var(--txt); font-size: 0.74rem; font-weight: 400; direction: ltr; unicode-bidi: isolate; font-variant-numeric: tabular-nums; display: inline-flex; align-items: center; justify-content: center; user-select: none; }",
+          ".mq-val-box.badge { min-width: 24px; height: 20px; padding: 0 5px; font-size: 0.68rem; font-weight: 600; border-color: rgba(255, 224, 102, 0.55); color: #ffe082; cursor: pointer; }",
+          ".mq-dust-bg { position: fixed; inset: 0; z-index: 240; background: rgba(2, 6, 23, 0.54); backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px); display: none; align-items: center; justify-content: center; padding: 18px; }",
+          ".mq-dust-bg.open { display: flex; }",
+          ".mq-dust-box { position: relative; width: 100%; max-width: 325px; background: rgba(15, 23, 42, 0.95); border: 1px solid rgba(255, 255, 255, 0.16); border-radius: 18px; padding: 18px 16px 15px; color: #f8fafc; text-align: center; overflow: visible; animation: mqDustIn 0.22s cubic-bezier(0.16, 1, 0.3, 1) forwards; }",
+          "@keyframes mqDustIn { 0% { opacity: 0; transform: scale(0.92) translateY(8px); filter: blur(6px); } 100% { opacity: 1; transform: scale(1) translateY(0); filter: blur(0); } }",
+          ".mq-dust-box.vanish { animation: mqDustOut 0.72s cubic-bezier(0.22, 1, 0.36, 1) forwards; pointer-events: none; }",
+          "@keyframes mqDustOut { 0% { opacity: 1; transform: scale(1) translateY(0); filter: blur(0px); } 45% { opacity: 0.72; transform: scale(1.03) translateY(-4px); filter: blur(3.5px); } 100% { opacity: 0; transform: scale(1.14) translateY(-18px); filter: blur(14px); } }",
+          ".mq-dust-t { font-size: 0.94rem; font-weight: 700; color: #ffe082; margin-bottom: 6px; }",
+          ".mq-dust-d { font-size: 0.79rem; font-weight: 400; color: #cbd5e1; line-height: 1.5; margin-bottom: 14px; }",
+          ".mq-dust-row { display: flex; gap: 8px; }",
+          ".mq-dust-act { flex: 1; padding: 9px 10px; border-radius: 11px; border: 1px solid rgba(255, 255, 255, 0.16); font-size: 0.79rem; font-weight: 700; cursor: pointer; }",
+          ".mq-dust-act.yes { background: rgba(239, 68, 68, 0.26); border-color: rgba(248, 113, 113, 0.55); color: #fecaca; }",
+          ".mq-dust-act.no { background: rgba(255, 255, 255, 0.08); color: #f8fafc; }",
+          ".mq-speck { position: absolute; border-radius: 50%; pointer-events: none; background: rgba(255, 255, 255, 0.88); box-shadow: 0 0 6px rgba(255, 242, 198, 0.7); animation: mqSpeckFly var(--dur, 680ms) ease-out forwards; }",
+          "@keyframes mqSpeckFly { 0% { opacity: 0.95; transform: translate(0, 0) scale(1); } 100% { opacity: 0; transform: translate(var(--tx, 20px), var(--ty, -32px)) scale(0.15); } }"
+        ].join(" ");
+        document.head.appendChild(st);
+      }
+
+      function ensureDustModal() {
+        let bg = document.getElementById("mqDustBg");
+        const txt = getOffsetLabels();
+        if (!bg) {
+          bg = document.createElement("div");
+          bg.id = "mqDustBg";
+          bg.className = "mq-dust-bg";
+          bg.innerHTML =
+            '<div class="mq-dust-box" id="mqDustBox">' +
+              '<div class="mq-dust-t" id="mqDustTitle"></div>' +
+              '<div class="mq-dust-d" id="mqDustDesc"></div>' +
+              '<div class="mq-dust-row">' +
+                '<button type="button" class="mq-dust-act yes" id="mqDustYes"></button>' +
+                '<button type="button" class="mq-dust-act no" id="mqDustNo"></button>' +
+              '</div>' +
+            '</div>';
+          document.body.appendChild(bg);
+
+          bg.addEventListener("click", (e) => {
+            if (e.target === bg) bg.classList.remove("open");
+          });
+          document.getElementById("mqDustNo").addEventListener("click", () => {
+            bg.classList.remove("open");
+          });
+          document.getElementById("mqDustYes").addEventListener("click", () => {
+            const box = document.getElementById("mqDustBox");
+            if (box) {
+              box.querySelectorAll(".mq-speck").forEach((n) => n.remove());
+              const r = box.getBoundingClientRect();
+              for (let i = 0; i < 42; i++) {
+                const sp = document.createElement("span");
+                sp.className = "mq-speck";
+                const sz = 2 + Math.random() * 3.5;
+                sp.style.width = sz + "px";
+                sp.style.height = sz + "px";
+                sp.style.left = (Math.random() * r.width) + "px";
+                sp.style.top = (Math.random() * r.height) + "px";
+                sp.style.setProperty("--tx", ((Math.random() - 0.5) * 90).toFixed(1) + "px");
+                sp.style.setProperty("--ty", (-18 - Math.random() * 55).toFixed(1) + "px");
+                sp.style.setProperty("--dur", Math.round(500 + Math.random() * 240) + "ms");
+                box.appendChild(sp);
+              }
+              box.classList.add("vanish");
+            }
+            clearTimeout(dustTimer);
+            dustTimer = setTimeout(() => {
+              bg.classList.remove("open");
+              if (box) box.classList.remove("vanish");
+              savedOffsets = zeroOffsets();
+              draftOffsets = zeroOffsets();
+              isEditing = false;
+              persistOffsets(savedOffsets);
+              redrawPrayerList(true);
+            }, 720);
+          });
+        }
+        const tEl = document.getElementById("mqDustTitle");
+        const dEl = document.getElementById("mqDustDesc");
+        const yEl = document.getElementById("mqDustYes");
+        const nEl = document.getElementById("mqDustNo");
+        if (tEl) tEl.textContent = txt.dlgTitle;
+        if (dEl) dEl.textContent = txt.dlgDesc;
+        if (yEl) yEl.textContent = txt.dlgYes;
+        if (nEl) nEl.textContent = txt.dlgNo;
+        return bg;
+      }
+
+      function renderActionBar() {
+        const stack = document.getElementById("prayersStack");
+        if (!stack) return;
+        let bar = document.getElementById("mqOffsetActionBar");
+        if (!bar) {
+          bar = document.createElement("div");
+          bar.id = "mqOffsetActionBar";
+          bar.className = "mq-offset-bar";
+          stack.insertAdjacentElement("afterend", bar);
+        }
+        const txt = getOffsetLabels();
+        bar.innerHTML = "";
+
+        if (!isEditing) {
+          const editBtn = document.createElement("button");
+          editBtn.type = "button";
+          editBtn.className = "mq-offset-btn";
+          editBtn.textContent = txt.edit;
+          editBtn.addEventListener("click", () => {
+            draftOffsets = { ...savedOffsets };
+            isEditing = true;
+            redrawPrayerList(true);
+          });
+          bar.appendChild(editBtn);
+        } else {
+          const saveBtn = document.createElement("button");
+          saveBtn.type = "button";
+          saveBtn.className = "mq-offset-btn save";
+          saveBtn.textContent = txt.save;
+          saveBtn.addEventListener("click", () => {
+            savedOffsets = { ...draftOffsets };
+            isEditing = false;
+            persistOffsets(savedOffsets);
+            redrawPrayerList(true);
+          });
+
+          const cancelBtn = document.createElement("button");
+          cancelBtn.type = "button";
+          cancelBtn.className = "mq-offset-btn cancel";
+          cancelBtn.textContent = txt.cancel;
+          cancelBtn.addEventListener("click", () => {
+            const bg = ensureDustModal();
+            const box = document.getElementById("mqDustBox");
+            if (box) box.classList.remove("vanish");
+            if (bg) bg.classList.add("open");
+          });
+
+          bar.appendChild(saveBtn);
+          bar.appendChild(cancelBtn);
+        }
+      }
+
+      function decoratePrayerCards() {
+        const stack = document.getElementById("prayersStack");
+        if (!stack || typeof PRAYERS === "undefined") return;
+        const cards = stack.querySelectorAll(".prayer-card");
+
+        cards.forEach((card, idx) => {
+          const p = PRAYERS[idx];
+          if (!p) return;
+          const right = card.querySelector(".p-right");
+          const clockEl = right ? right.querySelector(".p-clock") : null;
+          if (!right || !clockEl) return;
+
+          right.querySelectorAll(".mq-step-wrap, .mq-val-box").forEach((n) => n.remove());
+          const cur = isEditing ? (Number(draftOffsets[p.key]) || 0) : (Number(savedOffsets[p.key]) || 0);
+
+          if (isEditing) {
+            const wrap = document.createElement("div");
+            wrap.className = "mq-step-wrap";
+
+            const plusBtn = document.createElement("button");
+            plusBtn.type = "button";
+            plusBtn.className = "mq-pm-btn";
+            plusBtn.textContent = "+";
+
+            const valBox = document.createElement("span");
+            valBox.className = "mq-val-box";
+            valBox.textContent = fmtDelta(cur);
+
+            const minusBtn = document.createElement("button");
+            minusBtn.type = "button";
+            minusBtn.className = "mq-pm-btn";
+            minusBtn.textContent = "-";
+
+            const previewRow = () => {
+              const v = Number(draftOffsets[p.key]) || 0;
+              valBox.textContent = fmtDelta(v);
+              if (rawTimings && rawTimings[p.key]) {
+                clockEl.textContent = shiftTimeStr(rawTimings[p.key], v).split(" ")[0];
+              }
+            };
+
+            plusBtn.addEventListener("click", (e) => {
+              e.stopPropagation();
+              draftOffsets[p.key] = Math.min(MAX_OFFSET, (Number(draftOffsets[p.key]) || 0) + 1);
+              previewRow();
+            });
+
+            minusBtn.addEventListener("click", (e) => {
+              e.stopPropagation();
+              draftOffsets[p.key] = Math.max(MIN_OFFSET, (Number(draftOffsets[p.key]) || 0) - 1);
+              previewRow();
+            });
+
+            wrap.appendChild(plusBtn);
+            wrap.appendChild(valBox);
+            wrap.appendChild(minusBtn);
+            right.insertBefore(wrap, clockEl);
+          } else if (cur !== 0) {
+            const badge = document.createElement("span");
+            badge.className = "mq-val-box badge";
+            badge.textContent = fmtDelta(cur);
+            badge.addEventListener("click", (e) => {
+              e.stopPropagation();
+              draftOffsets = { ...savedOffsets };
+              isEditing = true;
+              redrawPrayerList(true);
+            });
+            right.insertBefore(badge, clockEl);
+          }
+        });
+
+        renderActionBar();
+      }
+
+      function updateCountdownOnly() {
+        if (!lastAdjustedRef || typeof PRAYERS === "undefined") return;
+        const tagNum = document.querySelector("#prayersStack .p-tag-num");
+        if (!tagNum) return;
+        const now = new Date();
+        let nextDt = null;
+        for (let i = 0; i < PRAYERS.length; i++) {
+          const raw = String(lastAdjustedRef[PRAYERS[i].key] || "00:00").split(" ")[0];
+          const hm = raw.split(":").map(Number);
+          const dt = new Date();
+          dt.setHours(hm[0] || 0, hm[1] || 0, 0, 0);
+          if (dt > now) { nextDt = dt; break; }
+        }
+        if (!nextDt) {
+          const raw0 = String(lastAdjustedRef[PRAYERS[0].key] || "00:00").split(" ")[0];
+          const hm0 = raw0.split(":").map(Number);
+          nextDt = new Date();
+          nextDt.setDate(nextDt.getDate() + 1);
+          nextDt.setHours(hm0[0] || 0, hm0[1] || 0, 0, 0);
+        }
+        const remSec = Math.max(0, Math.floor((nextDt - now) / 1000));
+        const hh = String(Math.floor(remSec / 3600)).padStart(2, "0");
+        const mm = String(Math.floor((remSec % 3600) / 60)).padStart(2, "0");
+        const ss = String(remSec % 60).padStart(2, "0");
+        tagNum.textContent = hh + ":" + mm + ":" + ss;
+      }
+
+      const origRenderPrayers = window.renderPrayersList;
+
+      function redrawPrayerList(forceFull) {
+        if (renderGuard || typeof origRenderPrayers !== "function") return;
+        if (!rawTimings) {
+          if (typeof baseTimings !== "undefined" && baseTimings) {
+            rawTimings = { ...baseTimings };
+          } else {
+            renderActionBar();
+            return;
+          }
+        }
+        renderGuard = true;
+        try {
+          const activeMap = isEditing ? draftOffsets : savedOffsets;
+          const adjusted = computeShiftedTimings(rawTimings, activeMap);
+          lastAdjustedRef = adjusted;
+          origRenderPrayers(adjusted);
+          decoratePrayerCards();
+        } finally {
+          renderGuard = false;
+        }
+      }
+
+      if (typeof origRenderPrayers === "function") {
+        window.renderPrayersList = function (timings) {
+          if (renderGuard) {
+            origRenderPrayers(timings);
+            decoratePrayerCards();
+            return;
+          }
+          const isTimerTick = Boolean(timings && timings === lastAdjustedRef);
+          if (!isTimerTick && timings) {
+            rawTimings = { ...timings };
+          }
+          if (isEditing && isTimerTick) {
+            updateCountdownOnly();
+            return;
+          }
+          redrawPrayerList(false);
+        };
+      }
+
+      // تحديث نصوص الأزرار عند تغيير لغة التطبيق
+      const origApplyLang = window.applyLanguageUI;
+      if (typeof origApplyLang === "function") {
+        window.applyLanguageUI = function () {
+          const r = origApplyLang.apply(this, arguments);
+          renderActionBar();
+          if (document.getElementById("mqDustBg")) ensureDustModal();
+          return r;
+        };
+      }
+
+      // ربط زر العودة الفعلي للهاتف مع نافذة الإلغاء الغباري ووضع التعديل
+      const origHwBack = window.__miqatHandleHardwareBack;
+      window.__miqatHandleHardwareBack = function () {
+        const dustBg = document.getElementById("mqDustBg");
+        if (dustBg && dustBg.classList.contains("open")) {
+          dustBg.classList.remove("open");
+          return true;
+        }
+        if (isEditing) {
+          draftOffsets = { ...savedOffsets };
+          isEditing = false;
+          redrawPrayerList(true);
+          return true;
+        }
+        if (typeof origHwBack === "function") {
+          return origHwBack();
+        }
+        return false;
+      };
+
+      injectOffsetCss();
+      if (typeof baseTimings !== "undefined" && baseTimings) {
+        rawTimings = { ...baseTimings };
+        redrawPrayerList(true);
+      } else {
+        renderActionBar();
+      }
+  }
+
   function initMiqatV3() {
+    initPrayerOffsetsFeature();
     if (!window.MiqatNative) return;
     const M = window.MiqatNative;
 
@@ -600,6 +1048,9 @@ if (fs.existsSync(WEB_DIR)) {
         runFullNativeGps(typeof pendingGpsAction !== "undefined" ? pendingGpsAction : "location");
       });
     }
+
+
+
 
     if (typeof baseTimings !== "undefined" && baseTimings) {
       window.syncNativePrayerBridge(baseTimings);
