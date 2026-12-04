@@ -8,6 +8,7 @@
  */
 import fs from "fs";
 import path from "path";
+import { execFileSync } from "child_process";
 
 const SRC = path.resolve("miqat_v3");
 const ANDROID_MAIN = path.resolve("android/app/src/main");
@@ -76,7 +77,7 @@ public class PrayerWidgetProvider extends AppWidgetProvider {
 );
 
 // ---------- 2) تجهيز 5 أصوات أذان في res/raw/ ----------
-console.log("==> [2/6] تجهيز ملفات الأذان الـ 5 في res/raw/...");
+console.log("==> [2/6] تجهيز ملفات الأذان الـ 3 الآمنة في res/raw/...");
 const rawDir = path.join(ANDROID_MAIN, "res/raw");
 fs.mkdirSync(rawDir, { recursive: true });
 const customAdhansDir = path.resolve("adhans");
@@ -116,43 +117,126 @@ function createMelodicWav(filePath, freqs) {
 }
 
 const adhanVoices = [
-  { id: "adhan_makkah",  freqs: [293.66, 311.13, 369.99, 392.00, 440.00, 392.00] },
-  { id: "adhan_madinah", freqs: [329.63, 349.23, 415.30, 440.00, 493.88, 440.00] },
-  { id: "adhan_aqsa",    freqs: [261.63, 293.66, 329.63, 392.00, 349.23, 329.63] },
-  { id: "adhan_egypt",   freqs: [293.66, 329.63, 349.23, 440.00, 392.00, 349.23] },
-  { id: "adhan_afasy",   freqs: [246.94, 293.66, 329.63, 369.99, 440.00, 293.66] }
+  {
+    id: "adhan_makkah",
+    aliases: ["adhan_1", "adhan_makkah", "beautiful_adhan"],
+    freqs: [293.66, 311.13, 369.99, 392.00, 440.00, 392.00]
+  },
+  {
+    id: "adhan_madinah",
+    aliases: ["adhan_2", "adhan_madinah", "33937_ejaz215"],
+    freqs: [329.63, 349.23, 415.30, 440.00, 493.88, 440.00]
+  },
+  {
+    id: "adhan_turkish",
+    aliases: ["adhan_3", "adhan_turkish", "adhan_turk", "639494__sonically_sound", "adhan_5", "adhan_afasy"],
+    freqs: [246.94, 293.66, 329.63, 369.99, 440.00, 293.66]
+  }
 ];
 
-const supportedExts = [".mp3", ".ogg", ".m4a", ".wav"];
+const supportedExts = [".mp3", ".ogg", ".ogx", ".m4a", ".wav", ".flac"];
+const rawSafeExts = [".mp3", ".ogg", ".m4a", ".wav", ".flac"];
+
+function ensureFfmpegAvailable() {
+  try {
+    execFileSync("ffmpeg", ["-version"], { stdio: "ignore", timeout: 10000 });
+    return true;
+  } catch (_) {}
+  try {
+    console.log("   جاري تثبيت ffmpeg لضغط ملفات الصوت تلقائياً...");
+    execFileSync("bash", ["-c", "sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg"], { stdio: "ignore", timeout: 120000 });
+    execFileSync("ffmpeg", ["-version"], { stdio: "ignore", timeout: 10000 });
+    return true;
+  } catch (_) {
+    return false;
+  }
+}
+
+// تنظيف أي أصوات قديمة غير مستخدمة حتى يبقى حجم التطبيق خفيفاً
+for (const unusedId of ["adhan_aqsa", "adhan_egypt", "adhan_afasy"]) {
+  for (const ext of rawSafeExts) {
+    const p = path.join(rawDir, `${unusedId}${ext}`);
+    if (fs.existsSync(p)) fs.unlinkSync(p);
+  }
+}
+
+const existingAdhanFiles = fs.existsSync(customAdhansDir)
+  ? fs.readdirSync(customAdhansDir).filter((fn) => {
+      const lower = fn.toLowerCase();
+      return supportedExts.some((ext) => lower.endsWith(ext));
+    })
+  : [];
+
+let ffmpegReady = null;
 let bundledRealCount = 0;
 
 for (const v of adhanVoices) {
   let foundCustom = null;
-  for (const ext of supportedExts) {
-    const candidate = path.join(customAdhansDir, `${v.id}${ext}`);
-    if (fs.existsSync(candidate) && fs.statSync(candidate).size > 1000) {
-      foundCustom = { file: candidate, ext };
-      break;
+  outerSearch:
+  for (const alias of v.aliases) {
+    const al = alias.toLowerCase();
+    for (const fn of existingAdhanFiles) {
+      const lower = fn.toLowerCase();
+      if (lower.startsWith(al)) {
+        const fullPath = path.join(customAdhansDir, fn);
+        if (fs.statSync(fullPath).size > 1000) {
+          const ext = path.extname(lower);
+          foundCustom = { file: fullPath, ext };
+          break outerSearch;
+        }
+      }
     }
   }
 
   if (foundCustom) {
     // حذف أي ملف سابق بنفس الاسم وامتداد مختلف حتى لا يحدث تعارض موارد في Android res/raw
-    for (const ext of supportedExts) {
+    for (const ext of rawSafeExts) {
       const oldPath = path.join(rawDir, `${v.id}${ext}`);
       if (fs.existsSync(oldPath)) fs.unlinkSync(oldPath);
     }
-    fs.copyFileSync(foundCustom.file, path.join(rawDir, `${v.id}${foundCustom.ext}`));
+
+    const sizeMB = fs.statSync(foundCustom.file).size / (1024 * 1024);
+    // إذا كان الامتداد .ogx (ملف Ogg Vorbis من Wikimedia) نحفظه كـ .ogg نظيف لأندرويد
+    const safeOutExt = foundCustom.ext === ".ogx" ? ".ogg" : foundCustom.ext;
+    let finalDest = path.join(rawDir, `${v.id}${safeOutExt}`);
+    let compressedOk = false;
+
+    // ضغط أي ملف FLAC أو WAV أو أي ملف أكبر من 2 ميغابايت تلقائياً إلى MP3 خفيف (80 kbps)
+    if (foundCustom.ext === ".flac" || foundCustom.ext === ".wav" || sizeMB > 2.0) {
+      if (ffmpegReady === null) ffmpegReady = ensureFfmpegAvailable();
+      if (ffmpegReady) {
+        const mp3Out = path.join(rawDir, `${v.id}.mp3`);
+        try {
+          execFileSync(
+            "ffmpeg",
+            ["-y", "-i", foundCustom.file, "-ac", "1", "-ar", "44100", "-b:a", "80k", mp3Out],
+            { stdio: "ignore", timeout: 90000 }
+          );
+          if (fs.existsSync(mp3Out) && fs.statSync(mp3Out).size > 5000) {
+            finalDest = mp3Out;
+            compressedOk = true;
+            const newKB = (fs.statSync(mp3Out).size / 1024).toFixed(0);
+            console.log(`   ✔ تم ضغط ودمج ${v.id}.mp3 تلقائياً (${sizeMB.toFixed(1)} MB -> ${newKB} KB)`);
+          }
+        } catch (_) {
+          console.warn(`   ⚠ تعذر ضغط ${v.id} بـ ffmpeg، سيتم نسخه كما هو.`);
+        }
+      }
+    }
+
+    if (!compressedOk) {
+      fs.copyFileSync(foundCustom.file, finalDest);
+      console.log(`   ✔ تم دمج صوت الأذان الحقيقي: ${path.basename(finalDest)} (${sizeMB.toFixed(2)} MB)`);
+    }
     bundledRealCount++;
-    console.log(`   ✔ تم دمج صوت الأذان الحقيقي: ${v.id}${foundCustom.ext}`);
   } else {
-    const hasAny = supportedExts.some((ext) => fs.existsSync(path.join(rawDir, `${v.id}${ext}`)));
+    const hasAny = rawSafeExts.some((ext) => fs.existsSync(path.join(rawDir, `${v.id}${ext}`)));
     if (!hasAny) {
       createMelodicWav(path.join(rawDir, `${v.id}.wav`), v.freqs);
     }
   }
 }
-console.log(`   إجمالي أصوات الأذان الحقيقية المدمجة من مجلد adhans/: ${bundledRealCount} / 5`);
+console.log(`   إجمالي أصوات الأذان الحقيقية المدمجة من مجلد adhans/: ${bundledRealCount} / 3`);
 
 // تحديث AdhanAlarmReceiver.java ليشغّل صوت الأذان المختار فعلياً (من الأصوات الـ 5 أو ملف الهاتف أو الرنة) في الخلفية
 const alarmReceiverPath = path.join(JAVA_PKG_DIR, "AdhanAlarmReceiver.java");
@@ -299,6 +383,25 @@ public class AdhanAlarmReceiver extends BroadcastReceiver {
 `,
   "utf8"
 );
+
+// تحديث أسماء الأذانات داخل MiqatAudioPlugin.java لتطابق الأذانات الـ 3 الآمنة (CC0 / CC BY 3.0)
+const audioPluginPath = path.join(JAVA_PKG_DIR, "MiqatAudioPlugin.java");
+if (fs.existsSync(audioPluginPath)) {
+  let ap = fs.readFileSync(audioPluginPath, "utf8");
+  ap = ap.replace(
+    /list\.put\(makePreset\("adhan_makkah"[\s\S]*?list\.put\(makePreset\("adhan_afasy"[^\n]*\);/,
+    [
+      'list.put(makePreset("adhan_makkah",  "الأذان الأول — صوت عذب", "CC0 - Wikimedia Commons"));',
+      '        list.put(makePreset("adhan_madinah", "الأذان الثاني — المسجد النبوي", "CC BY 3.0 - ejaz215"));',
+      '        list.put(makePreset("adhan_turkish", "الأذان الثالث — الأذان التركي", "CC0 - Freesound"));'
+    ].join("\n")
+  );
+  ap = ap.replace(
+    'prefs.getString("selected_title", "أذان المسجد الحرام (مكة المكرمة)")',
+    'prefs.getString("selected_title", "الأذان الأول — صوت عذب")'
+  );
+  fs.writeFileSync(audioPluginPath, ap, "utf8");
+}
 
 // ---------- 3) تسجيل الإضافات الثلاث + زر العودة الأصلي في MainActivity.java ----------
 console.log("==> [3/6] تجهيز MainActivity.java بالإضافات وزر العودة الأصلي...");
@@ -880,6 +983,7 @@ if (fs.existsSync(WEB_DIR)) {
         window.applyLanguageUI = function () {
           const r = origApplyLang.apply(this, arguments);
           renderActionBar();
+          renderAudioCreditsSection();
           if (document.getElementById("mqDustBg")) ensureDustModal();
           return r;
         };
@@ -914,26 +1018,67 @@ if (fs.existsSync(WEB_DIR)) {
       }
   }
 
+function renderAudioCreditsSection() {
+    const drawer = document.getElementById("settingsDrawer");
+    if (!drawer) return;
+    let sec = document.getElementById("mqCreditsSection");
+    if (!sec) {
+      sec = document.createElement("div");
+      sec.id = "mqCreditsSection";
+      sec.className = "drawer-section";
+      sec.style.marginTop = "6px";
+      sec.style.paddingTop = "10px";
+      sec.style.borderTop = "1px solid var(--bdr)";
+      drawer.appendChild(sec);
+    }
+    const l = (typeof lang !== "undefined" && lang) ? lang : "ar";
+    const title = l === "fr"
+      ? "Licences audio et contenu"
+      : (l === "en" ? "Audio & Content Licenses" : "تراخيص الأصوات والمحتوى");
+    const intro = l === "fr"
+      ? "Enregistrements sous licences libres (CC0 / CC BY) :"
+      : (l === "en"
+          ? "Free open-license recordings (CC0 / CC BY):"
+          : "تسجيلات أذان برخص مفتوحة ومجانية (CC0 / CC BY):");
+    sec.innerHTML =
+      '<span class="drawer-lbl">' + title + '</span>' +
+      '<div style="font-size:0.72rem;line-height:1.65;color:var(--mut);background:rgba(255,255,255,0.04);border:1px solid var(--bdr);border-radius:10px;padding:8px 10px">' +
+        '<div style="margin-bottom:4px">' + intro + '</div>' +
+        '<div>• Beautiful Adhan — Adam-synagda (CC0, Wikimedia Commons)</div>' +
+        '<div>• Prophet Mosque Adhan — ejaz215 (CC BY 3.0, Wikimedia Commons)</div>' +
+        '<div>• Turkish Adhan — sonically_sound (CC0, Freesound)</div>' +
+        '<div style="margin-top:4px;opacity:0.88">• Quran Uthmani Text (AlQuran Cloud) &amp; Amiri Quran Font (SIL OFL 1.1)</div>' +
+      '</div>';
+  }
+
   function initMiqatV3() {
     initPrayerOffsetsFeature();
+    renderAudioCreditsSection();
     if (!window.MiqatNative) return;
     const M = window.MiqatNative;
 
     if (typeof SOUND_CATALOG !== "undefined" && Array.isArray(SOUND_CATALOG)) {
       SOUND_CATALOG.splice(0, SOUND_CATALOG.length,
-        { id: "adhan_makkah",   ar: "أذان المسجد الحرام (مكة المكرمة)",     fr: "Adhan La Mecque (Masjid al-Haram)", en: "Makkah Adhan (Al-Haram)",     type: "preset", notes: [[293.66,.65,.08],[311.13,.6,.08],[369.99,.8,.1],[392,.9,.1]] },
-        { id: "adhan_madinah",  ar: "أذان المسجد النبوي (المدينة المنورة)", fr: "Adhan Médine (Masjid an-Nabawi)",   en: "Madinah Adhan (Al-Nabawi)",   type: "preset", notes: [[329.63,.65,.08],[349.23,.6,.08],[415.3,.8,.1],[440,.9,.1]] },
-        { id: "adhan_aqsa",     ar: "أذان المسجد الأقصى (القدس)",           fr: "Adhan Al-Aqsa (Jérusalem)",         en: "Al-Aqsa Adhan (Jerusalem)",   type: "preset", notes: [[261.63,.65,.08],[293.66,.6,.08],[329.63,.8,.1],[392,.9,.1]] },
-        { id: "adhan_egypt",    ar: "الأذان المصري (عبد الباسط)",           fr: "Adhan Égyptien (Abdul Basit)",      en: "Egyptian Adhan (Abdul Basit)",type: "preset", notes: [[293.66,.65,.08],[329.63,.6,.08],[349.23,.8,.1],[440,.9,.1]] },
-        { id: "adhan_afasy",    ar: "أذان مشاري راشد العفاسي",              fr: "Adhan Mishary Al-Afasy",            en: "Mishary Al-Afasy Adhan",      type: "preset", notes: [[246.94,.65,.08],[293.66,.6,.08],[329.63,.8,.1],[369.99,.9,.1]] },
-        { id: "custom_device",  ar: "📁 ملف أذان محمّل من الهاتف",          fr: "📁 Fichier audio du téléphone",     en: "📁 Audio file from phone",    type: "file" },
-        { id: "phone_ringtone", ar: "🔔 رنة من رنات الهاتف",                fr: "🔔 Sonnerie du téléphone",          en: "🔔 Phone system ringtone",    type: "ringtone" },
-        { id: "silent_mode",    ar: "🔇 صامت",                              fr: "🔇 Silencieux",                     en: "🔇 Silent",                   type: "silent" }
+        { id: "adhan_makkah",   ar: "الأذان الأول — صوت عذب",         fr: "Adhan 1 — Voix douce",        en: "Adhan 1 — Melodious",         type: "preset", notes: [[293.66,.65,.08],[311.13,.6,.08],[369.99,.8,.1],[392,.9,.1]] },
+        { id: "adhan_madinah",  ar: "الأذان الثاني — المسجد النبوي",  fr: "Adhan 2 — Médine",            en: "Adhan 2 — Madinah Mosque",    type: "preset", notes: [[329.63,.65,.08],[349.23,.6,.08],[415.3,.8,.1],[440,.9,.1]] },
+        { id: "adhan_turkish",  ar: "الأذان الثالث — الأذان التركي",  fr: "Adhan 3 — Adhan Turc",        en: "Adhan 3 — Turkish Adhan",     type: "preset", notes: [[246.94,.65,.08],[293.66,.6,.08],[329.63,.8,.1],[369.99,.9,.1]] },
+        { id: "custom_device",  ar: "📁 ملف أذان محمّل من الهاتف",    fr: "📁 Fichier audio du téléphone", en: "📁 Audio file from phone",  type: "file" },
+        { id: "phone_ringtone", ar: "🔔 رنة من رنات الهاتف",          fr: "🔔 Sonnerie du téléphone",    en: "🔔 Phone system ringtone",    type: "ringtone" },
+        { id: "silent_mode",    ar: "🔇 صامت",                        fr: "🔇 Silencieux",               en: "🔇 Silent",                   type: "silent" }
       );
     }
 
+    // ترحيل أي اختيار قديم لم يعد موجوداً إلى الأذان الافتراضي الآمن
+    if (typeof prayerSoundMap !== "undefined" && prayerSoundMap) {
+      const validIds = ["adhan_makkah", "adhan_madinah", "adhan_turkish", "custom_device", "phone_ringtone", "silent_mode"];
+      Object.keys(prayerSoundMap).forEach((k) => {
+        if (prayerSoundMap[k] === "adhan_afasy") prayerSoundMap[k] = "adhan_turkish";
+        else if (!validIds.includes(prayerSoundMap[k])) prayerSoundMap[k] = "adhan_makkah";
+      });
+    }
+
     let savedNativeSound = JSON.parse(localStorage.getItem("miqat_v3_sound") || "null") || {
-      type: "preset", value: "adhan_makkah", title: "أذان المسجد الحرام (مكة المكرمة)"
+      type: "preset", value: "adhan_makkah", title: "الأذان الأول — صوت عذب"
     };
 
     const soundModal = document.getElementById("soundModal");
