@@ -1496,10 +1496,426 @@ if (fs.existsSync(WEB_DIR)) {
       '</div>';
   }
 
+  function initQuranEnhancementsAndBookmark() {
+    if (window.__MIQAT_QURAN_BM_READY__) return;
+    window.__MIQAT_QURAN_BM_READY__ = true;
+
+    const BM_KEY = "miqat_stop_bookmark_v1";
+    const HQ_MIGRATION_KEY = "miqat_hq_reciter_migrated_v1";
+    let prevQuranTabBeforeFavs = "surahs";
+    let toastTimer = null;
+
+    function getBmStrings() {
+      const l = (typeof lang !== "undefined" && lang) ? lang : "ar";
+      if (l === "fr") {
+        return {
+          cardLbl: "Signet d'arrêt de lecture",
+          goBtn: "Aller au verset",
+          ayahWord: "Verset",
+          surahWord: "Sourate",
+          savedToast: "Signet d'arrêt enregistré : ",
+          removedToast: "Signet d'arrêt supprimé",
+          emptyToast: "Appuyez sur le signet à côté d'un verset pour marquer votre arrêt",
+          ariaMark: "Marquer l'arrêt de lecture"
+        };
+      }
+      if (l === "en") {
+        return {
+          cardLbl: "Reading Stop Bookmark",
+          goBtn: "Go to Ayah",
+          ayahWord: "Ayah",
+          surahWord: "Surah",
+          savedToast: "Reading stop saved: ",
+          removedToast: "Reading stop removed",
+          emptyToast: "Tap the bookmark ribbon beside any ayah to save your reading spot",
+          ariaMark: "Bookmark reading stop"
+        };
+      }
+      return {
+        cardLbl: "علامة التوقف عن القراءة",
+        goBtn: "انتقال للآية",
+        ayahWord: "الآية",
+        surahWord: "سورة",
+        savedToast: "تم حفظ علامة التوقف: ",
+        removedToast: "تم إزالة علامة التوقف",
+        emptyToast: "اضغط على علامة التوقف بجانب أي آية داخل المصحف لحفظ موضع القراءة",
+        ariaMark: "حفظ علامة التوقف عند هذه الآية"
+      };
+    }
+
+    function loadStopBookmark() {
+      try {
+        const raw = JSON.parse(localStorage.getItem(BM_KEY) || "null");
+        if (raw && Number(raw.surahNum) >= 1 && Number(raw.numInSurah) >= 1) {
+          return {
+            surahNum: Number(raw.surahNum),
+            numInSurah: Number(raw.numInSurah),
+            globalNum: Number(raw.globalNum) || 0,
+            savedAt: Number(raw.savedAt) || Date.now()
+          };
+        }
+      } catch (_) {}
+      return null;
+    }
+
+    function saveStopBookmark(bm) {
+      try {
+        if (bm) localStorage.setItem(BM_KEY, JSON.stringify(bm));
+        else localStorage.removeItem(BM_KEY);
+      } catch (_) {}
+    }
+
+    function getSurahDisplayName(surahNum) {
+      const s = getBmStrings();
+      const l = (typeof lang !== "undefined" && lang) ? lang : "ar";
+      if (typeof SURAHS_114 !== "undefined" && Array.isArray(SURAHS_114)) {
+        const meta = SURAHS_114[Number(surahNum) - 1];
+        if (meta) {
+          return l === "ar" ? (s.surahWord + " " + meta[1]) : (s.surahWord + " " + meta[2]);
+        }
+      }
+      return s.surahWord + " " + surahNum;
+    }
+
+    function showMiqatToast(msg) {
+      let el = document.getElementById("mqMiniToast");
+      if (!el) {
+        el = document.createElement("div");
+        el.id = "mqMiniToast";
+        el.className = "mq-mini-toast";
+        document.body.appendChild(el);
+      }
+      el.textContent = msg;
+      el.classList.add("show");
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        el.classList.remove("show");
+      }, 2100);
+    }
+
+    function makeRibbonSvg(w, h) {
+      return '<svg width="' + w + '" height="' + h + '" viewBox="0 0 18 24" fill="currentColor" aria-hidden="true">' +
+        '<path d="M2 1.6C2 0.72 2.72 0 3.6 0h10.8C15.28 0 16 0.72 16 1.6v21.15c0 0.66-0.74 1.04-1.28 0.66L9 19.35l-5.72 4.06C2.74 23.79 2 23.41 2 22.75V1.6z"/>' +
+      '</svg>';
+    }
+
+    function injectQuranEnhancementCss() {
+      if (document.getElementById("mqQuranBmCss")) return;
+      const st = document.createElement("style");
+      st.id = "mqQuranBmCss";
+      st.textContent = [
+        ".ayah-item { position: relative; padding-left: 34px !important; }",
+        ".ayah-item.playing { border-color: #10b981 !important; background: rgba(16, 185, 129, 0.17) !important; }",
+        ".page-ayah-span.playing { background: rgba(16, 185, 129, 0.24) !important; border-radius: 6px; }",
+        ".mushaf-surface.qtheme-dark .ayah-item.playing { border-color: #34d399 !important; background: rgba(16, 185, 129, 0.22) !important; }",
+        ".mushaf-surface.qtheme-dark .page-ayah-span.playing { background: rgba(52, 211, 153, 0.26) !important; }",
+        ".mq-bm-btn { border: none; background: transparent; padding: 0; margin: 0; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; color: rgba(115, 122, 130, 0.38); transition: transform 0.16s ease, color 0.18s ease, filter 0.18s ease; -webkit-tap-highlight-color: transparent; }",
+        ".mq-bm-btn:active { transform: scale(0.86); }",
+        ".mq-bm-btn.mq-bm-edge { position: absolute; left: 4px; top: 10px; width: 26px; height: 32px; z-index: 3; }",
+        ".mq-bm-btn.mq-bm-inline { width: 20px; height: 22px; margin-inline-start: 1px; margin-inline-end: 4px; vertical-align: middle; }",
+        ".mq-bm-btn.active { color: #0f9d68; transform: scale(1.08); filter: drop-shadow(0 2px 6px rgba(16, 185, 129, 0.42)); }",
+        ".mushaf-surface.qtheme-dark .mq-bm-btn { color: rgba(190, 200, 210, 0.30); }",
+        ".mushaf-surface.qtheme-dark .mq-bm-btn.active { color: #22c55e; filter: drop-shadow(0 2px 7px rgba(34, 197, 94, 0.48)); }",
+        ".mq-bm-hdr-btn { transition: background 0.18s ease, border-color 0.18s ease, color 0.18s ease; }",
+        ".mq-bm-hdr-btn.has-bm { background: rgba(16, 185, 129, 0.24) !important; border-color: rgba(52, 211, 153, 0.72) !important; color: #34d399 !important; }",
+        "#qFavShortcutBtn.fav-active { background: rgba(245, 158, 11, 0.24) !important; border-color: rgba(251, 191, 36, 0.72) !important; color: #fbbf24 !important; }",
+        ".mq-bm-card { display: none; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 12px; border-radius: 14px; background: rgba(16, 185, 129, 0.16); border: 1px solid rgba(52, 211, 153, 0.45); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); cursor: pointer; }",
+        ".mq-bm-card.show { display: flex; }",
+        ".mq-bm-card-ico { width: 34px; height: 34px; border-radius: 10px; background: rgba(16, 185, 129, 0.22); color: #34d399; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; }",
+        ".mq-bm-card-txt { min-width: 0; flex: 1; display: flex; flex-direction: column; gap: 2px; }",
+        ".mq-bm-card-lbl { font-size: 0.70rem; color: #a7f3d0; font-weight: 700; }",
+        ".mq-bm-card-val { font-size: 0.85rem; color: #ffffff; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }",
+        ".mq-bm-card-go { padding: 7px 11px; border-radius: 10px; border: 1px solid rgba(110, 231, 183, 0.6); background: #0f9d68; color: #ffffff; font-size: 0.75rem; font-weight: 800; white-space: nowrap; cursor: pointer; flex-shrink: 0; }",
+        ".mq-mini-toast { position: fixed; left: 50%; bottom: 82px; transform: translateX(-50%) translateY(14px); opacity: 0; pointer-events: none; z-index: 260; max-width: 88vw; padding: 9px 15px; border-radius: 999px; background: rgba(10, 32, 24, 0.94); border: 1px solid rgba(52, 211, 153, 0.55); color: #ecfdf5; font-size: 0.78rem; font-weight: 700; text-align: center; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35); transition: opacity 0.2s ease, transform 0.2s ease; }",
+        ".mq-mini-toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }",
+        "@keyframes mqBmJumpGreen { 0% { background: rgba(16, 185, 129, 0.42); } 100% { background: transparent; } }",
+        ".mq-bm-jump-flash { animation: mqBmJumpGreen 2s ease-out; border-radius: 10px; }"
+      ].join(" ");
+      document.head.appendChild(st);
+    }
+
+    function jumpToStopBookmark() {
+      const bm = loadStopBookmark();
+      const s = getBmStrings();
+      if (!bm) {
+        showMiqatToast(s.emptyToast);
+        return;
+      }
+      if (typeof openQuranSection === "function") {
+        openQuranSection("surah", bm.surahNum, bm.numInSurah);
+      }
+    }
+
+    function syncStopBookmarkShortcutsUI() {
+      const bm = loadStopBookmark();
+      const s = getBmStrings();
+
+      // 1) زر الاختصار في شريط رأس صفحة المصحف بجانب النجمة
+      const favBtn = document.getElementById("qFavShortcutBtn");
+      let hdrBtn = document.getElementById("mqStopBmHeaderBtn");
+      if (favBtn && !hdrBtn) {
+        hdrBtn = document.createElement("button");
+        hdrBtn.type = "button";
+        hdrBtn.id = "mqStopBmHeaderBtn";
+        hdrBtn.className = "q-icon-btn mq-bm-hdr-btn";
+        hdrBtn.innerHTML = makeRibbonSvg(15, 19);
+        hdrBtn.addEventListener("click", jumpToStopBookmark);
+        favBtn.insertAdjacentElement("beforebegin", hdrBtn);
+      }
+      if (hdrBtn) {
+        hdrBtn.setAttribute("aria-label", s.cardLbl);
+        hdrBtn.classList.toggle("has-bm", Boolean(bm));
+      }
+      if (favBtn && typeof quranSubTab !== "undefined") {
+        favBtn.classList.toggle("fav-active", quranSubTab === "favs");
+      }
+
+      // 2) بطاقة الاختصار في صفحة المصحف للعودة المباشرة للآية المعينة
+      const listContainer = document.getElementById("quranListContainer");
+      let card = document.getElementById("mqStopBmCard");
+      if (listContainer && !card) {
+        card = document.createElement("div");
+        card.id = "mqStopBmCard";
+        card.className = "mq-bm-card";
+        card.innerHTML =
+          '<span class="mq-bm-card-ico">' + makeRibbonSvg(15, 20) + '</span>' +
+          '<div class="mq-bm-card-txt">' +
+            '<div class="mq-bm-card-lbl" id="mqStopBmLbl"></div>' +
+            '<div class="mq-bm-card-val" id="mqStopBmVal"></div>' +
+          '</div>' +
+          '<button type="button" class="mq-bm-card-go" id="mqStopBmGoBtn"></button>';
+        card.addEventListener("click", jumpToStopBookmark);
+        listContainer.insertAdjacentElement("beforebegin", card);
+      }
+
+      if (card) {
+        if (!bm) {
+          card.classList.remove("show");
+        } else {
+          card.classList.add("show");
+          const lbl = document.getElementById("mqStopBmLbl");
+          const val = document.getElementById("mqStopBmVal");
+          const go = document.getElementById("mqStopBmGoBtn");
+          if (lbl) lbl.textContent = s.cardLbl;
+          if (val) val.textContent = getSurahDisplayName(bm.surahNum) + " • " + s.ayahWord + " " + bm.numInSurah;
+          if (go) go.textContent = s.goBtn;
+        }
+      }
+    }
+
+    function updateVisibleBookmarkIcons() {
+      const bm = loadStopBookmark();
+      const box = document.getElementById("quranAyahsBox");
+      if (!box) return;
+      box.querySelectorAll(".mq-bm-btn").forEach((btn) => {
+        const isMatch = Boolean(
+          bm &&
+          Number(btn.dataset.snum) === bm.surahNum &&
+          Number(btn.dataset.anum) === bm.numInSurah
+        );
+        btn.classList.toggle("active", isMatch);
+      });
+    }
+
+    function decorateReaderAyahBookmarks() {
+      const box = document.getElementById("quranAyahsBox");
+      if (!box || typeof readerState === "undefined" || !Array.isArray(readerState.ayahs)) return;
+      const bm = loadStopBookmark();
+      const s = getBmStrings();
+
+      box.querySelectorAll("[data-aidx]").forEach((node) => {
+        if (node.querySelector(".mq-bm-btn")) return;
+        const idx = Number(node.dataset.aidx);
+        const ayah = readerState.ayahs[idx];
+        if (!ayah) return;
+
+        const isBlock = node.classList.contains("ayah-item");
+        const isMatch = Boolean(
+          bm &&
+          Number(ayah.surahNum) === bm.surahNum &&
+          Number(ayah.numberInSurah) === bm.numInSurah
+        );
+
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "mq-bm-btn " + (isBlock ? "mq-bm-edge" : "mq-bm-inline") + (isMatch ? " active" : "");
+        btn.dataset.snum = String(ayah.surahNum);
+        btn.dataset.anum = String(ayah.numberInSurah);
+        btn.setAttribute("aria-label", s.ariaMark);
+        btn.innerHTML = isBlock ? makeRibbonSvg(15, 21) : makeRibbonSvg(12, 16);
+
+        btn.addEventListener("click", (ev) => {
+          ev.preventDefault();
+          ev.stopPropagation();
+          const cur = loadStopBookmark();
+          const str = getBmStrings();
+          const same = Boolean(
+            cur &&
+            cur.surahNum === Number(ayah.surahNum) &&
+            cur.numInSurah === Number(ayah.numberInSurah)
+          );
+          if (same) {
+            saveStopBookmark(null);
+            showMiqatToast(str.removedToast);
+          } else {
+            const nextBm = {
+              surahNum: Number(ayah.surahNum),
+              numInSurah: Number(ayah.numberInSurah),
+              globalNum: Number(ayah.number) || 0,
+              savedAt: Date.now()
+            };
+            saveStopBookmark(nextBm);
+            showMiqatToast(str.savedToast + getSurahDisplayName(nextBm.surahNum) + " — " + str.ayahWord + " " + nextBm.numInSurah);
+          }
+          updateVisibleBookmarkIcons();
+          syncStopBookmarkShortcutsUI();
+        });
+
+        if (isBlock) {
+          node.appendChild(btn);
+        } else {
+          const star = node.querySelector(".ayah-star-btn");
+          if (star) star.insertAdjacentElement("afterend", btn);
+          else node.appendChild(btn);
+        }
+      });
+    }
+
+    // 1) ترحيل القارئ الافتراضي مرة واحدة إلى قارئ عالي الجودة (128kbps) لتوحيد صفاء الصوت بين "كامل السورة" والضغط على الآية
+    try {
+      if (!localStorage.getItem(HQ_MIGRATION_KEY)) {
+        if (typeof quranReciter !== "undefined" && quranReciter === "everyayah_ghamdi") {
+          quranReciter = "ar.alafasy";
+          if (typeof persistState === "function") persistState();
+          if (typeof populateRecitersSelect === "function") populateRecitersSelect();
+        }
+        localStorage.setItem(HQ_MIGRATION_KEY, "1");
+      }
+    } catch (_) {}
+
+    // 2) جعل زر "كامل السورة" يشغّل السورة آيةً بعد آية متواصلة لتتلوّن كل آية بالأخضر الفاتح وبنفس جودة الصوت
+    function getStartAyahIndexForCurrentView() {
+      if (
+        typeof quranReadMode !== "undefined" &&
+        quranReadMode === "pages" &&
+        typeof readerState !== "undefined" &&
+        Array.isArray(readerState.pages) &&
+        readerState.pages[readerState.currentPageIdx] &&
+        Array.isArray(readerState.pages[readerState.currentPageIdx].items) &&
+        readerState.pages[readerState.currentPageIdx].items.length
+      ) {
+        return readerState.pages[readerState.currentPageIdx].items[0].globalIdx;
+      }
+      return 0;
+    }
+
+    window.playFullSurahContinuous = function () {
+      if (typeof playQuranAyahAt === "function") {
+        playQuranAyahAt(getStartAyahIndexForCurrentView());
+      }
+    };
+
+    window.playFullSurahOrAyahs = function () {
+      if (typeof playQuranAyahAt === "function") {
+        playQuranAyahAt(getStartAyahIndexForCurrentView());
+      }
+    };
+
+    // 3) ربط تزيين علامات التوقف عند رسم آيات القارئ وعند رسم فهرس المصحف وتغيير اللغة
+    const origRenderReader = window.renderReaderAyahs;
+    if (typeof origRenderReader === "function") {
+      window.renderReaderAyahs = function (scrollToNumInSurah, startAtLastPage) {
+        const res = origRenderReader.apply(this, arguments);
+        decorateReaderAyahBookmarks();
+        if (scrollToNumInSurah) {
+          const box = document.getElementById("quranAyahsBox");
+          const tgt = box ? box.querySelector('[data-target="1"]') : null;
+          if (tgt) {
+            tgt.classList.add("mq-bm-jump-flash");
+            setTimeout(() => {
+              tgt.scrollIntoView({ behavior: "smooth", block: "center" });
+            }, 80);
+            setTimeout(() => tgt.classList.remove("mq-bm-jump-flash"), 2100);
+          }
+        }
+        return res;
+      };
+    }
+
+    const origRenderDir = window.renderQuranDirectory;
+    if (typeof origRenderDir === "function") {
+      window.renderQuranDirectory = function () {
+        if (typeof quranSubTab !== "undefined" && quranSubTab !== "favs") {
+          prevQuranTabBeforeFavs = quranSubTab;
+        }
+        const res = origRenderDir.apply(this, arguments);
+        syncStopBookmarkShortcutsUI();
+        return res;
+      };
+    }
+
+    const origApplyLang2 = window.applyLanguageUI;
+    if (typeof origApplyLang2 === "function") {
+      window.applyLanguageUI = function () {
+        const res = origApplyLang2.apply(this, arguments);
+        syncStopBookmarkShortcutsUI();
+        return res;
+      };
+    }
+
+    // 4) إصلاح زر العودة الفعلي للهاتف عند فتح قائمة المفضلة (النجمة) أو البحث في صفحة المصحف
+    const origHwBack2 = window.__miqatHandleHardwareBack;
+    window.__miqatHandleHardwareBack = function () {
+      const mushafModal = document.getElementById("mushafSettingsModal");
+      const settingsDrawer = document.getElementById("settingsDrawer");
+      const soundModal = document.getElementById("soundModal");
+      const gpsModal = document.getElementById("gpsPromptModal");
+      const readerView = document.getElementById("quranReaderView");
+      const dustBg = document.getElementById("mqDustBg");
+
+      const anyOverlayOpen = Boolean(
+        (dustBg && dustBg.classList.contains("open")) ||
+        (mushafModal && mushafModal.classList.contains("open")) ||
+        (settingsDrawer && settingsDrawer.classList.contains("open")) ||
+        (soundModal && soundModal.classList.contains("open")) ||
+        (gpsModal && gpsModal.classList.contains("open")) ||
+        (typeof readerState !== "undefined" && readerState.open) ||
+        (readerView && readerView.classList.contains("open"))
+      );
+
+      if (!anyOverlayOpen && typeof activePage !== "undefined" && activePage === "quran") {
+        const searchWrap = document.getElementById("qSearchWrap");
+        if (searchWrap && searchWrap.classList.contains("open")) {
+          searchWrap.classList.remove("open");
+          const inp = document.getElementById("quranSearchInput");
+          if (inp && inp.value) inp.value = "";
+          if (typeof renderQuranDirectory === "function") renderQuranDirectory();
+          return true;
+        }
+        if (typeof quranSubTab !== "undefined" && quranSubTab === "favs") {
+          quranSubTab = (prevQuranTabBeforeFavs && prevQuranTabBeforeFavs !== "favs") ? prevQuranTabBeforeFavs : "surahs";
+          if (typeof persistState === "function") persistState();
+          if (typeof renderQuranDirectory === "function") renderQuranDirectory();
+          return true;
+        }
+      }
+
+      if (typeof origHwBack2 === "function") {
+        return origHwBack2();
+      }
+      return false;
+    };
+
+    injectQuranEnhancementCss();
+    syncStopBookmarkShortcutsUI();
+    decorateReaderAyahBookmarks();
+  }
+
   function initMiqatV3() {
     initPrayerOffsetsFeature();
     initQuranRecitersAndNoDownload();
     initSafeAdBannerControl();
+    initQuranEnhancementsAndBookmark();
     renderAudioCreditsSection();
     if (!window.MiqatNative) return;
     const M = window.MiqatNative;
@@ -1846,6 +2262,7 @@ if (fs.existsSync(WEB_DIR)) {
     let html = fs.readFileSync(indexPath, "utf8");
     html = html.replace(/\s*<a[^>]*id="qDownloadMp3Link"[^>]*>[\s\S]*?<\/a>/g, "");
     html = html.replace('<div class="meteor-ad-wrap">', '<div class="meteor-ad-wrap" style="display:none">');
+    html = html.replace('saved.quranReciter || "everyayah_ghamdi"', 'saved.quranReciter || "ar.alafasy"');
     html = html.replace(/\s*<script src="\.\/miqat-(?:native-bridge|v3-runtime|quran-star-back|clean-core|offset-dust|quran-nav-offline)\.js"><\/script>/g, "");
     const injectTags = `\n<script src="./miqat-native-bridge.js"></script>\n<script src="./miqat-v3-runtime.js"></script>\n</body>`;
     html = html.replace("</body>", injectTags);
