@@ -1521,13 +1521,17 @@ if (fs.existsSync(WEB_DIR)) {
           surahWord: "Sourate",
           savedToast: "Signet d'arrêt enregistré : ",
           removedToast: "Signet d'arrêt supprimé",
+          favAddedToast: "Ajouté aux favoris : ",
+          favRemovedToast: "Retiré des favoris",
           emptyToast: "Appuyez sur le signet à côté d'un verset pour marquer votre arrêt",
           ariaMark: "Marquer l'arrêt de lecture",
+          ariaFav: "Ajouter aux favoris",
           qsQuickTitle: "Raccourcis du Coran",
           qsFavLbl: "Favoris",
           qsBmLbl: "Signet d'arrêt",
           qsResumeLbl: "Dernière lecture",
-          qsNoneLbl: "Non défini"
+          qsNoneLbl: "Non défini",
+          noFavsCompact: "Aucun verset favori pour le moment. Appuyez sur ★ sous le signet d'un verset pour l'ajouter."
         };
       }
       if (l === "en") {
@@ -1538,13 +1542,17 @@ if (fs.existsSync(WEB_DIR)) {
           surahWord: "Surah",
           savedToast: "Reading stop saved: ",
           removedToast: "Reading stop removed",
+          favAddedToast: "Added to favorites: ",
+          favRemovedToast: "Removed from favorites",
           emptyToast: "Tap the bookmark ribbon beside any ayah to save your reading spot",
           ariaMark: "Bookmark reading stop",
+          ariaFav: "Toggle favorite ayah",
           qsQuickTitle: "Quran Shortcuts",
           qsFavLbl: "Favorites",
           qsBmLbl: "Stop Mark",
           qsResumeLbl: "Last Read",
-          qsNoneLbl: "Not set"
+          qsNoneLbl: "Not set",
+          noFavsCompact: "No favorite verses yet. Tap ★ below the bookmark icon on any verse to add it."
         };
       }
       return {
@@ -1554,13 +1562,17 @@ if (fs.existsSync(WEB_DIR)) {
         surahWord: "سورة",
         savedToast: "تم حفظ علامة التوقف: ",
         removedToast: "تم إزالة علامة التوقف",
+        favAddedToast: "تمت الإضافة للمفضلة: ",
+        favRemovedToast: "تمت الإزالة من المفضلة",
         emptyToast: "اضغط على علامة التوقف بجانب أي آية داخل المصحف لحفظ موضع القراءة",
         ariaMark: "حفظ علامة التوقف عند هذه الآية",
+        ariaFav: "إضافة الآية للمفضلة",
         qsQuickTitle: "اختصارات المصحف",
         qsFavLbl: "المفضلة",
         qsBmLbl: "تعيين الآية",
         qsResumeLbl: "آخر قراءة",
-        qsNoneLbl: "غير محددة"
+        qsNoneLbl: "غير محددة",
+        noFavsCompact: "لا توجد آيات محفوظة في المفضلة بعد. اضغط على ★ أسفل علامة التوقف بجانب أي آية لحفظها."
       };
     }
 
@@ -1611,7 +1623,7 @@ if (fs.existsSync(WEB_DIR)) {
       clearTimeout(toastTimer);
       toastTimer = setTimeout(() => {
         el.classList.remove("show");
-      }, 2100);
+      }, 2000);
     }
 
     function makeRibbonSvg(w, h) {
@@ -1620,33 +1632,39 @@ if (fs.existsSync(WEB_DIR)) {
       '</svg>';
     }
 
+    function makeStarSvg(w, h) {
+      return '<svg width="' + w + '" height="' + h + '" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">' +
+        '<path d="M12 2.4l2.92 6.08 6.68.92-4.86 4.68 1.18 6.64L12 17.52l-5.92 3.2 1.18-6.64L2.4 9.4l6.68-.92L12 2.4z"/>' +
+      '</svg>';
+    }
+
     function injectQuranEnhancementCss() {
       if (document.getElementById("mqQuranBmCss")) return;
       const st = document.createElement("style");
       st.id = "mqQuranBmCss";
       st.textContent = [
-        ".ayah-item { position: relative; padding-left: 34px !important; }",
+        ".mushaf-surface { padding: 0 14px 88px !important; }",
+        ".reader-top-bar { margin: 0 -14px 8px !important; padding-left: 14px !important; padding-right: 14px !important; }",
+        ".ayah-item { position: relative; padding: 11px 6px 11px 30px !important; min-height: 64px; }",
+        ".ayah-item .ayah-ar .ayah-star-btn { display: none !important; }",
         ".ayah-item.playing { border-color: #10b981 !important; background: rgba(16, 185, 129, 0.17) !important; }",
         ".page-ayah-span.playing { background: rgba(16, 185, 129, 0.24) !important; border-radius: 6px; }",
         ".mushaf-surface.qtheme-dark .ayah-item.playing { border-color: #34d399 !important; background: rgba(16, 185, 129, 0.22) !important; }",
         ".mushaf-surface.qtheme-dark .page-ayah-span.playing { background: rgba(52, 211, 153, 0.26) !important; }",
-        ".mq-bm-btn { border: none; background: transparent; padding: 0; margin: 0; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; color: rgba(115, 122, 130, 0.38); transition: transform 0.16s ease, color 0.18s ease, filter 0.18s ease; -webkit-tap-highlight-color: transparent; }",
-        ".mq-bm-btn:active { transform: scale(0.86); }",
-        ".mq-bm-btn.mq-bm-edge { position: absolute; left: 4px; top: 10px; width: 26px; height: 32px; z-index: 3; }",
-        ".mq-bm-btn.mq-bm-inline { width: 20px; height: 22px; margin-inline-start: 1px; margin-inline-end: 4px; vertical-align: middle; }",
-        ".mq-bm-btn.active { color: #0f9d68; transform: scale(1.08); filter: drop-shadow(0 2px 6px rgba(16, 185, 129, 0.42)); }",
-        ".mushaf-surface.qtheme-dark .mq-bm-btn { color: rgba(190, 200, 210, 0.30); }",
-        ".mushaf-surface.qtheme-dark .mq-bm-btn.active { color: #22c55e; filter: drop-shadow(0 2px 7px rgba(34, 197, 94, 0.48)); }",
+        ".mq-ayah-side-tools { position: absolute; left: 0px; top: 10px; width: 22px; display: flex; flex-direction: column; align-items: center; gap: 7px; z-index: 3; }",
+        ".mq-bm-btn, .mq-star-side-btn { border: none; background: transparent; padding: 0; margin: 0; cursor: pointer; width: 22px; height: 22px; display: inline-flex; align-items: center; justify-content: center; color: rgba(115, 122, 130, 0.38); transition: transform 0.16s ease, color 0.18s ease, filter 0.18s ease; -webkit-tap-highlight-color: transparent; }",
+        ".mq-bm-btn:active, .mq-star-side-btn:active { transform: scale(0.84); }",
+        ".mq-bm-btn.active, .mq-star-side-btn.active { color: #0f9d68; transform: scale(1.08); filter: drop-shadow(0 2px 6px rgba(16, 185, 129, 0.42)); }",
+        ".mushaf-surface.qtheme-dark .mq-bm-btn, .mushaf-surface.qtheme-dark .mq-star-side-btn { color: rgba(190, 200, 210, 0.30); }",
+        ".mushaf-surface.qtheme-dark .mq-bm-btn.active, .mushaf-surface.qtheme-dark .mq-star-side-btn.active { color: #22c55e; filter: drop-shadow(0 2px 7px rgba(34, 197, 94, 0.48)); }",
         ".mq-bm-hdr-btn { transition: background 0.18s ease, border-color 0.18s ease, color 0.18s ease; }",
         ".mq-bm-hdr-btn.has-bm { background: rgba(16, 185, 129, 0.24) !important; border-color: rgba(52, 211, 153, 0.72) !important; color: #34d399 !important; }",
-        "#qFavShortcutBtn.fav-active { background: rgba(245, 158, 11, 0.24) !important; border-color: rgba(251, 191, 36, 0.72) !important; color: #fbbf24 !important; }",
-        ".mq-bm-card { display: none; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 12px; border-radius: 14px; background: rgba(16, 185, 129, 0.16); border: 1px solid rgba(52, 211, 153, 0.45); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); cursor: pointer; }",
-        ".mq-bm-card.show { display: flex; }",
-        ".mq-bm-card-ico { width: 34px; height: 34px; border-radius: 10px; background: rgba(16, 185, 129, 0.22); color: #34d399; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; }",
-        ".mq-bm-card-txt { min-width: 0; flex: 1; display: flex; flex-direction: column; gap: 2px; }",
-        ".mq-bm-card-lbl { font-size: 0.70rem; color: #a7f3d0; font-weight: 700; }",
-        ".mq-bm-card-val { font-size: 0.85rem; color: #ffffff; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }",
-        ".mq-bm-card-go { padding: 7px 11px; border-radius: 10px; border: 1px solid rgba(110, 231, 183, 0.6); background: #0f9d68; color: #ffffff; font-size: 0.75rem; font-weight: 800; white-space: nowrap; cursor: pointer; flex-shrink: 0; }",
+        "#qFavShortcutBtn.fav-active { background: rgba(16, 185, 129, 0.24) !important; border-color: rgba(52, 211, 153, 0.72) !important; color: #34d399 !important; }",
+        ".mq-fav-row { background: var(--card); border: 1px solid var(--bdr); border-radius: 15px; padding: 11px 13px; display: flex; align-items: center; justify-content: space-between; gap: 10px; backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); cursor: pointer; }",
+        ".mq-fav-row-title { font-size: 0.9rem; font-weight: 800; color: #ffffff; min-width: 0; flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }",
+        ".mq-fav-row-actions { display: inline-flex; align-items: center; gap: 6px; flex-shrink: 0; }",
+        ".mq-fav-go-btn { padding: 7px 12px; border-radius: 10px; border: 1px solid rgba(110, 231, 183, 0.55); background: #0f9d68; color: #ffffff; font-size: 0.76rem; font-weight: 800; white-space: nowrap; cursor: pointer; }",
+        ".mq-fav-del-btn { width: 30px; height: 30px; padding: 0; border-radius: 9px; border: 1px solid rgba(255, 255, 255, 0.16); background: rgba(255, 255, 255, 0.06); color: var(--mut); font-size: 0.78rem; font-weight: 800; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }",
         ".mq-mini-toast { position: fixed; left: 50%; bottom: 82px; transform: translateX(-50%) translateY(14px); opacity: 0; pointer-events: none; z-index: 260; max-width: 88vw; padding: 9px 15px; border-radius: 999px; background: rgba(10, 32, 24, 0.94); border: 1px solid rgba(52, 211, 153, 0.55); color: #ecfdf5; font-size: 0.78rem; font-weight: 700; text-align: center; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35); transition: opacity 0.2s ease, transform 0.2s ease; }",
         ".mq-mini-toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }",
         "@keyframes mqBmJumpGreen { 0% { background: rgba(16, 185, 129, 0.42); } 100% { background: transparent; } }",
@@ -1660,7 +1678,7 @@ if (fs.existsSync(WEB_DIR)) {
         ".q-sheet-pane { gap: 8px !important; }",
         ".qs-sec-lbl { font-size: 0.76rem !important; margin-bottom: 4px !important; }",
         ".qs-themes-grid { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; gap: 6px !important; }",
-        ".qs-theme-card { min-height: 50px !important; padding: 5px 4px !important; gap: 2px !important; border-radius: 11px !important; border-width: 1.6px !important; }",
+        ".qs-theme-card { min-height: 50px !important; height: 50px !important; padding: 5px 4px !important; gap: 2px !important; border-radius: 11px !important; border-width: 1.6px !important; }",
         ".qs-theme-sample { font-size: 0.92rem !important; }",
         ".qs-theme-name { font-size: 0.66rem !important; }",
         ".qs-slider-box { padding: 8px 12px !important; border-radius: 12px !important; gap: 10px !important; }",
@@ -1682,13 +1700,12 @@ if (fs.existsSync(WEB_DIR)) {
         ".switch-wrap input:checked + .switch-slider::before { transform: translateX(19px) !important; }",
         ".qs-stop-btn { padding: 8px !important; font-size: 0.79rem !important; border-radius: 11px !important; }",
         ".mq-qs-quick-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }",
-        ".mq-qs-quick-btn { border: 1.4px solid #dce3ea; background: #f4f7f6; color: #111827; border-radius: 12px; padding: 7px 5px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; cursor: pointer; min-width: 0; transition: transform 0.12s ease, border-color 0.16s ease, background 0.16s ease; }",
+        ".mq-qs-quick-btn { min-height: 50px; height: 50px; border: 1.6px solid #e5e7eb; background: #f8fafc; color: #111827; border-radius: 11px; padding: 5px 4px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; cursor: pointer; min-width: 0; transition: transform 0.12s ease, border-color 0.16s ease, background 0.16s ease; }",
         ".mq-qs-quick-btn:active { transform: scale(0.95); }",
-        ".mq-qs-quick-btn.is-active { background: rgba(15, 138, 95, 0.10); border-color: #0f8a5f; }",
-        ".mq-qs-quick-btn.is-fav { background: rgba(217, 119, 6, 0.10); border-color: #d97706; }",
-        ".mq-qs-quick-ico { display: inline-flex; align-items: center; justify-content: center; height: 18px; font-size: 1rem; line-height: 1; }",
-        ".mq-qs-quick-lbl { font-size: 0.71rem; font-weight: 800; color: #111827; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }",
-        ".mq-qs-quick-sub { font-size: 0.63rem; font-weight: 700; color: #475569; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }"
+        ".mq-qs-quick-btn.is-active { background: rgba(15, 138, 95, 0.08); border-color: #0f8a5f; }",
+        ".mq-qs-quick-ico { display: inline-flex; align-items: center; justify-content: center; height: 16px; line-height: 1; }",
+        ".mq-qs-quick-lbl { font-size: 0.66rem; font-weight: 800; color: #111827; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; line-height: 1.2; }",
+        ".mq-qs-quick-sub { font-size: 0.59rem; font-weight: 700; color: #475569; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; line-height: 1.1; }"
       ].join(" ");
       document.head.appendChild(st);
     }
@@ -1709,7 +1726,15 @@ if (fs.existsSync(WEB_DIR)) {
       const bm = loadStopBookmark();
       const s = getBmStrings();
 
-      // 1) زر الاختصار في شريط رأس صفحة المصحف بجانب النجمة
+      // إزالة أي بطاقة قديمة لعلامة التوقف من صفحة المصحف الرئيسية (يكفي الأزرار العلوية + بطاقة آخر قراءة فقط)
+      const oldCard = document.getElementById("mqStopBmCard");
+      if (oldCard) oldCard.remove();
+
+      // إزالة خيار المفضلة من قائمة العرض المنسدلة ليبقى الوصول إليها عبر زر النجمة مباشرةً
+      const optFav = document.getElementById("optViewFavs");
+      if (optFav) optFav.remove();
+
+      // 1) زر علامة التوقف في شريط رأس صفحة المصحف بجانب النجمة
       const favBtn = document.getElementById("qFavShortcutBtn");
       let hdrBtn = document.getElementById("mqStopBmHeaderBtn");
       if (favBtn && !hdrBtn) {
@@ -1729,39 +1754,7 @@ if (fs.existsSync(WEB_DIR)) {
         favBtn.classList.toggle("fav-active", quranSubTab === "favs");
       }
 
-      // 2) بطاقة الاختصار في صفحة المصحف للعودة المباشرة للآية المعينة
-      const listContainer = document.getElementById("quranListContainer");
-      let card = document.getElementById("mqStopBmCard");
-      if (listContainer && !card) {
-        card = document.createElement("div");
-        card.id = "mqStopBmCard";
-        card.className = "mq-bm-card";
-        card.innerHTML =
-          '<span class="mq-bm-card-ico">' + makeRibbonSvg(15, 20) + '</span>' +
-          '<div class="mq-bm-card-txt">' +
-            '<div class="mq-bm-card-lbl" id="mqStopBmLbl"></div>' +
-            '<div class="mq-bm-card-val" id="mqStopBmVal"></div>' +
-          '</div>' +
-          '<button type="button" class="mq-bm-card-go" id="mqStopBmGoBtn"></button>';
-        card.addEventListener("click", jumpToStopBookmark);
-        listContainer.insertAdjacentElement("beforebegin", card);
-      }
-
-      if (card) {
-        if (!bm) {
-          card.classList.remove("show");
-        } else {
-          card.classList.add("show");
-          const lbl = document.getElementById("mqStopBmLbl");
-          const val = document.getElementById("mqStopBmVal");
-          const go = document.getElementById("mqStopBmGoBtn");
-          if (lbl) lbl.textContent = s.cardLbl;
-          if (val) val.textContent = getSurahDisplayName(bm.surahNum) + " • " + s.ayahWord + " " + bm.numInSurah;
-          if (go) go.textContent = s.goBtn;
-        }
-      }
-
-      // 3) اختصارات النجمة وتعيين الآية ومتابعة آخر قراءة داخل تبويب (الواجهة) في إعدادات المصحف
+      // 2) اختصارات النجمة وتعيين الآية ومتابعة آخر قراءة داخل تبويب (الواجهة) في إعدادات المصحف بنفس مقاس خانات الخلفيات
       const displayPane = document.getElementById("qsPaneDisplay");
       if (displayPane) {
         let quickSec = document.getElementById("mqQsQuickSection");
@@ -1772,18 +1765,18 @@ if (fs.existsSync(WEB_DIR)) {
             '<span class="qs-sec-lbl" id="mqQsQuickTitle"></span>' +
             '<div class="mq-qs-quick-grid">' +
               '<button type="button" class="mq-qs-quick-btn" id="mqQsFavBtn">' +
-                '<span class="mq-qs-quick-ico" style="color:#d97706">★</span>' +
+                '<span class="mq-qs-quick-ico" id="mqQsFavIco">' + makeStarSvg(15, 15) + '</span>' +
                 '<span class="mq-qs-quick-lbl" id="mqQsFavLbl"></span>' +
                 '<span class="mq-qs-quick-sub" id="mqQsFavSub"></span>' +
               '</button>' +
               '<button type="button" class="mq-qs-quick-btn" id="mqQsBmBtn">' +
-                '<span class="mq-qs-quick-ico" id="mqQsBmIco">' + makeRibbonSvg(13, 17) + '</span>' +
+                '<span class="mq-qs-quick-ico" id="mqQsBmIco">' + makeRibbonSvg(12, 16) + '</span>' +
                 '<span class="mq-qs-quick-lbl" id="mqQsBmLbl"></span>' +
                 '<span class="mq-qs-quick-sub" id="mqQsBmSub"></span>' +
               '</button>' +
               '<button type="button" class="mq-qs-quick-btn" id="mqQsResumeBtn">' +
                 '<span class="mq-qs-quick-ico" style="color:#0f8a5f">' +
-                  '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">' +
+                  '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">' +
                     '<path d="M2 4h7a4 4 0 0 1 3 1.4A4 4 0 0 1 15 4h7v15h-7a3 3 0 0 0-3 2 3 3 0 0 0-3-2H2V4z"/>' +
                     '<line x1="12" y1="5.4" x2="12" y2="21"/>' +
                   '</svg>' +
@@ -1847,6 +1840,7 @@ if (fs.existsSync(WEB_DIR)) {
         const qTitle = document.getElementById("mqQsQuickTitle");
         const favLbl = document.getElementById("mqQsFavLbl");
         const favSub = document.getElementById("mqQsFavSub");
+        const favIco = document.getElementById("mqQsFavIco");
         const favBtnEl = document.getElementById("mqQsFavBtn");
         const bmLbl = document.getElementById("mqQsBmLbl");
         const bmSub = document.getElementById("mqQsBmSub");
@@ -1860,7 +1854,8 @@ if (fs.existsSync(WEB_DIR)) {
         if (qTitle) qTitle.textContent = s.qsQuickTitle;
         if (favLbl) favLbl.textContent = s.qsFavLbl;
         if (favSub) favSub.textContent = String(favCount);
-        if (favBtnEl) favBtnEl.classList.toggle("is-fav", favCount > 0);
+        if (favIco) favIco.style.color = favCount > 0 ? "#0f9d68" : "#64748b";
+        if (favBtnEl) favBtnEl.classList.toggle("is-active", favCount > 0);
 
         if (bmLbl) bmLbl.textContent = s.qsBmLbl;
         if (bmSub) {
@@ -1885,6 +1880,84 @@ if (fs.existsSync(WEB_DIR)) {
       }
     }
 
+    function renderCompactFavoritesDirectory() {
+      const resumeCard = document.getElementById("resumeReadCard");
+      const viewSel = document.getElementById("qViewModeSelect");
+      const isFavs = (typeof quranSubTab !== "undefined" && quranSubTab === "favs");
+
+      if (viewSel) {
+        viewSel.style.display = isFavs ? "none" : "";
+      }
+      if (!isFavs) return;
+
+      // في صفحة المفضلة: إخفاء خانة آخر قراءة تماماً وعرض قائمة مختصرة بالاسم والرقم وزر الانتقال فقط
+      if (resumeCard) {
+        resumeCard.classList.remove("show");
+      }
+
+      const box = document.getElementById("quranListContainer");
+      if (!box) return;
+      const s = getBmStrings();
+      box.innerHTML = "";
+      box.className = "q-list";
+
+      const favList = (typeof quranFavs !== "undefined" && Array.isArray(quranFavs)) ? quranFavs : [];
+      if (!favList.length) {
+        box.innerHTML = '<div class="q-status-box">' + s.noFavsCompact + '</div>';
+        return;
+      }
+
+      favList.forEach((fav) => {
+        const row = document.createElement("div");
+        row.className = "mq-fav-row";
+
+        const titleEl = document.createElement("div");
+        titleEl.className = "mq-fav-row-title";
+        titleEl.textContent = getSurahDisplayName(fav.surahNum) + " - " + s.ayahWord + " " + fav.numInSurah;
+
+        const actionsEl = document.createElement("div");
+        actionsEl.className = "mq-fav-row-actions";
+
+        const goBtn = document.createElement("button");
+        goBtn.type = "button";
+        goBtn.className = "mq-fav-go-btn";
+        goBtn.textContent = s.goBtn;
+        goBtn.addEventListener("click", (ev) => {
+          ev.stopPropagation();
+          if (typeof openQuranSection === "function") {
+            openQuranSection("surah", fav.surahNum, fav.numInSurah);
+          }
+        });
+
+        const delBtn = document.createElement("button");
+        delBtn.type = "button";
+        delBtn.className = "mq-fav-del-btn";
+        delBtn.textContent = "✕";
+        delBtn.setAttribute("aria-label", s.favRemovedToast);
+        delBtn.addEventListener("click", (ev) => {
+          ev.stopPropagation();
+          if (typeof quranFavs !== "undefined" && Array.isArray(quranFavs)) {
+            quranFavs = quranFavs.filter((x) => Number(x.globalNum) !== Number(fav.globalNum));
+          }
+          if (typeof persistState === "function") persistState();
+          if (typeof renderQuranDirectory === "function") renderQuranDirectory();
+        });
+
+        actionsEl.appendChild(goBtn);
+        actionsEl.appendChild(delBtn);
+        row.appendChild(titleEl);
+        row.appendChild(actionsEl);
+
+        row.addEventListener("click", () => {
+          if (typeof openQuranSection === "function") {
+            openQuranSection("surah", fav.surahNum, fav.numInSurah);
+          }
+        });
+
+        box.appendChild(row);
+      });
+    }
+
     function updateVisibleBookmarkIcons() {
       const bm = loadStopBookmark();
       const box = document.getElementById("quranAyahsBox");
@@ -1899,6 +1972,16 @@ if (fs.existsSync(WEB_DIR)) {
       });
     }
 
+    function updateVisibleStarIcons() {
+      const box = document.getElementById("quranAyahsBox");
+      if (!box) return;
+      box.querySelectorAll(".mq-star-side-btn").forEach((btn) => {
+        const gNum = Number(btn.dataset.gnum);
+        const isStarred = (typeof isAyahInFavs === "function") ? isAyahInFavs(gNum) : false;
+        btn.classList.toggle("active", Boolean(isStarred));
+      });
+    }
+
     function decorateReaderAyahBookmarks() {
       const box = document.getElementById("quranAyahsBox");
       if (!box || typeof readerState === "undefined" || !Array.isArray(readerState.ayahs)) return;
@@ -1906,27 +1989,34 @@ if (fs.existsSync(WEB_DIR)) {
       const s = getBmStrings();
 
       box.querySelectorAll("[data-aidx]").forEach((node) => {
-        if (node.querySelector(".mq-bm-btn")) return;
+        // إزالة أي نجمة قديمة مدمجة داخل النص العربي
+        node.querySelectorAll(".ayah-star-btn").forEach((oldStar) => oldStar.remove());
+        if (node.querySelector(".mq-ayah-side-tools")) return;
+
         const idx = Number(node.dataset.aidx);
         const ayah = readerState.ayahs[idx];
         if (!ayah) return;
 
-        const isBlock = node.classList.contains("ayah-item");
-        const isMatch = Boolean(
+        const isBmActive = Boolean(
           bm &&
           Number(ayah.surahNum) === bm.surahNum &&
           Number(ayah.numberInSurah) === bm.numInSurah
         );
+        const isFavActive = (typeof isAyahInFavs === "function") ? isAyahInFavs(ayah.number) : false;
 
-        const btn = document.createElement("button");
-        btn.type = "button";
-        btn.className = "mq-bm-btn " + (isBlock ? "mq-bm-edge" : "mq-bm-inline") + (isMatch ? " active" : "");
-        btn.dataset.snum = String(ayah.surahNum);
-        btn.dataset.anum = String(ayah.numberInSurah);
-        btn.setAttribute("aria-label", s.ariaMark);
-        btn.innerHTML = isBlock ? makeRibbonSvg(15, 21) : makeRibbonSvg(12, 16);
+        const sideTools = document.createElement("div");
+        sideTools.className = "mq-ayah-side-tools";
 
-        btn.addEventListener("click", (ev) => {
+        // 1) زر تعيين الآية (علامة التوقف) أعلى العمود الأيسر
+        const bmBtn = document.createElement("button");
+        bmBtn.type = "button";
+        bmBtn.className = "mq-bm-btn" + (isBmActive ? " active" : "");
+        bmBtn.dataset.snum = String(ayah.surahNum);
+        bmBtn.dataset.anum = String(ayah.numberInSurah);
+        bmBtn.setAttribute("aria-label", s.ariaMark);
+        bmBtn.innerHTML = makeRibbonSvg(15, 20);
+
+        bmBtn.addEventListener("click", (ev) => {
           ev.preventDefault();
           ev.stopPropagation();
           const cur = loadStopBookmark();
@@ -1947,19 +2037,52 @@ if (fs.existsSync(WEB_DIR)) {
               savedAt: Date.now()
             };
             saveStopBookmark(nextBm);
-            showMiqatToast(str.savedToast + getSurahDisplayName(nextBm.surahNum) + " — " + str.ayahWord + " " + nextBm.numInSurah);
+            showMiqatToast(str.savedToast + getSurahDisplayName(nextBm.surahNum) + " - " + str.ayahWord + " " + nextBm.numInSurah);
           }
           updateVisibleBookmarkIcons();
           syncStopBookmarkShortcutsUI();
         });
 
-        if (isBlock) {
-          node.appendChild(btn);
-        } else {
-          const star = node.querySelector(".ayah-star-btn");
-          if (star) star.insertAdjacentElement("afterend", btn);
-          else node.appendChild(btn);
-        }
+        // 2) زر النجمة (المفضلة) مباشرة تحت زر تعيين الآية وبنفس اللون الرمادي -> الأخضر عند التفعيل
+        const starBtn = document.createElement("button");
+        starBtn.type = "button";
+        starBtn.className = "mq-star-side-btn" + (isFavActive ? " active" : "");
+        starBtn.dataset.gnum = String(ayah.number);
+        starBtn.setAttribute("aria-label", s.ariaFav);
+        starBtn.innerHTML = makeStarSvg(17, 17);
+
+        starBtn.addEventListener("click", (ev) => {
+          ev.preventDefault();
+          ev.stopPropagation();
+          const str = getBmStrings();
+          const exists = (typeof isAyahInFavs === "function") ? isAyahInFavs(ayah.number) : false;
+          if (exists) {
+            if (typeof quranFavs !== "undefined" && Array.isArray(quranFavs)) {
+              quranFavs = quranFavs.filter((x) => Number(x.globalNum) !== Number(ayah.number));
+            }
+            showMiqatToast(str.favRemovedToast);
+          } else {
+            if (typeof quranFavs !== "undefined" && Array.isArray(quranFavs)) {
+              const cleanTxt = (typeof stripBasmalahPrefix === "function")
+                ? stripBasmalahPrefix(ayah.text, ayah.surahNum, ayah.numberInSurah)
+                : ayah.text;
+              quranFavs.unshift({
+                globalNum: ayah.number,
+                surahNum: ayah.surahNum,
+                numInSurah: ayah.numberInSurah,
+                text: cleanTxt
+              });
+            }
+            showMiqatToast(str.favAddedToast + getSurahDisplayName(ayah.surahNum) + " - " + str.ayahWord + " " + ayah.numberInSurah);
+          }
+          if (typeof persistState === "function") persistState();
+          updateVisibleStarIcons();
+          syncStopBookmarkShortcutsUI();
+        });
+
+        sideTools.appendChild(bmBtn);
+        sideTools.appendChild(starBtn);
+        node.appendChild(sideTools);
       });
     }
 
@@ -2019,7 +2142,7 @@ if (fs.existsSync(WEB_DIR)) {
       }
     };
 
-    // 3) ربط تزيين علامات التوقف عند رسم آيات القارئ وعند رسم فهرس المصحف وتغيير اللغة
+    // 3) ربط تزيين علامات التوقف والنجوم عند رسم آيات القارئ وعند رسم فهرس المصحف وتغيير اللغة
     const origRenderReader = window.renderReaderAyahs;
     if (typeof origRenderReader === "function") {
       window.renderReaderAyahs = function (scrollToNumInSurah, startAtLastPage) {
@@ -2048,6 +2171,7 @@ if (fs.existsSync(WEB_DIR)) {
         }
         const res = origRenderDir.apply(this, arguments);
         syncStopBookmarkShortcutsUI();
+        renderCompactFavoritesDirectory();
         return res;
       };
     }
@@ -2057,6 +2181,7 @@ if (fs.existsSync(WEB_DIR)) {
       window.applyLanguageUI = function () {
         const res = origApplyLang2.apply(this, arguments);
         syncStopBookmarkShortcutsUI();
+        renderCompactFavoritesDirectory();
         return res;
       };
     }
@@ -2115,6 +2240,7 @@ if (fs.existsSync(WEB_DIR)) {
 
     injectQuranEnhancementCss();
     syncStopBookmarkShortcutsUI();
+    renderCompactFavoritesDirectory();
     decorateReaderAyahBookmarks();
   }
 
@@ -2473,6 +2599,7 @@ if (fs.existsSync(WEB_DIR)) {
     html = html.replace('let quranKeepAwake = Boolean(saved.quranKeepAwake);', 'let quranKeepAwake = saved.quranKeepAwake !== undefined ? Boolean(saved.quranKeepAwake) : true;');
     html = html.replace('let quranTajweed = Boolean(saved.quranTajweed);', 'let quranTajweed = saved.quranTajweed !== undefined ? Boolean(saved.quranTajweed) : true;');
     html = html.replace('let quranShowTrans = saved.quranShowTrans !== undefined ? Boolean(saved.quranShowTrans) : (lang !== "ar");', 'let quranShowTrans = saved.quranShowTrans !== undefined ? Boolean(saved.quranShowTrans) : true;');
+    html = html.replace("const showExtras = quranShowTrans || quranShowTranslit;", "const showExtras = true;");
 
     // إزالة أي شاشة ترحيب سابقة لمنع التكرار عند إعادة التشغيل
     html = html.replace(/\s*<style id="miqatSplashStyle">[\s\S]*?<\/style>/g, "");
