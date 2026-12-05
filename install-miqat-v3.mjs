@@ -2819,6 +2819,7 @@ if (fs.existsSync(WEB_DIR)) {
     let html = fs.readFileSync(indexPath, "utf8");
     html = html.replace(/\s*<a[^>]*id="qDownloadMp3Link"[^>]*>[\s\S]*?<\/a>/g, "");
     html = html.replace(/\s*<label class="upload-box">[\s\S]*?<\/label>/g, "");
+    html = html.replace('$("audioFileInput").addEventListener', 'if ($("audioFileInput")) $("audioFileInput").addEventListener');
     html = html.replace('<div class="meteor-ad-wrap">', '<div class="meteor-ad-wrap" style="display:none">');
     html = html.replace('saved.quranReciter || "everyayah_ghamdi"', 'saved.quranReciter || "ar.alafasy"');
     html = html.replace('let quranKeepAwake = Boolean(saved.quranKeepAwake);', 'let quranKeepAwake = saved.quranKeepAwake !== undefined ? Boolean(saved.quranKeepAwake) : true;');
