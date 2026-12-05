@@ -1699,13 +1699,27 @@ if (fs.existsSync(WEB_DIR)) {
         ".switch-slider::before { width: 17px !important; height: 17px !important; left: 3px !important; bottom: 3px !important; }",
         ".switch-wrap input:checked + .switch-slider::before { transform: translateX(19px) !important; }",
         ".qs-stop-btn { padding: 8px !important; font-size: 0.79rem !important; border-radius: 11px !important; }",
+        ".mq-jump-wrap { position: relative; flex: 1; min-width: 0; height: 44px; border-radius: 12px; background: #f2f8f5; border: 1px solid rgba(15, 138, 95, 0.30); color: inherit; display: flex; align-items: center; justify-content: center; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08); overflow: hidden; }",
+        ".mushaf-surface.qtheme-dark .mq-jump-wrap { background: #1b2026; border-color: rgba(255, 255, 255, 0.16); color: #f8fafc; }",
+        ".mushaf-surface.qtheme-gray .mq-jump-wrap { background: #edf0f4; border-color: #aeb8c7; color: #111827; }",
+        ".mushaf-surface.qtheme-beige .mq-jump-wrap { background: #f7f1e0; border-color: rgba(120, 82, 34, 0.32); color: #21180e; }",
+        ".mushaf-surface.qtheme-parchment .mq-jump-wrap { background: #f2e2be; border-color: rgba(120, 82, 34, 0.42); color: #241608; }",
+        ".mushaf-surface.qtheme-crinkled .mq-jump-wrap { background: #f3e8d0; border-color: rgba(120, 82, 34, 0.36); color: #241608; }",
+        ".mq-jump-display { pointer-events: none; width: 100%; height: 100%; padding: 0 10px; display: flex; align-items: center; justify-content: center; gap: 7px; min-width: 0; }",
+        ".mq-jump-main { font-family: 'Amiri', 'Amiri Quran', serif; font-size: clamp(1.16rem, 4.9vw, 1.34rem); font-weight: 700; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; letter-spacing: 0.15px; }",
+        ".mq-jump-meta { font-family: system-ui, -apple-system, sans-serif; font-size: 0.72rem; font-weight: 700; opacity: 0.76; white-space: nowrap; flex-shrink: 0; }",
+        ".mq-jump-arrow { width: 20px; height: 20px; border-radius: 6px; background: rgba(15, 138, 95, 0.14); color: #0f7653; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; margin-inline-start: 1px; }",
+        ".mushaf-surface.qtheme-dark .mq-jump-arrow { background: rgba(52, 211, 153, 0.16); color: #34d399; }",
+        ".mushaf-surface.qtheme-beige .mq-jump-arrow, .mushaf-surface.qtheme-parchment .mq-jump-arrow, .mushaf-surface.qtheme-crinkled .mq-jump-arrow { background: rgba(120, 82, 34, 0.14); color: #5c3708; }",
+        ".mq-jump-wrap select.reader-jump-select { position: absolute !important; inset: 0 !important; width: 100% !important; height: 100% !important; opacity: 0 !important; margin: 0 !important; padding: 0 !important; border: none !important; background: transparent !important; box-shadow: none !important; cursor: pointer; z-index: 2; }",
         ".mq-qs-quick-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }",
-        ".mq-qs-quick-btn { min-height: 50px; height: 50px; border: 1.6px solid #e5e7eb; background: #f8fafc; color: #111827; border-radius: 11px; padding: 5px 4px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; cursor: pointer; min-width: 0; transition: transform 0.12s ease, border-color 0.16s ease, background 0.16s ease; }",
+        ".mq-qs-quick-btn { min-height: 50px !important; height: 50px !important; border: 1.6px solid #e5e7eb !important; background: #f8fafc !important; color: #111827 !important; border-radius: 11px !important; padding: 5px 6px !important; display: flex !important; flex-direction: row !important; align-items: center !important; justify-content: flex-start !important; gap: 6px !important; cursor: pointer; min-width: 0; overflow: hidden; transition: transform 0.12s ease, border-color 0.16s ease, background 0.16s ease; }",
         ".mq-qs-quick-btn:active { transform: scale(0.95); }",
-        ".mq-qs-quick-btn.is-active { background: rgba(15, 138, 95, 0.08); border-color: #0f8a5f; }",
-        ".mq-qs-quick-ico { display: inline-flex; align-items: center; justify-content: center; height: 16px; line-height: 1; }",
-        ".mq-qs-quick-lbl { font-size: 0.66rem; font-weight: 800; color: #111827; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; line-height: 1.2; }",
-        ".mq-qs-quick-sub { font-size: 0.59rem; font-weight: 700; color: #475569; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; line-height: 1.1; }"
+        ".mq-qs-quick-btn.is-active { background: rgba(15, 138, 95, 0.08) !important; border-color: #0f8a5f !important; }",
+        ".mq-qs-quick-ico { width: 20px; height: 20px; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; line-height: 1; }",
+        ".mq-qs-quick-txt { min-width: 0; flex: 1; display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 1px; text-align: start; }",
+        ".mq-qs-quick-lbl { font-size: 0.72rem; font-weight: 800; color: #111827; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; line-height: 1.25; }",
+        ".mq-qs-quick-sub { font-size: 0.62rem; font-weight: 700; color: #475569; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; line-height: 1.15; }"
       ].join(" ");
       document.head.appendChild(st);
     }
@@ -1765,24 +1779,30 @@ if (fs.existsSync(WEB_DIR)) {
             '<span class="qs-sec-lbl" id="mqQsQuickTitle"></span>' +
             '<div class="mq-qs-quick-grid">' +
               '<button type="button" class="mq-qs-quick-btn" id="mqQsFavBtn">' +
-                '<span class="mq-qs-quick-ico" id="mqQsFavIco">' + makeStarSvg(15, 15) + '</span>' +
-                '<span class="mq-qs-quick-lbl" id="mqQsFavLbl"></span>' +
-                '<span class="mq-qs-quick-sub" id="mqQsFavSub"></span>' +
+                '<span class="mq-qs-quick-ico" id="mqQsFavIco">' + makeStarSvg(17, 17) + '</span>' +
+                '<span class="mq-qs-quick-txt">' +
+                  '<span class="mq-qs-quick-lbl" id="mqQsFavLbl"></span>' +
+                  '<span class="mq-qs-quick-sub" id="mqQsFavSub"></span>' +
+                '</span>' +
               '</button>' +
               '<button type="button" class="mq-qs-quick-btn" id="mqQsBmBtn">' +
-                '<span class="mq-qs-quick-ico" id="mqQsBmIco">' + makeRibbonSvg(12, 16) + '</span>' +
-                '<span class="mq-qs-quick-lbl" id="mqQsBmLbl"></span>' +
-                '<span class="mq-qs-quick-sub" id="mqQsBmSub"></span>' +
+                '<span class="mq-qs-quick-ico" id="mqQsBmIco">' + makeRibbonSvg(13, 17) + '</span>' +
+                '<span class="mq-qs-quick-txt">' +
+                  '<span class="mq-qs-quick-lbl" id="mqQsBmLbl"></span>' +
+                  '<span class="mq-qs-quick-sub" id="mqQsBmSub"></span>' +
+                '</span>' +
               '</button>' +
               '<button type="button" class="mq-qs-quick-btn" id="mqQsResumeBtn">' +
                 '<span class="mq-qs-quick-ico" style="color:#0f8a5f">' +
-                  '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">' +
+                  '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">' +
                     '<path d="M2 4h7a4 4 0 0 1 3 1.4A4 4 0 0 1 15 4h7v15h-7a3 3 0 0 0-3 2 3 3 0 0 0-3-2H2V4z"/>' +
                     '<line x1="12" y1="5.4" x2="12" y2="21"/>' +
                   '</svg>' +
                 '</span>' +
-                '<span class="mq-qs-quick-lbl" id="mqQsResumeLbl"></span>' +
-                '<span class="mq-qs-quick-sub" id="mqQsResumeSub"></span>' +
+                '<span class="mq-qs-quick-txt">' +
+                  '<span class="mq-qs-quick-lbl" id="mqQsResumeLbl"></span>' +
+                  '<span class="mq-qs-quick-sub" id="mqQsResumeSub"></span>' +
+                '</span>' +
               '</button>' +
             '</div>';
           displayPane.insertBefore(quickSec, displayPane.firstChild);
@@ -2142,6 +2162,83 @@ if (fs.existsSync(WEB_DIR)) {
       }
     };
 
+    function ensureReaderJumpTitleWrapper() {
+      const sel = document.getElementById("readerJumpSelect");
+      if (!sel) return null;
+      let wrap = document.getElementById("mqJumpWrap");
+      if (!wrap) {
+        wrap = document.createElement("div");
+        wrap.id = "mqJumpWrap";
+        wrap.className = "mq-jump-wrap";
+        const disp = document.createElement("div");
+        disp.id = "mqJumpDisplay";
+        disp.className = "mq-jump-display";
+        disp.setAttribute("aria-hidden", "true");
+        disp.innerHTML =
+          '<span class="mq-jump-main" id="mqJumpMainTxt"></span>' +
+          '<span class="mq-jump-meta" id="mqJumpMetaTxt"></span>' +
+          '<span class="mq-jump-arrow">' +
+            '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round">' +
+              '<polyline points="6 9 12 15 18 9"></polyline>' +
+            '</svg>' +
+          '</span>';
+        sel.parentNode.insertBefore(wrap, sel);
+        wrap.appendChild(disp);
+        wrap.appendChild(sel);
+        sel.addEventListener("change", syncReaderJumpTitleUI);
+      }
+      return wrap;
+    }
+
+    function syncReaderJumpTitleUI() {
+      ensureReaderJumpTitleWrapper();
+      const mainEl = document.getElementById("mqJumpMainTxt");
+      const metaEl = document.getElementById("mqJumpMetaTxt");
+      if (!mainEl || !metaEl || typeof readerState === "undefined") return;
+      const l = (typeof lang !== "undefined" && lang) ? lang : "ar";
+      const s = (typeof UI_STRINGS !== "undefined" && UI_STRINGS[l]) ? UI_STRINGS[l] : { surahWord: "سورة", juzWord: "الجزء", hizbWord: "الحزب", ayahWord: "آية", makki: "مكية", madani: "مدنية" };
+
+      if (readerState.mode === "surah" && typeof SURAHS_114 !== "undefined" && Array.isArray(SURAHS_114)) {
+        const meta = SURAHS_114[Number(readerState.id) - 1];
+        if (meta) {
+          const num = meta[0];
+          const arName = meta[1];
+          const latName = meta[2];
+          const ayahs = meta[3];
+          const revShort = meta[4] === "M" ? s.makki : s.madani;
+          mainEl.textContent = (l === "ar") ? (num + "- " + s.surahWord + " " + arName) : (num + "- " + latName);
+          metaEl.textContent = revShort + " • " + ayahs + " " + s.ayahWord;
+          metaEl.style.display = "";
+          return;
+        }
+      } else if (readerState.mode === "juz") {
+        mainEl.textContent = s.juzWord + " " + readerState.id;
+        metaEl.textContent = readerState.id + " / 30";
+        metaEl.style.display = "";
+        return;
+      } else if (readerState.mode === "hizb") {
+        mainEl.textContent = s.hizbWord + " " + readerState.id;
+        metaEl.textContent = readerState.id + " / 60";
+        metaEl.style.display = "";
+        return;
+      }
+
+      const sel = document.getElementById("readerJumpSelect");
+      const optTxt = (sel && sel.selectedOptions && sel.selectedOptions[0]) ? sel.selectedOptions[0].textContent : "";
+      mainEl.textContent = optTxt;
+      metaEl.textContent = "";
+      metaEl.style.display = "none";
+    }
+
+    const origPopulateJump = window.populateReaderJumpSelect;
+    if (typeof origPopulateJump === "function") {
+      window.populateReaderJumpSelect = function () {
+        const res = origPopulateJump.apply(this, arguments);
+        syncReaderJumpTitleUI();
+        return res;
+      };
+    }
+
     // 3) ربط تزيين علامات التوقف والنجوم عند رسم آيات القارئ وعند رسم فهرس المصحف وتغيير اللغة
     const origRenderReader = window.renderReaderAyahs;
     if (typeof origRenderReader === "function") {
@@ -2180,6 +2277,7 @@ if (fs.existsSync(WEB_DIR)) {
     if (typeof origApplyLang2 === "function") {
       window.applyLanguageUI = function () {
         const res = origApplyLang2.apply(this, arguments);
+        syncReaderJumpTitleUI();
         syncStopBookmarkShortcutsUI();
         renderCompactFavoritesDirectory();
         return res;
@@ -2239,6 +2337,7 @@ if (fs.existsSync(WEB_DIR)) {
     };
 
     injectQuranEnhancementCss();
+    syncReaderJumpTitleUI();
     syncStopBookmarkShortcutsUI();
     renderCompactFavoritesDirectory();
     decorateReaderAyahBookmarks();
