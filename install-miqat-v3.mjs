@@ -132,8 +132,8 @@ public class PrayerWidgetProvider extends AppWidgetProvider {
   "utf8"
 );
 
-// ---------- 2) تجهيز 7 أصوات أذان في res/raw/ (بما فيها الأذان التركي وفلتر الاستوديو التلقائي) ----------
-console.log("==> [2/6] تجهيز ملفات الأذان الـ 7 الآمنة في res/raw/...");
+// ---------- 2) تجهيز أصوات الأذان الحقيقية المتوفرة في مجلد adhans/ فقط (بدون نغمات وهمية) ----------
+console.log("==> [2/6] تجهيز ملفات الأذان الحقيقية المتوفرة في مجلد adhans/...");
 const rawDir = path.join(ANDROID_MAIN, "res/raw");
 fs.mkdirSync(rawDir, { recursive: true });
 const customAdhansDir = path.resolve("adhans");
@@ -177,42 +177,84 @@ const adhanVoices = [
     id: "adhan_makkah",
     aliases: ["adhan_1", "adhan_makkah", "beautiful_adhan"],
     enhanceStudio: false,
+    ar: "الأذان الأول — صوت عذب",
+    fr: "Adhan 1 — Voix douce",
+    en: "Adhan 1 — Melodious",
+    pluginSub: "CC0 - Wikimedia Commons",
+    credit: "Beautiful Adhan — Adam-synagda (CC0, Wikimedia Commons)",
+    notes: [[293.66, 0.65, 0.08], [311.13, 0.6, 0.08], [369.99, 0.8, 0.1], [392, 0.9, 0.1]],
     freqs: [293.66, 311.13, 369.99, 392.00, 440.00, 392.00]
   },
   {
     id: "adhan_madinah",
     aliases: ["adhan_2", "adhan_madinah", "33937_ejaz215"],
     enhanceStudio: false,
+    ar: "الأذان الثاني — المسجد النبوي",
+    fr: "Adhan 2 — Médine",
+    en: "Adhan 2 — Madinah Mosque",
+    pluginSub: "CC BY 3.0 - ejaz215",
+    credit: "Prophet Mosque Adhan — ejaz215 (CC BY 3.0, Wikimedia Commons)",
+    notes: [[329.63, 0.65, 0.08], [349.23, 0.6, 0.08], [415.3, 0.8, 0.1], [440, 0.9, 0.1]],
     freqs: [329.63, 349.23, 415.30, 440.00, 493.88, 440.00]
   },
   {
     id: "adhan_turkish",
     aliases: ["adhan_3", "adhan_turkish", "adhan_turk", "639494__sonically_sound"],
     enhanceStudio: false,
+    ar: "الأذان الثالث — الأذان التركي",
+    fr: "Adhan 3 — Adhan Turc",
+    en: "Adhan 3 — Turkish Adhan",
+    pluginSub: "CC0 - Freesound",
+    credit: "Turkish Adhan — sonically_sound (CC0, Freesound)",
+    notes: [[246.94, 0.65, 0.08], [293.66, 0.6, 0.08], [329.63, 0.8, 0.1], [369.99, 0.9, 0.1]],
     freqs: [246.94, 293.66, 329.63, 369.99, 440.00, 293.66]
   },
   {
     id: "adhan_maghreb",
     aliases: ["adhan_4", "adhan_maghreb", "adhan_marrakech", "583206__redalemage", "marrakech"],
     enhanceStudio: false,
+    ar: "الأذان الرابع — أذان مغاربي",
+    fr: "Adhan 4 — Maghrébin",
+    en: "Adhan 4 — Maghrebi Adhan",
+    pluginSub: "CC0 - Freesound",
+    credit: "Maghrebi Adhan (Marrakech) — Redalemage (CC0, Freesound)",
+    notes: [[261.63, 0.65, 0.08], [293.66, 0.6, 0.08], [329.63, 0.8, 0.1], [392, 0.9, 0.1]],
     freqs: [261.63, 293.66, 329.63, 392.00, 349.23, 329.63]
   },
   {
     id: "adhan_traditional",
     aliases: ["adhan_5", "adhan_traditional", "adhan_aqsa", "azan"],
     enhanceStudio: false,
+    ar: "الأذان الخامس — أذان تقليدي",
+    fr: "Adhan 5 — Traditionnel",
+    en: "Adhan 5 — Traditional",
+    pluginSub: "CC BY-SA 4.0 - Andrewler",
+    credit: "Traditional Azan — Andrewler (CC BY-SA 4.0, Wikimedia Commons)",
+    notes: [[293.66, 0.65, 0.08], [329.63, 0.6, 0.08], [349.23, 0.8, 0.1], [440, 0.9, 0.1]],
     freqs: [293.66, 329.63, 349.23, 440.00, 392.00, 349.23]
   },
   {
     id: "adhan_calm",
     aliases: ["adhan_6", "adhan_calm", "adhan_egypt", "adhan.ogg", "adhan.mp3"],
     enhanceStudio: false,
+    ar: "الأذان السادس — تلاوة هادئة",
+    fr: "Adhan 6 — Calme",
+    en: "Adhan 6 — Calm Voice",
+    pluginSub: "CC0 - Wikimedia Commons",
+    credit: "Calm Adhan — Aishatu98 (CC0, Wikimedia Commons)",
+    notes: [[277.18, 0.65, 0.08], [311.13, 0.6, 0.08], [369.99, 0.8, 0.1], [415.3, 0.9, 0.1]],
     freqs: [277.18, 311.13, 369.99, 415.30, 369.99, 311.13]
   },
   {
     id: "adhan_miqat",
     aliases: ["adhan_7", "adhan_miqat", "adhan_custom", "adhan_special", "voix", "voice"],
     enhanceStudio: true,
+    ar: "الأذان السابع — أذان ميقات الخاص",
+    fr: "Adhan 7 — Miqat Original",
+    en: "Adhan 7 — Miqat Original",
+    pluginSub: "Miqat Original",
+    credit: "Miqat Original Adhan — Miqat App Team",
+    notes: [[261.63, 0.65, 0.08], [329.63, 0.6, 0.08], [392, 0.8, 0.1], [440, 0.9, 0.1]],
     freqs: [261.63, 329.63, 392.00, 440.00, 392.00, 329.63]
   }
 ];
@@ -251,8 +293,8 @@ const existingAdhanFiles = fs.existsSync(customAdhansDir)
   : [];
 
 const usedFiles = new Set();
+const bundledRealAdhans = [];
 let ffmpegReady = null;
-let bundledRealCount = 0;
 
 const STUDIO_MOSQUE_FILTER =
   "highpass=f=85,lowpass=f=12000,afftdn=nf=-25,equalizer=f=240:t=q:w=1.2:g=2,equalizer=f=3200:t=q:w=1.5:g=3,acompressor=threshold=-20dB:ratio=3:attack=15:release=180,aecho=0.8:0.88:55|110:0.24|0.14,loudnorm=I=-16:TP=-1.5:LRA=11";
@@ -287,12 +329,13 @@ for (const v of adhanVoices) {
     }
   }
 
-  if (foundCustom) {
-    for (const ext of rawSafeExts) {
-      const oldPath = path.join(rawDir, `${v.id}${ext}`);
-      if (fs.existsSync(oldPath)) fs.unlinkSync(oldPath);
-    }
+  // حذف أي ملف سابق لهذا المعرّف حتى لا تبقى نغمات وهمية قديمة
+  for (const ext of rawSafeExts) {
+    const oldPath = path.join(rawDir, `${v.id}${ext}`);
+    if (fs.existsSync(oldPath)) fs.unlinkSync(oldPath);
+  }
 
+  if (foundCustom) {
     const sizeMB = fs.statSync(foundCustom.file).size / (1024 * 1024);
     const lowerName = foundCustom.name.toLowerCase();
     const needsStudioFilter =
@@ -360,15 +403,17 @@ for (const v of adhanVoices) {
       fs.copyFileSync(foundCustom.file, finalDest);
       console.log(`   ✔ تم دمج صوت الأذان الحقيقي: ${path.basename(finalDest)} (${sizeMB.toFixed(2)} MB)`);
     }
-    bundledRealCount++;
-  } else {
-    const hasAny = rawSafeExts.some((ext) => fs.existsSync(path.join(rawDir, `${v.id}${ext}`)));
-    if (!hasAny) {
-      createMelodicWav(path.join(rawDir, `${v.id}.wav`), v.freqs);
-    }
+    bundledRealAdhans.push(v);
   }
 }
-console.log(`   إجمالي أصوات الأذان الحقيقية المدمجة من مجلد adhans/: ${bundledRealCount} / 7`);
+
+// في حال كان مجلد adhans/ فارغاً تماماً فقط، نضع صوتاً افتراضياً واحداً كحماية
+if (bundledRealAdhans.length === 0) {
+  const defV = adhanVoices[0];
+  createMelodicWav(path.join(rawDir, `${defV.id}.wav`), defV.freqs);
+  bundledRealAdhans.push(defV);
+}
+console.log(`   ✔ الأذانات الحقيقية المفعّلة في القائمة: ${bundledRealAdhans.map((x) => x.id).join(", ")} (${bundledRealAdhans.length})`);
 
 // تحديث AdhanAlarmReceiver.java ليشغّل صوت الأذان المختار فعلياً (من الأصوات الـ 5 أو ملف الهاتف أو الرنة) في الخلفية
 const alarmReceiverPath = path.join(JAVA_PKG_DIR, "AdhanAlarmReceiver.java");
@@ -517,25 +562,20 @@ public class AdhanAlarmReceiver extends BroadcastReceiver {
   "utf8"
 );
 
-// تحديث أسماء الأذانات داخل MiqatAudioPlugin.java لتطابق الأذانات الـ 7 الآمنة
+// تحديث أسماء الأذانات داخل MiqatAudioPlugin.java ديناميكياً لتطابق الأذانات الحقيقية المتوفرة فقط
 const audioPluginPath = path.join(JAVA_PKG_DIR, "MiqatAudioPlugin.java");
 if (fs.existsSync(audioPluginPath)) {
   let ap = fs.readFileSync(audioPluginPath, "utf8");
+  const javaPresetLines = bundledRealAdhans
+    .map((v, idx) => `${idx === 0 ? "" : "        "}list.put(makePreset("${v.id}", "${v.ar}", "${v.pluginSub}"));`)
+    .join("\n");
   ap = ap.replace(
     /list\.put\(makePreset\("adhan_makkah"[\s\S]*?list\.put\(makePreset\("adhan_afasy"[^\n]*\);/,
-    [
-      'list.put(makePreset("adhan_makkah",      "الأذان الأول — صوت عذب",        "CC0 - Wikimedia Commons"));',
-      '        list.put(makePreset("adhan_madinah",     "الأذان الثاني — المسجد النبوي", "CC BY 3.0 - ejaz215"));',
-      '        list.put(makePreset("adhan_turkish",     "الأذان الثالث — الأذان التركي", "CC0 - Freesound"));',
-      '        list.put(makePreset("adhan_maghreb",     "الأذان الرابع — أذان مغاربي",   "CC0 - Freesound"));',
-      '        list.put(makePreset("adhan_traditional", "الأذان الخامس — أذان تقليدي",   "CC BY-SA 4.0 - Andrewler"));',
-      '        list.put(makePreset("adhan_calm",        "الأذان السادس — تلاوة هادئة",   "CC0 - Wikimedia Commons"));',
-      '        list.put(makePreset("adhan_miqat",       "الأذان السابع — أذان ميقات الخاص", "Miqat Original"));'
-    ].join("\n")
+    javaPresetLines
   );
   ap = ap.replace(
     'prefs.getString("selected_title", "أذان المسجد الحرام (مكة المكرمة)")',
-    'prefs.getString("selected_title", "الأذان الأول — صوت عذب")'
+    `prefs.getString("selected_title", "${bundledRealAdhans[0].ar}")`
   );
   fs.writeFileSync(audioPluginPath, ap, "utf8");
 }
@@ -600,11 +640,12 @@ fs.writeFileSync(MAIN_ACTIVITY, mainActivityCode, "utf8");
 console.log("==> [4/6] تحديث AndroidManifest.xml...");
 if (fs.existsSync(MANIFEST)) {
   let xml = fs.readFileSync(MANIFEST, "utf8");
+  // حذف أذونات ملفات الصوت/التخزين غير اللازمة لمتجر Google Play بعد إزالة تحميل أذان من الهاتف
+  xml = xml.replace(/\s*<uses-permission[^>]*READ_MEDIA_AUDIO[^>]*\/>/g, "");
+  xml = xml.replace(/\s*<uses-permission[^>]*READ_EXTERNAL_STORAGE[^>]*\/>/g, "");
   const perms = [
     '<uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />',
-    '<uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />',
-    '<uses-permission android:name="android.permission.READ_MEDIA_AUDIO" />',
-    '<uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />'
+    '<uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />'
   ];
   for (const p of perms) {
     const key = p.match(/android:name="([^"]+)"/)[1];
@@ -1483,13 +1524,7 @@ if (fs.existsSync(WEB_DIR)) {
       '<span class="drawer-lbl">' + title + '</span>' +
       '<div style="font-size:0.72rem;line-height:1.65;color:var(--mut);background:rgba(255,255,255,0.04);border:1px solid var(--bdr);border-radius:10px;padding:8px 10px">' +
         '<div style="margin-bottom:4px">' + intro + '</div>' +
-        '<div>• 1. Beautiful Adhan — Adam-synagda (CC0, Wikimedia Commons)</div>' +
-        '<div>• 2. Prophet Mosque Adhan — ejaz215 (CC BY 3.0, Wikimedia Commons)</div>' +
-        '<div>• 3. Turkish Adhan — sonically_sound (CC0, Freesound)</div>' +
-        '<div>• 4. Maghrebi Adhan (Marrakech) — Redalemage (CC0, Freesound)</div>' +
-        '<div>• 5. Traditional Azan — Andrewler (CC BY-SA 4.0, Wikimedia Commons)</div>' +
-        '<div>• 6. Calm Adhan — Aishatu98 (CC0, Wikimedia Commons)</div>' +
-        '<div>• 7. Miqat Original Adhan — Miqat App Team</div>' +
+        '__MIQAT_BUNDLED_ADHAN_CREDITS__' +
         '<div style="margin-top:5px;opacity:0.9">• Quran Uthmani Text (AlQuran Cloud) &amp; Amiri Quran Font (SIL OFL 1.1)</div>' +
         '<div style="margin-top:5px;opacity:0.9">• ' + streamNote + '</div>' +
         '<div style="margin-top:8px;padding-top:7px;border-top:1px solid var(--bdr);color:var(--txt)">' + dmcaNote + '</div>' +
@@ -1705,10 +1740,12 @@ if (fs.existsSync(WEB_DIR)) {
         ".mushaf-surface.qtheme-beige .mq-jump-wrap { background: #f7f1e0; border-color: rgba(120, 82, 34, 0.32); color: #21180e; }",
         ".mushaf-surface.qtheme-parchment .mq-jump-wrap { background: #f2e2be; border-color: rgba(120, 82, 34, 0.42); color: #241608; }",
         ".mushaf-surface.qtheme-crinkled .mq-jump-wrap { background: #f3e8d0; border-color: rgba(120, 82, 34, 0.36); color: #241608; }",
-        ".mq-jump-display { pointer-events: none; width: 100%; height: 100%; padding: 0 10px; display: flex; align-items: center; justify-content: center; gap: 7px; min-width: 0; }",
+        "#soundModal .modal-panel { max-height: 82vh !important; padding: 14px 14px calc(68px + env(safe-area-inset-bottom, 0px)) !important; }",
+        "#soundModal .modal-panel .loc-row { margin-top: 4px; }",
+        ".mq-jump-display { pointer-events: none; position: relative; width: 100%; height: 100%; padding: 0 12px 0 42px; display: flex; align-items: center; justify-content: center; gap: 7px; min-width: 0; }",
         ".mq-jump-main { font-family: 'Amiri', 'Amiri Quran', serif; font-size: clamp(1.16rem, 4.9vw, 1.34rem); font-weight: 700; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; letter-spacing: 0.15px; }",
         ".mq-jump-meta { font-family: system-ui, -apple-system, sans-serif; font-size: 0.72rem; font-weight: 700; opacity: 0.76; white-space: nowrap; flex-shrink: 0; }",
-        ".mq-jump-arrow { width: 20px; height: 20px; border-radius: 6px; background: rgba(15, 138, 95, 0.14); color: #0f7653; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; margin-inline-start: 1px; }",
+        ".mq-jump-arrow { position: absolute; left: 11px; top: 50%; transform: translateY(-50%); width: 22px; height: 22px; border-radius: 6px; background: rgba(15, 138, 95, 0.14); color: #0f7653; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; }",
         ".mushaf-surface.qtheme-dark .mq-jump-arrow { background: rgba(52, 211, 153, 0.16); color: #34d399; }",
         ".mushaf-surface.qtheme-beige .mq-jump-arrow, .mushaf-surface.qtheme-parchment .mq-jump-arrow, .mushaf-surface.qtheme-crinkled .mq-jump-arrow { background: rgba(120, 82, 34, 0.14); color: #5c3708; }",
         ".mq-jump-wrap select.reader-jump-select { position: absolute !important; inset: 0 !important; width: 100% !important; height: 100% !important; opacity: 0 !important; margin: 0 !important; padding: 0 !important; border: none !important; background: transparent !important; box-shadow: none !important; cursor: pointer; z-index: 2; }",
@@ -2162,11 +2199,41 @@ if (fs.existsSync(WEB_DIR)) {
       }
     };
 
+    function jumpToAyahByIndex(targetIdx) {
+      if (typeof readerState === "undefined" || !Array.isArray(readerState.ayahs)) return;
+      if (targetIdx < 0 || targetIdx >= readerState.ayahs.length) return;
+
+      if (typeof quranReadMode !== "undefined" && quranReadMode === "pages" && Array.isArray(readerState.pages) && readerState.pages.length) {
+        const pgIdx = readerState.pages.findIndex((pg) => pg.items.some((it) => it.globalIdx === targetIdx));
+        if (pgIdx >= 0 && pgIdx !== readerState.currentPageIdx) {
+          readerState.currentPageIdx = pgIdx;
+          if (typeof renderReaderAyahs === "function") renderReaderAyahs();
+        }
+      }
+
+      setTimeout(() => {
+        const box = document.getElementById("quranAyahsBox");
+        const node = box ? box.querySelector('[data-aidx="' + targetIdx + '"]') : null;
+        if (node) {
+          node.scrollIntoView({ behavior: "smooth", block: "center" });
+          node.classList.remove("mq-bm-jump-flash");
+          void node.offsetWidth;
+          node.classList.add("mq-bm-jump-flash");
+          setTimeout(() => node.classList.remove("mq-bm-jump-flash"), 2100);
+        }
+      }, 60);
+    }
+
     function ensureReaderJumpTitleWrapper() {
-      const sel = document.getElementById("readerJumpSelect");
+      let sel = document.getElementById("readerJumpSelect");
       if (!sel) return null;
       let wrap = document.getElementById("mqJumpWrap");
       if (!wrap) {
+        // استبدال العنصر بنسخة نظيفة لإلغاء المستمع القديم (الذي كان يفتح سورة أخرى) وربطه بالانتقال للآية
+        const freshSel = sel.cloneNode(false);
+        sel.parentNode.replaceChild(freshSel, sel);
+        sel = freshSel;
+
         wrap = document.createElement("div");
         wrap.id = "mqJumpWrap";
         wrap.className = "mq-jump-wrap";
@@ -2185,9 +2252,72 @@ if (fs.existsSync(WEB_DIR)) {
         sel.parentNode.insertBefore(wrap, sel);
         wrap.appendChild(disp);
         wrap.appendChild(sel);
-        sel.addEventListener("change", syncReaderJumpTitleUI);
+
+        sel.addEventListener("change", () => {
+          const rawVal = sel.value;
+          sel.value = "";
+          if (rawVal === "" || rawVal === null || rawVal === undefined) return;
+          const idx = Number(rawVal);
+          if (!Number.isNaN(idx) && idx >= 0) {
+            jumpToAyahByIndex(idx);
+          }
+        });
       }
       return wrap;
+    }
+
+    function buildShortAyahPreview(ayahObj) {
+      if (!ayahObj || !ayahObj.text) return "";
+      let t = String(ayahObj.text);
+      if (typeof stripBasmalahPrefix === "function") {
+        t = stripBasmalahPrefix(t, ayahObj.surahNum, ayahObj.numberInSurah);
+      }
+      const words = t.trim().split(" ").filter(Boolean);
+      const preview = words.slice(0, 4).join(" ");
+      return preview.length > 34 ? (preview.slice(0, 34) + "…") : (words.length > 4 ? preview + "…" : preview);
+    }
+
+    function populateAyahJumpOptions() {
+      ensureReaderJumpTitleWrapper();
+      const sel = document.getElementById("readerJumpSelect");
+      if (!sel || typeof readerState === "undefined") return;
+
+      const l = (typeof lang !== "undefined" && lang) ? lang : "ar";
+      const s = getBmStrings();
+      const chooseLbl = l === "fr" ? "Choisir un verset" : (l === "en" ? "Select Ayah" : "اختر الآية للانتقال إليها");
+
+      sel.innerHTML = "";
+      const hdrOpt = document.createElement("option");
+      hdrOpt.value = "";
+      hdrOpt.disabled = true;
+      hdrOpt.selected = true;
+      const titlePrefix = readerState.mode === "surah" ? getSurahDisplayName(readerState.id) : "";
+      hdrOpt.textContent = titlePrefix ? (titlePrefix + " — " + chooseLbl) : chooseLbl;
+      sel.appendChild(hdrOpt);
+
+      if (Array.isArray(readerState.ayahs) && readerState.ayahs.length) {
+        readerState.ayahs.forEach((a, idx) => {
+          const opt = document.createElement("option");
+          opt.value = String(idx);
+          if (readerState.mode === "surah") {
+            const snippet = (l === "ar") ? buildShortAyahPreview(a) : "";
+            opt.textContent = snippet ? (s.ayahWord + " " + a.numberInSurah + " — " + snippet) : (s.ayahWord + " " + a.numberInSurah);
+          } else {
+            opt.textContent = getSurahDisplayName(a.surahNum) + " - " + s.ayahWord + " " + a.numberInSurah;
+          }
+          sel.appendChild(opt);
+        });
+      } else if (readerState.mode === "surah" && typeof SURAHS_114 !== "undefined" && Array.isArray(SURAHS_114)) {
+        const meta = SURAHS_114[Number(readerState.id) - 1];
+        const count = meta ? Number(meta[3]) || 0 : 0;
+        for (let n = 1; n <= count; n++) {
+          const opt = document.createElement("option");
+          opt.value = String(n - 1);
+          opt.textContent = s.ayahWord + " " + n;
+          sel.appendChild(opt);
+        }
+      }
+      sel.value = "";
     }
 
     function syncReaderJumpTitleUI() {
@@ -2223,27 +2353,23 @@ if (fs.existsSync(WEB_DIR)) {
         return;
       }
 
-      const sel = document.getElementById("readerJumpSelect");
-      const optTxt = (sel && sel.selectedOptions && sel.selectedOptions[0]) ? sel.selectedOptions[0].textContent : "";
-      mainEl.textContent = optTxt;
+      mainEl.textContent = "";
       metaEl.textContent = "";
       metaEl.style.display = "none";
     }
 
-    const origPopulateJump = window.populateReaderJumpSelect;
-    if (typeof origPopulateJump === "function") {
-      window.populateReaderJumpSelect = function () {
-        const res = origPopulateJump.apply(this, arguments);
-        syncReaderJumpTitleUI();
-        return res;
-      };
-    }
+    window.populateReaderJumpSelect = function () {
+      populateAyahJumpOptions();
+      syncReaderJumpTitleUI();
+    };
 
     // 3) ربط تزيين علامات التوقف والنجوم عند رسم آيات القارئ وعند رسم فهرس المصحف وتغيير اللغة
     const origRenderReader = window.renderReaderAyahs;
     if (typeof origRenderReader === "function") {
       window.renderReaderAyahs = function (scrollToNumInSurah, startAtLastPage) {
         const res = origRenderReader.apply(this, arguments);
+        populateAyahJumpOptions();
+        syncReaderJumpTitleUI();
         decorateReaderAyahBookmarks();
         if (scrollToNumInSurah) {
           const box = document.getElementById("quranAyahsBox");
@@ -2352,34 +2478,36 @@ if (fs.existsSync(WEB_DIR)) {
     if (!window.MiqatNative) return;
     const M = window.MiqatNative;
 
+    const BUNDLED_ADHANS = __MIQAT_BUNDLED_ADHANS_JSON__;
+    const DEFAULT_ADHAN_OBJ = BUNDLED_ADHANS[0] || { id: "adhan_makkah", ar: "الأذان الأول — صوت عذب", fr: "Adhan 1", en: "Adhan 1" };
+
     if (typeof SOUND_CATALOG !== "undefined" && Array.isArray(SOUND_CATALOG)) {
-      SOUND_CATALOG.splice(0, SOUND_CATALOG.length,
-        { id: "adhan_makkah",      ar: "الأذان الأول — صوت عذب",         fr: "Adhan 1 — Voix douce",        en: "Adhan 1 — Melodious",         type: "preset", notes: [[293.66,.65,.08],[311.13,.6,.08],[369.99,.8,.1],[392,.9,.1]] },
-        { id: "adhan_madinah",     ar: "الأذان الثاني — المسجد النبوي",  fr: "Adhan 2 — Médine",            en: "Adhan 2 — Madinah Mosque",    type: "preset", notes: [[329.63,.65,.08],[349.23,.6,.08],[415.3,.8,.1],[440,.9,.1]] },
-        { id: "adhan_turkish",     ar: "الأذان الثالث — الأذان التركي",  fr: "Adhan 3 — Adhan Turc",        en: "Adhan 3 — Turkish Adhan",     type: "preset", notes: [[246.94,.65,.08],[293.66,.6,.08],[329.63,.8,.1],[369.99,.9,.1]] },
-        { id: "adhan_maghreb",     ar: "الأذان الرابع — أذان مغاربي",    fr: "Adhan 4 — Maghrébin",         en: "Adhan 4 — Maghrebi Adhan",    type: "preset", notes: [[261.63,.65,.08],[293.66,.6,.08],[329.63,.8,.1],[392,.9,.1]] },
-        { id: "adhan_traditional", ar: "الأذان الخامس — أذان تقليدي",    fr: "Adhan 5 — Traditionnel",      en: "Adhan 5 — Traditional",       type: "preset", notes: [[293.66,.65,.08],[329.63,.6,.08],[349.23,.8,.1],[440,.9,.1]] },
-        { id: "adhan_calm",        ar: "الأذان السادس — تلاوة هادئة",    fr: "Adhan 6 — Calme",             en: "Adhan 6 — Calm Voice",        type: "preset", notes: [[277.18,.65,.08],[311.13,.6,.08],[369.99,.8,.1],[415.3,.9,.1]] },
-        { id: "adhan_miqat",       ar: "الأذان السابع — أذان ميقات الخاص", fr: "Adhan 7 — Miqat Original",  en: "Adhan 7 — Miqat Original",    type: "preset", notes: [[261.63,.65,.08],[329.63,.6,.08],[392,.8,.1],[440,.9,.1]] },
-        { id: "custom_device",     ar: "📁 ملف أذان محمّل من الهاتف",    fr: "📁 Fichier audio du téléphone", en: "📁 Audio file from phone",  type: "file" },
-        { id: "phone_ringtone",    ar: "🔔 رنة من رنات الهاتف",          fr: "🔔 Sonnerie du téléphone",    en: "🔔 Phone system ringtone",    type: "ringtone" },
-        { id: "silent_mode",       ar: "🔇 صامت",                        fr: "🔇 Silencieux",               en: "🔇 Silent",                   type: "silent" }
+      SOUND_CATALOG.splice(0, SOUND_CATALOG.length);
+      BUNDLED_ADHANS.forEach((a) => SOUND_CATALOG.push(a));
+      SOUND_CATALOG.push(
+        { id: "phone_ringtone", ar: "🔔 رنة من رنات الهاتف", fr: "🔔 Sonnerie du téléphone", en: "🔔 Phone system ringtone", type: "ringtone" },
+        { id: "silent_mode",    ar: "🔇 صامت",               fr: "🔇 Silencieux",            en: "🔇 Silent",                type: "silent" }
       );
     }
 
-    // ترحيل أي اختيار قديم لم يعد موجوداً إلى الأذان الافتراضي الآمن
+    // ترحيل أي اختيار قديم (بما فيه ملف الهاتف أو أي أذان غير متوفر) إلى أول أذان حقيقي متوفر
     if (typeof prayerSoundMap !== "undefined" && prayerSoundMap) {
-      const validIds = [
-        "adhan_makkah", "adhan_madinah", "adhan_turkish",
-        "adhan_maghreb", "adhan_traditional", "adhan_calm", "adhan_miqat",
-        "custom_device", "phone_ringtone", "silent_mode"
-      ];
+      const validIds = BUNDLED_ADHANS.map((a) => a.id).concat(["phone_ringtone", "silent_mode"]);
+      let migrated = false;
       Object.keys(prayerSoundMap).forEach((k) => {
-        if (prayerSoundMap[k] === "adhan_afasy") prayerSoundMap[k] = "adhan_turkish";
-        else if (prayerSoundMap[k] === "adhan_aqsa") prayerSoundMap[k] = "adhan_traditional";
-        else if (prayerSoundMap[k] === "adhan_egypt") prayerSoundMap[k] = "adhan_calm";
-        else if (!validIds.includes(prayerSoundMap[k])) prayerSoundMap[k] = "adhan_makkah";
+        if (prayerSoundMap[k] === "adhan_afasy" && validIds.includes("adhan_turkish")) {
+          prayerSoundMap[k] = "adhan_turkish";
+          migrated = true;
+        } else if (!validIds.includes(prayerSoundMap[k])) {
+          prayerSoundMap[k] = DEFAULT_ADHAN_OBJ.id;
+          migrated = true;
+        }
       });
+      if (typeof defaultSoundId !== "undefined" && !validIds.includes(defaultSoundId)) {
+        defaultSoundId = DEFAULT_ADHAN_OBJ.id;
+        migrated = true;
+      }
+      if (migrated && typeof persistState === "function") persistState();
     }
 
     try {
@@ -2389,68 +2517,49 @@ if (fs.existsSync(WEB_DIR)) {
       }
     } catch (_) {}
 
-    let savedNativeSound = JSON.parse(localStorage.getItem("miqat_v3_sound") || "null") || {
-      type: "preset", value: "adhan_makkah", title: "الأذان الأول — صوت عذب"
-    };
+    let savedNativeSound = JSON.parse(localStorage.getItem("miqat_v3_sound") || "null");
+    if (
+      !savedNativeSound ||
+      savedNativeSound.type === "file" ||
+      (savedNativeSound.type === "preset" && !BUNDLED_ADHANS.some((a) => a.id === savedNativeSound.value))
+    ) {
+      savedNativeSound = { type: "preset", value: DEFAULT_ADHAN_OBJ.id, title: DEFAULT_ADHAN_OBJ.ar };
+      try { localStorage.setItem("miqat_v3_sound", JSON.stringify(savedNativeSound)); } catch (_) {}
+      if (M.isNative) M.selectPresetAdhan(DEFAULT_ADHAN_OBJ.id, DEFAULT_ADHAN_OBJ.ar).catch(() => {});
+    }
 
     const soundModal = document.getElementById("soundModal");
-    if (soundModal && !document.getElementById("pickRingtoneNativeBtn")) {
-      const uploadBox = soundModal.querySelector(".upload-box");
-      if (uploadBox) {
-        const ringBtn = document.createElement("button");
-        ringBtn.type = "button";
-        ringBtn.id = "pickRingtoneNativeBtn";
-        ringBtn.className = "upload-box";
-        ringBtn.style.width = "100%";
-        ringBtn.style.marginTop = "8px";
-        ringBtn.style.cursor = "pointer";
-        ringBtn.style.background = "rgba(0, 184, 107, 0.14)";
-        ringBtn.style.borderColor = "rgba(0, 184, 107, 0.45)";
-        ringBtn.textContent = "🔔 اختيار رنة من رنات الهاتف";
-        uploadBox.insertAdjacentElement("afterend", ringBtn);
+    if (soundModal) {
+      // حذف خانة "تحميل أذان أو رنة من الهاتف (MP3 / WAV)" بالكامل
+      soundModal.querySelectorAll("label.upload-box").forEach((el) => el.remove());
 
-        ringBtn.addEventListener("click", async () => {
-          try {
-            const res = await M.pickPhoneRingtone();
-            if (res && res.title) {
-              savedNativeSound = { type: res.type, value: res.uri || "", title: res.title };
-              localStorage.setItem("miqat_v3_sound", JSON.stringify(savedNativeSound));
-              if (typeof prayerSoundMap !== "undefined" && typeof activeModalPrayerKey !== "undefined") {
-                const key = res.type === "silent" ? "silent_mode" : "phone_ringtone";
-                prayerSoundMap[activeModalPrayerKey] = key;
-                defaultSoundId = key;
-                uploadedFileName = "🔔 " + res.title;
-                if (typeof setText === "function") setText("uploadedFileNameTxt", uploadedFileName);
-                if (typeof persistState === "function") persistState();
-                if (typeof renderSoundOptionsList === "function") renderSoundOptionsList();
-                if (typeof baseTimings !== "undefined" && baseTimings && typeof renderPrayersList === "function") {
-                  renderPrayersList(baseTimings);
-                }
-              }
-              if (res.type === "ringtone" && res.uri) {
-                await M.previewAdhan("ringtone", res.uri);
-              }
-            }
-          } catch (err) {
-            if (String((err && err.message) || err).indexOf("CANCELLED") === -1) {
-              alert((err && err.message) || "تعذر فتح رنات الهاتف");
-            }
-          }
-        });
+      // إبقاء زر "اختيار رنة من رنات الهاتف" فقط بشكل أنيق
+      if (!document.getElementById("pickRingtoneNativeBtn")) {
+        const optsList = document.getElementById("soundOptionsList");
+        if (optsList) {
+          const ringBtn = document.createElement("button");
+          ringBtn.type = "button";
+          ringBtn.id = "pickRingtoneNativeBtn";
+          ringBtn.className = "upload-box";
+          ringBtn.style.width = "100%";
+          ringBtn.style.marginTop = "4px";
+          ringBtn.style.cursor = "pointer";
+          ringBtn.style.background = "rgba(0, 184, 107, 0.14)";
+          ringBtn.style.borderColor = "rgba(0, 184, 107, 0.45)";
+          ringBtn.textContent = "🔔 اختيار رنة من رنات الهاتف";
+          optsList.insertAdjacentElement("afterend", ringBtn);
 
-        if (M.isNative) {
-          uploadBox.addEventListener("click", async (ev) => {
-            ev.preventDefault();
-            ev.stopPropagation();
+          ringBtn.addEventListener("click", async () => {
             try {
-              const res = await M.pickAdhanFromPhone();
-              if (res && res.uri) {
-                savedNativeSound = { type: "file", value: res.uri, title: res.title };
+              const res = await M.pickPhoneRingtone();
+              if (res && res.title) {
+                savedNativeSound = { type: res.type, value: res.uri || "", title: res.title };
                 localStorage.setItem("miqat_v3_sound", JSON.stringify(savedNativeSound));
                 if (typeof prayerSoundMap !== "undefined" && typeof activeModalPrayerKey !== "undefined") {
-                  prayerSoundMap[activeModalPrayerKey] = "custom_device";
-                  defaultSoundId = "custom_device";
-                  uploadedFileName = "📁 " + res.title;
+                  const key = res.type === "silent" ? "silent_mode" : "phone_ringtone";
+                  prayerSoundMap[activeModalPrayerKey] = key;
+                  defaultSoundId = key;
+                  uploadedFileName = "🔔 " + res.title;
                   if (typeof setText === "function") setText("uploadedFileNameTxt", uploadedFileName);
                   if (typeof persistState === "function") persistState();
                   if (typeof renderSoundOptionsList === "function") renderSoundOptionsList();
@@ -2458,14 +2567,16 @@ if (fs.existsSync(WEB_DIR)) {
                     renderPrayersList(baseTimings);
                   }
                 }
-                await M.previewAdhan("file", res.uri);
+                if (res.type === "ringtone" && res.uri) {
+                  await M.previewAdhan("ringtone", res.uri);
+                }
               }
             } catch (err) {
               if (String((err && err.message) || err).indexOf("CANCELLED") === -1) {
-                alert("تعذر تحميل الملف: " + ((err && err.message) || err));
+                alert((err && err.message) || "تعذر فتح رنات الهاتف");
               }
             }
-          }, true);
+          });
         }
       }
     }
@@ -2485,10 +2596,6 @@ if (fs.existsSync(WEB_DIR)) {
         return;
       }
       if (M.isNative) {
-        if (soundId === "custom_device" && savedNativeSound.type === "file" && savedNativeSound.value) {
-          M.previewAdhan("file", savedNativeSound.value).catch(() => {});
-          return;
-        }
         if (soundId === "phone_ringtone" && savedNativeSound.type === "ringtone" && savedNativeSound.value) {
           M.previewAdhan("ringtone", savedNativeSound.value).catch(() => {});
           return;
@@ -2687,12 +2794,31 @@ if (fs.existsSync(WEB_DIR)) {
 })();
 `;
 
-  fs.writeFileSync(path.join(WEB_DIR, "miqat-v3-runtime.js"), runtimeJs.replaceAll("__MIQAT_SUPPORT_EMAIL__", SUPPORT_EMAIL).replaceAll("__MIQAT_PRIVACY_URL__", PRIVACY_POLICY_URL), "utf8");
+  const bundledCatalogJson = JSON.stringify(
+    bundledRealAdhans.map((v) => ({
+      id: v.id,
+      ar: v.ar,
+      fr: v.fr,
+      en: v.en,
+      type: "preset",
+      notes: v.notes
+    }))
+  );
+  const bundledCreditsHtml = bundledRealAdhans
+    .map((v, i) => `<div>• ${i + 1}. ${v.credit}</div>`)
+    .join("");
+  const finalRuntimeJs = runtimeJs
+    .replaceAll("__MIQAT_SUPPORT_EMAIL__", SUPPORT_EMAIL)
+    .replaceAll("__MIQAT_PRIVACY_URL__", PRIVACY_POLICY_URL)
+    .replaceAll("__MIQAT_BUNDLED_ADHANS_JSON__", bundledCatalogJson)
+    .replaceAll("__MIQAT_BUNDLED_ADHAN_CREDITS__", bundledCreditsHtml);
+  fs.writeFileSync(path.join(WEB_DIR, "miqat-v3-runtime.js"), finalRuntimeJs, "utf8");
 
   const indexPath = path.join(WEB_DIR, "index.html");
   if (fs.existsSync(indexPath)) {
     let html = fs.readFileSync(indexPath, "utf8");
     html = html.replace(/\s*<a[^>]*id="qDownloadMp3Link"[^>]*>[\s\S]*?<\/a>/g, "");
+    html = html.replace(/\s*<label class="upload-box">[\s\S]*?<\/label>/g, "");
     html = html.replace('<div class="meteor-ad-wrap">', '<div class="meteor-ad-wrap" style="display:none">');
     html = html.replace('saved.quranReciter || "everyayah_ghamdi"', 'saved.quranReciter || "ar.alafasy"');
     html = html.replace('let quranKeepAwake = Boolean(saved.quranKeepAwake);', 'let quranKeepAwake = saved.quranKeepAwake !== undefined ? Boolean(saved.quranKeepAwake) : true;');
