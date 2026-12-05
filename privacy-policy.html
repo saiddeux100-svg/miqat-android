@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>سياسة الخصوصية | Privacy Policy — تطبيق ميقات (Miqat)</title>
+  <style>
+    :root {
+      --bg: #071b15;
+      --card: #0d2b22;
+      --bdr: rgba(255, 255, 255, 0.12);
+      --txt: #f1f5f9;
+      --mut: #cbd5e1;
+      --acc: #34d399;
+      --gold: #fcd34d;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, "Segoe UI", Tahoma, Arial, sans-serif;
+      background: linear-gradient(180deg, #061712 0%, #0a241c 100%);
+      color: var(--txt);
+      line-height: 1.75;
+      padding: 20px 14px 48px;
+    }
+    .wrap {
+      max-width: 820px;
+      margin: 0 auto;
+    }
+    header {
+      background: var(--card);
+      border: 1px solid var(--bdr);
+      border-radius: 18px;
+      padding: 22px 20px;
+      margin-bottom: 18px;
+      text-align: center;
+    }
+    header h1 {
+      margin: 0 0 6px;
+      font-size: 1.45rem;
+      color: var(--gold);
+    }
+    header p {
+      margin: 0;
+      color: var(--mut);
+      font-size: 0.9rem;
+    }
+    .lang-tabs {
+      display: flex;
+      gap: 10px;
+      justify-content: center;
+      margin-top: 14px;
+    }
+    .lang-tabs button {
+      background: rgba(255,255,255,0.08);
+      color: var(--txt);
+      border: 1px solid var(--bdr);
+      border-radius: 10px;
+      padding: 8px 18px;
+      font-size: 0.88rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .lang-tabs button.active {
+      background: rgba(52, 211, 153, 0.22);
+      border-color: var(--acc);
+      color: #ecfdf5;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--bdr);
+      border-radius: 16px;
+      padding: 20px 22px;
+      margin-bottom: 14px;
+    }
+    h2 {
+      margin: 0 0 10px;
+      font-size: 1.08rem;
+      color: var(--acc);
+    }
+    p, li {
+      color: var(--mut);
+      font-size: 0.93rem;
+    }
+    ul {
+      margin: 8px 0 0;
+      padding-inline-start: 20px;
+    }
+    li { margin-bottom: 6px; }
+    a { color: var(--gold); }
+    .hidden { display: none; }
+    footer {
+      text-align: center;
+      margin-top: 22px;
+      color: #94a3b8;
+      font-size: 0.82rem;
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <h1>تطبيق ميقات — أذان، قرآن وأذكار | Miqat App</h1>
+      <p>سياسة الخصوصية وحقوق النشر (Privacy Policy &amp; DMCA) — آخر تحديث: ديسمبر 2026</p>
+      <div class="lang-tabs">
+        <button id="btnAr" class="active" onclick="setLang('ar')">العربية</button>
+        <button id="btnEn" onclick="setLang('en')">English</button>
+      </div>
+    </header>
+
+    <!-- ARABIC VERSION -->
+    <main id="secAr" dir="rtl">
+      <section class="card">
+        <h2>1. مقدمة</h2>
+        <p>
+          نحترم خصوصيتك في تطبيق <strong>ميقات — أذان، قرآن وأذكار</strong> (المعرّف: <code>com.miqat.app</code>).
+          توضّح هذه السياسة كيفية تعامل التطبيق مع الأذونات والبيانات عند استخدامك لمواقيت الصلاة، الأذان، القرآن الكريم، الأذكار، والقبلة.
+          لا يتطلب التطبيق إنشاء حساب، ولا نجمع أو نبيع بياناتك الشخصية لأي طرف ثالث.
+        </p>
+      </section>
+
+      <section class="card">
+        <h2>2. البيانات والأذونات التي يستخدمها التطبيق</h2>
+        <ul>
+          <li><strong>الموقع الجغرافي (GPS):</strong> يُطلب فقط عند ضغطك على زر تحديد الموقع أو «أقرب مسجد»، ويُستخدم حصرياً لتحديد مدينتك وحساب مواقيت الصلاة بدقة واتجاه القبلة وإظهار المساجد القريبة عبر خرائط Google. تُرسل الإحداثيات الجغرافية فقط لخدمة حساب المواقيت (AlAdhan API) ولا تُخزّن على أي خوادم خاصة بنا. يمكنك دائماً اختيار بلدك ومدينتك يدوياً دون منح إذن الموقع.</li>
+          <li><strong>الإشعارات والمنبّهات الدقيقة (Notifications &amp; Exact Alarms):</strong> تُستخدم حصرياً لتنبيهك بمواقيت الصلاة وتشغيل الأذان في الخلفية وتحديث الودجات (Widgets) على الشاشة الرئيسية حتى بعد إعادة تشغيل الهاتف.</li>
+          <li><strong>الصوتيات واختيار الملفات (Audio / File Picker):</strong> تُستخدم فقط عندما تختار بنفسك ملف أذان محفوظاً على هاتفك أو رنة من رنات النظام؛ وتبقى هذه الملفات على جهازك فقط دون رفعها إلى الإنترنت.</li>
+          <li><strong>التخزين المحلي على الجهاز:</strong> يُحفظ اختيار المدينة، وتعديل الدقائق، وتفضيلات الأذان، وموضع قراءة القرآن، وعدادات الأذكار والسبحة محلياً داخل جهازك فقط، وتُحذف جميعها عند إزالة التطبيق.</li>
+        </ul>
+      </section>
+
+      <section class="card">
+        <h2>3. الاتصال بالإنترنت والخدمات الخارجية</h2>
+        <p>يعمل النص القرآني الكامل والأذكار والسبحة دون إنترنت. ويُستخدم الاتصال بالإنترنت فقط في الحالات التالية:</p>
+        <ul>
+          <li>جلب مواقيت الصلاة والتاريخ الهجري عبر خدمة <strong>AlAdhan API</strong>.</li>
+          <li>الاستماع المباشر (Streaming فقط دون تحميل) لتلاوات القرآن الكريم والترجمات عبر خوادم <strong>AlQuran Cloud / Islamic Network</strong> و<strong>EveryAyah</strong>.</li>
+          <li>فتح موقع أقرب مسجد في تطبيق <strong>خرائط Google</strong> عند طلب المستخدم.</li>
+          <li>جلب إعدادات التحديث البسيطة (ملف <code>ads.json</code>) لضبط الإعلانات الاختيارية أو تحديث قائمة القراء عند الحاجة.</li>
+        </ul>
+      </section>
+
+      <section class="card">
+        <h2>4. الإعلانات</h2>
+        <p>
+          قد يعرض التطبيق مستقبلاً إعلانات لائقة ومناسبة (سواء عبر شريط إعلاني مباشر أو عبر شبكات إعلانية معتمدة مثل Google AdMob). في حال تفعيل أي شبكة إعلانية مستقبلاً، سيتم تحديث هذه الصفحة بوضوح وتوضيح معرّفات الإعلانات وفق سياسات Google Play.
+        </p>
+      </section>
+
+      <section class="card">
+        <h2>5. خصوصية الأطفال</h2>
+        <p>
+          تطبيق ميقات موجه للجمهور العام، ولا يجمع عمداً أي بيانات شخصية من الأطفال دون سن 13 عاماً.
+        </p>
+      </section>
+
+      <section class="card">
+        <h2>6. التراخيص وحقوق النشر (DMCA)</h2>
+        <ul>
+          <li>نص القرآن الكريم بالرسم العثماني وخط <strong>Amiri Quran</strong> مرخّص برخصة مفتوحة (SIL OFL 1.1).</li>
+          <li>أصوات الأذان المدمجة مرخّصة برخص مفتوحة (CC0 / CC BY 3.0 / CC BY-SA 4.0) من Wikimedia Commons وFreesound بالإضافة إلى التسجيل الخاص بتطبيق ميقات، ومذكورة بالتفصيل داخل إعدادات التطبيق.</li>
+          <li>إذا كنت صاحب حق في أي تلاوة أو تسجيل صوتي أو محتوى وترغب في إزالته من التطبيق، يرجى مراسلتنا مباشرة وسنقوم بإزالته خلال 24 ساعة.</li>
+        </ul>
+      </section>
+
+      <section class="card">
+        <h2>7. تواصل معنا</h2>
+        <p>
+          لأي استفسار حول الخصوصية أو لطلبات إزالة المحتوى (DMCA)، يمكنك التواصل معنا عبر البريد الإلكتروني:<br />
+          <a href="mailto:saiddeux100@gmail.com"><strong>saiddeux100@gmail.com</strong></a>
+        </p>
+      </section>
+    </main>
+
+    <!-- ENGLISH VERSION -->
+    <main id="secEn" dir="ltr" class="hidden">
+      <section class="card">
+        <h2>1. Introduction</h2>
+        <p>
+          Your privacy matters to us in <strong>Miqat — Adhan, Quran &amp; Adhkar</strong> (Package ID: <code>com.miqat.app</code>).
+          This Privacy Policy explains how the app uses device permissions and handles information. Miqat does not require account registration, and we do not collect, store on our own servers, or sell your personal data.
+        </p>
+      </section>
+
+      <section class="card">
+        <h2>2. Permissions &amp; Data Usage</h2>
+        <ul>
+          <li><strong>Location (GPS):</strong> Requested only when you tap the GPS button or "Nearest Mosque". It is used strictly to detect your city, calculate accurate prayer times and Qibla direction, and open nearby mosques in Google Maps. Coordinates are sent only to the prayer time calculation service (AlAdhan API) and are never stored by us. You can always select your country and city manually without granting location permission.</li>
+          <li><strong>Notifications &amp; Exact Alarms:</strong> Used solely to deliver timely prayer notifications/Adhan in the background and update home-screen widgets, including after device reboot.</li>
+          <li><strong>Audio &amp; Device File Picker:</strong> Used only when you manually select a custom Adhan audio file or system ringtone from your phone. Selected files remain strictly on your device and are never uploaded.</li>
+          <li><strong>Local Storage:</strong> Your selected city, manual minute adjustments, audio preferences, Quran bookmarks, and Tasbih/Adhkar counters are stored locally on your device and removed when you uninstall the app.</li>
+        </ul>
+      </section>
+
+      <section class="card">
+        <h2>3. Internet &amp; Third-Party Services</h2>
+        <p>The complete Uthmani Quran text, Adhkar, and Tasbih work fully offline. Internet access is used only to:</p>
+        <ul>
+          <li>Fetch prayer schedules and Hijri dates from <strong>AlAdhan API</strong>.</li>
+          <li>Stream Quran recitations (streaming only, no MP3 downloads) and translations from <strong>AlQuran Cloud / Islamic Network</strong> and <strong>EveryAyah</strong>.</li>
+          <li>Open nearby mosques in <strong>Google Maps</strong> upon user action.</li>
+          <li>Fetch a lightweight configuration file (<code>ads.json</code>) for optional announcements or remote recitation availability updates.</li>
+        </ul>
+      </section>
+
+      <section class="card">
+        <h2>4. Advertising</h2>
+        <p>
+          The app may optionally display family-friendly sponsored banners or ads from compliant ad networks (such as Google AdMob) in future releases. If third-party ad SDKs are introduced, this policy and the Google Play Data Safety section will be updated accordingly.
+        </p>
+      </section>
+
+      <section class="card">
+        <h2>5. Children's Privacy</h2>
+        <p>
+          Miqat is designed for a general audience and does not knowingly collect personally identifiable information from children under 13.
+        </p>
+      </section>
+
+      <section class="card">
+        <h2>6. Open Licenses &amp; Copyright (DMCA)</h2>
+        <ul>
+          <li>The Uthmani Quran text and <strong>Amiri Quran</strong> font (SIL OFL 1.1) are open-licensed.</li>
+          <li>Bundled Adhan recordings are licensed under open licenses (CC0 / CC BY 3.0 / CC BY-SA 4.0) from Wikimedia Commons and Freesound, in addition to Miqat's original recording, with full attribution inside the app settings.</li>
+          <li>If you are a copyright owner and wish to request removal of any streamed recitation or audio asset, please contact us and we will remove it within 24 hours.</li>
+        </ul>
+      </section>
+
+      <section class="card">
+        <h2>7. Contact Us</h2>
+        <p>
+          For any privacy inquiries or copyright/DMCA removal requests, please contact us at:<br />
+          <a href="mailto:saiddeux100@gmail.com"><strong>saiddeux100@gmail.com</strong></a>
+        </p>
+      </section>
+    </main>
+
+    <footer>
+      &copy; 2026 Miqat App (com.miqat.app)
+    </footer>
+  </div>
+
+  <script>
+    function setLang(l) {
+      var isAr = (l === "ar");
+      document.documentElement.lang = l;
+      document.documentElement.dir = isAr ? "rtl" : "ltr";
+      document.getElementById("secAr").classList.toggle("hidden", !isAr);
+      document.getElementById("secEn").classList.toggle("hidden", isAr);
+      document.getElementById("btnAr").classList.toggle("active", isAr);
+      document.getElementById("btnEn").classList.toggle("active", !isAr);
+    }
+  </script>
+</body>
+</html>

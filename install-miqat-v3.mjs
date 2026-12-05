@@ -10,6 +10,8 @@ import fs from "fs";
 import path from "path";
 import { execFileSync } from "child_process";
 
+const SUPPORT_EMAIL = "saiddeux100@gmail.com";
+const PRIVACY_POLICY_URL = "https://saiddeux100-svg.github.io/prayer-times/privacy-policy.html";
 const SRC = path.resolve("miqat_v3");
 const ANDROID_MAIN = path.resolve("android/app/src/main");
 const MANIFEST = path.join(ANDROID_MAIN, "AndroidManifest.xml");
@@ -52,6 +54,60 @@ console.log("==> [1/6] نسخ موارد الـ 5 Widgets وملفات Java...")
 copyRecursive(path.join(SRC, "res"), path.join(ANDROID_MAIN, "res"));
 copyRecursive(path.join(SRC, "java"), path.join(ANDROID_MAIN, "java"));
 
+// إنشاء معاينات حقيقية (previewLayout) للـ 5 Widgets حتى لا تظهر كخانات بيضاء في قائمة الودجات على سامسونج/أندرويد 12+
+const widgetPreviewSpecs = [
+  { xml: "widget_info_horizontal_blue.xml", layout: "widget_miqat_horizontal_blue.xml", preview: "widget_preview_horizontal_blue", pill: "pill_active_on_blue" },
+  { xml: "widget_info_rect_orange.xml",     layout: "widget_miqat_rect_orange.xml",     preview: "widget_preview_rect_orange",     pill: "pill_active_on_orange" },
+  { xml: "widget_info_vertical_green.xml",  layout: "widget_miqat_vertical_green.xml",  preview: "widget_preview_vertical_green",  pill: "pill_active_on_green" },
+  { xml: "widget_info_compact_royal.xml",   layout: "widget_miqat_compact_royal.xml",   preview: "widget_preview_compact_royal",   pill: "pill_active_on_royal" },
+  { xml: "widget_info_vertical_coral.xml",  layout: "widget_miqat_vertical_coral.xml",  preview: "widget_preview_vertical_coral",  pill: "pill_active_on_coral" }
+];
+
+const layoutDir = path.join(ANDROID_MAIN, "res/layout");
+const xmlDir = path.join(ANDROID_MAIN, "res/xml");
+
+for (const w of widgetPreviewSpecs) {
+  const srcLayoutPath = path.join(layoutDir, w.layout);
+  const dstPreviewPath = path.join(layoutDir, `${w.preview}.xml`);
+  const infoXmlPath = path.join(xmlDir, w.xml);
+
+  if (fs.existsSync(srcLayoutPath)) {
+    let lay = fs.readFileSync(srcLayoutPath, "utf8");
+    // تعبئة أوقات صلاة نموذجية وإبراز صلاة العشاء في المعاينة
+    const sampleTimes = [
+      ["tv_fajr_time", "05:30"],
+      ["tv_dhuhr_time", "12:36"],
+      ["tv_asr_time", "15:15"],
+      ["tv_maghrib_time", "17:40"],
+      ["tv_isha_time", "19:00"],
+      ["tv_next_prayer_name", "العشاء"],
+      ["tv_next_prayer_time", "19:00"]
+    ];
+    for (const [tvId, sampleVal] of sampleTimes) {
+      const re = new RegExp(`(android:id="@\\+id\\/${tvId}"[\\s\\S]*?android:text=")[^"]*(")`);
+      lay = lay.replace(re, `$1${sampleVal}$2`);
+    }
+    // تمييز خانة العشاء بالشريط الملون المتناسق داخل المعاينة
+    lay = lay.replace(
+      /(android:id="@\+id\/box_isha"[\s\S]*?android:background="@drawable\/)bg_widget_item_plain(")/,
+      `$1${w.pill}$2`
+    );
+    fs.writeFileSync(dstPreviewPath, lay, "utf8");
+  }
+
+  if (fs.existsSync(infoXmlPath)) {
+    let infoXml = fs.readFileSync(infoXmlPath, "utf8");
+    if (!infoXml.includes("android:previewLayout")) {
+      infoXml = infoXml.replace(
+        /android:initialLayout="[^"]*"/,
+        (m) => `${m}\n    android:previewLayout="@layout/${w.preview}"`
+      );
+      fs.writeFileSync(infoXmlPath, infoXml, "utf8");
+    }
+  }
+}
+console.log("✔ تم إنشاء معاينات الألوان (previewLayout) لجميع الـ 5 Widgets.");
+
 // تحويل PrayerWidgetProvider القديم ليحدّث الـ 5 Widgets الجديدة
 fs.mkdirSync(JAVA_PKG_DIR, { recursive: true });
 fs.writeFileSync(
@@ -76,8 +132,8 @@ public class PrayerWidgetProvider extends AppWidgetProvider {
   "utf8"
 );
 
-// ---------- 2) تجهيز 5 أصوات أذان في res/raw/ ----------
-console.log("==> [2/6] تجهيز ملفات الأذان الـ 3 الآمنة في res/raw/...");
+// ---------- 2) تجهيز 7 أصوات أذان في res/raw/ (بما فيها الأذان التركي وفلتر الاستوديو التلقائي) ----------
+console.log("==> [2/6] تجهيز ملفات الأذان الـ 7 الآمنة في res/raw/...");
 const rawDir = path.join(ANDROID_MAIN, "res/raw");
 fs.mkdirSync(rawDir, { recursive: true });
 const customAdhansDir = path.resolve("adhans");
@@ -120,21 +176,48 @@ const adhanVoices = [
   {
     id: "adhan_makkah",
     aliases: ["adhan_1", "adhan_makkah", "beautiful_adhan"],
+    enhanceStudio: false,
     freqs: [293.66, 311.13, 369.99, 392.00, 440.00, 392.00]
   },
   {
     id: "adhan_madinah",
     aliases: ["adhan_2", "adhan_madinah", "33937_ejaz215"],
+    enhanceStudio: false,
     freqs: [329.63, 349.23, 415.30, 440.00, 493.88, 440.00]
   },
   {
     id: "adhan_turkish",
-    aliases: ["adhan_3", "adhan_turkish", "adhan_turk", "639494__sonically_sound", "adhan_5", "adhan_afasy"],
+    aliases: ["adhan_3", "adhan_turkish", "adhan_turk", "639494__sonically_sound"],
+    enhanceStudio: false,
     freqs: [246.94, 293.66, 329.63, 369.99, 440.00, 293.66]
+  },
+  {
+    id: "adhan_maghreb",
+    aliases: ["adhan_4", "adhan_maghreb", "adhan_marrakech", "583206__redalemage", "marrakech"],
+    enhanceStudio: false,
+    freqs: [261.63, 293.66, 329.63, 392.00, 349.23, 329.63]
+  },
+  {
+    id: "adhan_traditional",
+    aliases: ["adhan_5", "adhan_traditional", "adhan_aqsa", "azan"],
+    enhanceStudio: false,
+    freqs: [293.66, 329.63, 349.23, 440.00, 392.00, 349.23]
+  },
+  {
+    id: "adhan_calm",
+    aliases: ["adhan_6", "adhan_calm", "adhan_egypt", "adhan.ogg", "adhan.mp3"],
+    enhanceStudio: false,
+    freqs: [277.18, 311.13, 369.99, 415.30, 369.99, 311.13]
+  },
+  {
+    id: "adhan_miqat",
+    aliases: ["adhan_7", "adhan_miqat", "adhan_custom", "adhan_special", "voix", "voice"],
+    enhanceStudio: true,
+    freqs: [261.63, 329.63, 392.00, 440.00, 392.00, 329.63]
   }
 ];
 
-const supportedExts = [".mp3", ".ogg", ".ogx", ".m4a", ".wav", ".flac"];
+const supportedExts = [".mp3", ".ogg", ".ogx", ".m4a", ".wav", ".flac", ".3gp", ".aac", ".amr"];
 const rawSafeExts = [".mp3", ".ogg", ".m4a", ".wav", ".flac"];
 
 function ensureFfmpegAvailable() {
@@ -143,7 +226,7 @@ function ensureFfmpegAvailable() {
     return true;
   } catch (_) {}
   try {
-    console.log("   جاري تثبيت ffmpeg لضغط ملفات الصوت تلقائياً...");
+    console.log("   جاري تثبيت ffmpeg لضغط وتحسين ملفات الصوت تلقائياً...");
     execFileSync("bash", ["-c", "sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg"], { stdio: "ignore", timeout: 120000 });
     execFileSync("ffmpeg", ["-version"], { stdio: "ignore", timeout: 10000 });
     return true;
@@ -167,8 +250,14 @@ const existingAdhanFiles = fs.existsSync(customAdhansDir)
     })
   : [];
 
+const usedFiles = new Set();
 let ffmpegReady = null;
 let bundledRealCount = 0;
+
+const STUDIO_MOSQUE_FILTER =
+  "highpass=f=85,lowpass=f=12000,afftdn=nf=-25,equalizer=f=240:t=q:w=1.2:g=2,equalizer=f=3200:t=q:w=1.5:g=3,acompressor=threshold=-20dB:ratio=3:attack=15:release=180,aecho=0.8:0.88:55|110:0.24|0.14,loudnorm=I=-16:TP=-1.5:LRA=11";
+const STUDIO_MOSQUE_FALLBACK =
+  "highpass=f=85,lowpass=f=12000,equalizer=f=240:t=q:w=1.2:g=2,equalizer=f=3200:t=q:w=1.5:g=3,acompressor=threshold=-20dB:ratio=3:attack=15:release=180,aecho=0.8:0.88:55|110:0.24|0.14,loudnorm=I=-16:TP=-1.5:LRA=11";
 
 for (const v of adhanVoices) {
   let foundCustom = null;
@@ -176,12 +265,22 @@ for (const v of adhanVoices) {
   for (const alias of v.aliases) {
     const al = alias.toLowerCase();
     for (const fn of existingAdhanFiles) {
+      if (usedFiles.has(fn)) continue;
       const lower = fn.toLowerCase();
-      if (lower.startsWith(al)) {
+      const baseNoExt = lower.replace(/\.[^.]+$/, "");
+      const isExactOrPrefix =
+        lower === al ||
+        baseNoExt === al ||
+        lower.startsWith(al + ".") ||
+        lower.startsWith(al + "_") ||
+        lower.startsWith(al + "-") ||
+        lower.startsWith(al + " ");
+      if (isExactOrPrefix) {
         const fullPath = path.join(customAdhansDir, fn);
         if (fs.statSync(fullPath).size > 1000) {
           const ext = path.extname(lower);
-          foundCustom = { file: fullPath, ext };
+          foundCustom = { file: fullPath, name: fn, ext };
+          usedFiles.add(fn);
           break outerSearch;
         }
       }
@@ -189,42 +288,75 @@ for (const v of adhanVoices) {
   }
 
   if (foundCustom) {
-    // حذف أي ملف سابق بنفس الاسم وامتداد مختلف حتى لا يحدث تعارض موارد في Android res/raw
     for (const ext of rawSafeExts) {
       const oldPath = path.join(rawDir, `${v.id}${ext}`);
       if (fs.existsSync(oldPath)) fs.unlinkSync(oldPath);
     }
 
     const sizeMB = fs.statSync(foundCustom.file).size / (1024 * 1024);
-    // إذا كان الامتداد .ogx (ملف Ogg Vorbis من Wikimedia) نحفظه كـ .ogg نظيف لأندرويد
+    const lowerName = foundCustom.name.toLowerCase();
+    const needsStudioFilter =
+      v.enhanceStudio ||
+      lowerName.includes("studio") ||
+      lowerName.includes("enhance") ||
+      lowerName.includes("voix") ||
+      lowerName.includes("voice") ||
+      foundCustom.ext === ".3gp" ||
+      foundCustom.ext === ".amr";
+    const needsTranscode =
+      needsStudioFilter ||
+      foundCustom.ext === ".flac" ||
+      foundCustom.ext === ".wav" ||
+      foundCustom.ext === ".aac" ||
+      sizeMB > 2.0;
+
     const safeOutExt = foundCustom.ext === ".ogx" ? ".ogg" : foundCustom.ext;
     let finalDest = path.join(rawDir, `${v.id}${safeOutExt}`);
-    let compressedOk = false;
+    let processedOk = false;
 
-    // ضغط أي ملف FLAC أو WAV أو أي ملف أكبر من 2 ميغابايت تلقائياً إلى MP3 خفيف (80 kbps)
-    if (foundCustom.ext === ".flac" || foundCustom.ext === ".wav" || sizeMB > 2.0) {
+    if (needsTranscode) {
       if (ffmpegReady === null) ffmpegReady = ensureFfmpegAvailable();
       if (ffmpegReady) {
         const mp3Out = path.join(rawDir, `${v.id}.mp3`);
+        const runFfmpeg = (afStr) => {
+          const args = ["-y", "-i", foundCustom.file];
+          if (afStr) args.push("-af", afStr);
+          args.push("-ac", "1", "-ar", "44100", "-b:a", "80k", mp3Out);
+          execFileSync("ffmpeg", args, { stdio: "ignore", timeout: 90000 });
+        };
+
         try {
-          execFileSync(
-            "ffmpeg",
-            ["-y", "-i", foundCustom.file, "-ac", "1", "-ar", "44100", "-b:a", "80k", mp3Out],
-            { stdio: "ignore", timeout: 90000 }
-          );
+          if (needsStudioFilter) {
+            try {
+              runFfmpeg(STUDIO_MOSQUE_FILTER);
+            } catch (_) {
+              runFfmpeg(STUDIO_MOSQUE_FALLBACK);
+            }
+          } else {
+            try {
+              runFfmpeg("loudnorm=I=-16:TP=-1.5:LRA=11");
+            } catch (_) {
+              runFfmpeg(null);
+            }
+          }
+
           if (fs.existsSync(mp3Out) && fs.statSync(mp3Out).size > 5000) {
             finalDest = mp3Out;
-            compressedOk = true;
+            processedOk = true;
             const newKB = (fs.statSync(mp3Out).size / 1024).toFixed(0);
-            console.log(`   ✔ تم ضغط ودمج ${v.id}.mp3 تلقائياً (${sizeMB.toFixed(1)} MB -> ${newKB} KB)`);
+            const tag = needsStudioFilter ? "تحسين استوديو + صدى مسجد + ضغط" : "ضغط وموازنة صوت";
+            console.log(`   ✔ تم ${tag} لـ ${v.id}.mp3 (${sizeMB.toFixed(1)} MB -> ${newKB} KB)`);
           }
         } catch (_) {
-          console.warn(`   ⚠ تعذر ضغط ${v.id} بـ ffmpeg، سيتم نسخه كما هو.`);
+          console.warn(`   ⚠ تعذر معالجة ${v.id} بـ ffmpeg، سيتم نسخه كما هو.`);
         }
       }
     }
 
-    if (!compressedOk) {
+    if (!processedOk) {
+      if (!rawSafeExts.includes(safeOutExt)) {
+        finalDest = path.join(rawDir, `${v.id}.mp3`);
+      }
       fs.copyFileSync(foundCustom.file, finalDest);
       console.log(`   ✔ تم دمج صوت الأذان الحقيقي: ${path.basename(finalDest)} (${sizeMB.toFixed(2)} MB)`);
     }
@@ -236,7 +368,7 @@ for (const v of adhanVoices) {
     }
   }
 }
-console.log(`   إجمالي أصوات الأذان الحقيقية المدمجة من مجلد adhans/: ${bundledRealCount} / 3`);
+console.log(`   إجمالي أصوات الأذان الحقيقية المدمجة من مجلد adhans/: ${bundledRealCount} / 7`);
 
 // تحديث AdhanAlarmReceiver.java ليشغّل صوت الأذان المختار فعلياً (من الأصوات الـ 5 أو ملف الهاتف أو الرنة) في الخلفية
 const alarmReceiverPath = path.join(JAVA_PKG_DIR, "AdhanAlarmReceiver.java");
@@ -262,7 +394,7 @@ import androidx.core.app.NotificationCompat;
 import androidx.core.content.ContextCompat;
 
 public class AdhanAlarmReceiver extends BroadcastReceiver {
-    private static final String CHANNEL_PREFIX = "miqat_adhan_v2_";
+    private static final String CHANNEL_PREFIX = "miqat_adhan_v3_";
 
     @Override
     public void onReceive(Context context, Intent intent) {
@@ -339,6 +471,7 @@ public class AdhanAlarmReceiver extends BroadcastReceiver {
             );
             ch.setDescription("تنبيهات الأذان ومواقيت الصلاة في الخلفية");
             ch.enableVibration(true);
+            ch.setShowBadge(false);
             AudioAttributes attrs = new AudioAttributes.Builder()
                     .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
                     .setUsage(AudioAttributes.USAGE_ALARM)
@@ -384,16 +517,20 @@ public class AdhanAlarmReceiver extends BroadcastReceiver {
   "utf8"
 );
 
-// تحديث أسماء الأذانات داخل MiqatAudioPlugin.java لتطابق الأذانات الـ 3 الآمنة (CC0 / CC BY 3.0)
+// تحديث أسماء الأذانات داخل MiqatAudioPlugin.java لتطابق الأذانات الـ 7 الآمنة
 const audioPluginPath = path.join(JAVA_PKG_DIR, "MiqatAudioPlugin.java");
 if (fs.existsSync(audioPluginPath)) {
   let ap = fs.readFileSync(audioPluginPath, "utf8");
   ap = ap.replace(
     /list\.put\(makePreset\("adhan_makkah"[\s\S]*?list\.put\(makePreset\("adhan_afasy"[^\n]*\);/,
     [
-      'list.put(makePreset("adhan_makkah",  "الأذان الأول — صوت عذب", "CC0 - Wikimedia Commons"));',
-      '        list.put(makePreset("adhan_madinah", "الأذان الثاني — المسجد النبوي", "CC BY 3.0 - ejaz215"));',
-      '        list.put(makePreset("adhan_turkish", "الأذان الثالث — الأذان التركي", "CC0 - Freesound"));'
+      'list.put(makePreset("adhan_makkah",      "الأذان الأول — صوت عذب",        "CC0 - Wikimedia Commons"));',
+      '        list.put(makePreset("adhan_madinah",     "الأذان الثاني — المسجد النبوي", "CC BY 3.0 - ejaz215"));',
+      '        list.put(makePreset("adhan_turkish",     "الأذان الثالث — الأذان التركي", "CC0 - Freesound"));',
+      '        list.put(makePreset("adhan_maghreb",     "الأذان الرابع — أذان مغاربي",   "CC0 - Freesound"));',
+      '        list.put(makePreset("adhan_traditional", "الأذان الخامس — أذان تقليدي",   "CC BY-SA 4.0 - Andrewler"));',
+      '        list.put(makePreset("adhan_calm",        "الأذان السادس — تلاوة هادئة",   "CC0 - Wikimedia Commons"));',
+      '        list.put(makePreset("adhan_miqat",       "الأذان السابع — أذان ميقات الخاص", "Miqat Original"));'
     ].join("\n")
   );
   ap = ap.replace(
@@ -408,11 +545,24 @@ console.log("==> [3/6] تجهيز MainActivity.java بالإضافات وزر ا
 const hasLegacyNative = fs.existsSync(path.join(JAVA_PKG_DIR, "MiqatNativePlugin.java"));
 const mainActivityCode = `package com.miqat.app;
 
+import android.app.NotificationManager;
+import android.content.Context;
 import android.os.Bundle;
 import androidx.activity.OnBackPressedCallback;
 import com.getcapacitor.BridgeActivity;
 
 public class MainActivity extends BridgeActivity {
+    @Override
+    public void onResume() {
+        super.onResume();
+        try {
+            NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
+            if (nm != null) {
+                nm.cancelAll();
+            }
+        } catch (Exception ignored) {}
+    }
+
     @Override
     public void onCreate(Bundle savedInstanceState) {
         ${hasLegacyNative ? "registerPlugin(MiqatNativePlugin.class);" : ""}
@@ -489,6 +639,67 @@ if (fs.existsSync(MANIFEST)) {
     xml = xml.replace("</application>", `${widgetsBlock}\n    </application>`);
   }
   fs.writeFileSync(MANIFEST, xml, "utf8");
+}
+
+// ---------- 4b) تجهيز توقيع Google Play (AAB) ورقم الإصدار ورفع targetSdk إلى 35 ----------
+console.log("==> [4b/6] تجهيز build.gradle لتوقيع Google Play ورقم الإصدار و API 35...");
+const appGradlePath = path.resolve("android/app/build.gradle");
+const varsGradlePath = path.resolve("android/variables.gradle");
+const gradlePropsPath = path.resolve("android/gradle.properties");
+
+// 1) رفع compileSdkVersion و targetSdkVersion إلى 35 لتوافق متطلبات Google Play الحديثة
+if (fs.existsSync(varsGradlePath)) {
+  let vars = fs.readFileSync(varsGradlePath, "utf8");
+  vars = vars.replace(/compileSdkVersion\s*=\s*\d+/, "compileSdkVersion = 35");
+  vars = vars.replace(/targetSdkVersion\s*=\s*\d+/, "targetSdkVersion = 35");
+  fs.writeFileSync(varsGradlePath, vars, "utf8");
+}
+if (fs.existsSync(gradlePropsPath)) {
+  let gp = fs.readFileSync(gradlePropsPath, "utf8");
+  if (!gp.includes("android.suppressUnsupportedCompileSdk")) {
+    gp += "\nandroid.suppressUnsupportedCompileSdk=35\n";
+    fs.writeFileSync(gradlePropsPath, gp, "utf8");
+  }
+}
+
+// 2) ضبط versionCode و versionName + ربط keystore.properties للتوقيع عند بناء AAB
+if (fs.existsSync(appGradlePath)) {
+  let gradle = fs.readFileSync(appGradlePath, "utf8");
+  const vCode = parseInt(process.env.MIQAT_VERSION_CODE || "1", 10) || 1;
+  const vName = String(process.env.MIQAT_VERSION_NAME || "1.0.0").replace(/"/g, "");
+
+  gradle = gradle.replace(/versionCode\s+\d+/, `versionCode ${vCode}`);
+  gradle = gradle.replace(/versionName\s+"[^"]*"/, `versionName "${vName}"`);
+
+  if (!gradle.includes("keystoreProperties")) {
+    const propsLoader = `def keystorePropertiesFile = rootProject.file("keystore.properties")\ndef keystoreProperties = new Properties()\nif (keystorePropertiesFile.exists()) {\n    keystorePropertiesFile.withInputStream { keystoreProperties.load(it) }\n}\n\n`;
+    gradle = propsLoader + gradle;
+  }
+
+  if (!gradle.includes("signingConfigs")) {
+    const signingBlock = `    signingConfigs {
+        release {
+            if (keystorePropertiesFile.exists()) {
+                storeFile file(keystoreProperties['storeFile'])
+                storePassword keystoreProperties['storePassword']
+                keyAlias keystoreProperties['keyAlias']
+                keyPassword keystoreProperties['keyPassword']
+            }
+        }
+    }
+    buildTypes {`;
+    gradle = gradle.replace(/[ \t]*buildTypes\s*\{/, signingBlock);
+  }
+
+  if (!gradle.includes("signingConfig signingConfigs.release")) {
+    gradle = gradle.replace(
+      /release\s*\{/,
+      `release {\n            if (keystorePropertiesFile.exists()) {\n                signingConfig signingConfigs.release\n            }`
+    );
+  }
+
+  fs.writeFileSync(appGradlePath, gradle, "utf8");
+  console.log(`✔ تم ضبط build.gradle (versionCode=${vCode}, versionName=${vName}, targetSdk=35).`);
 }
 
 // ---------- 5) تضمين المصحف الشريف كاملاً (114 سورة بالخط العثماني) + خط Amiri Quran للعمل دون إنترنت ----------
@@ -1018,7 +1229,214 @@ if (fs.existsSync(WEB_DIR)) {
       }
   }
 
-function renderAudioCreditsSection() {
+  let activeSupportEmail = "__MIQAT_SUPPORT_EMAIL__";
+  let activePrivacyUrl = "__MIQAT_PRIVACY_URL__";
+
+  function setAdBannerVisible(show) {
+    const wrap = document.querySelector(".meteor-ad-wrap");
+    if (wrap) {
+      wrap.style.display = show ? "" : "none";
+    }
+  }
+
+  function initSafeAdBannerControl() {
+    // إخفاء الشريط الإعلاني التجريبي تلقائياً عند الإطلاق (لا يظهر إلا بتفعيل صريح من ads.json)
+    setAdBannerVisible(false);
+    if (typeof adRotateTimer !== "undefined" && adRotateTimer) {
+      clearInterval(adRotateTimer);
+      adRotateTimer = null;
+    }
+    if (typeof activeAdsList !== "undefined" && Array.isArray(activeAdsList)) {
+      activeAdsList = [];
+    }
+
+    window.fetchRemoteAds = async function () {
+      try {
+        if (typeof REMOTE_ADS_URL !== "string" || !REMOTE_ADS_URL) {
+          setAdBannerVisible(false);
+          return;
+        }
+        const sep = REMOTE_ADS_URL.includes("?") ? "&" : "?";
+        const res = await fetch(REMOTE_ADS_URL + sep + "t=" + Date.now(), { cache: "no-store" });
+        if (!res.ok) {
+          setAdBannerVisible(false);
+          return;
+        }
+        const data = await res.json();
+        if (!data || typeof data !== "object") {
+          setAdBannerVisible(false);
+          return;
+        }
+
+        // تحديث البريد ورابط سياسة الخصوصية وقائمة القراء المعطّلين عن بُعد إن وُجدت
+        const policy = {};
+        if (Array.isArray(data.disabledReciters)) {
+          policy.disabledReciters = data.disabledReciters;
+          applyDisabledRecitersList(data.disabledReciters);
+        }
+        if (Array.isArray(data.disabledAdhans)) {
+          policy.disabledAdhans = data.disabledAdhans;
+          applyDisabledAdhansList(data.disabledAdhans);
+        }
+        if (typeof data.contactEmail === "string" && data.contactEmail.includes("@")) {
+          policy.contactEmail = data.contactEmail.trim();
+          activeSupportEmail = policy.contactEmail;
+        }
+        if (typeof data.privacyPolicyUrl === "string" && data.privacyPolicyUrl.indexOf("http") === 0) {
+          policy.privacyPolicyUrl = data.privacyPolicyUrl.trim();
+          activePrivacyUrl = policy.privacyPolicyUrl;
+        }
+        if (Object.keys(policy).length) {
+          try { localStorage.setItem("miqat_remote_audio_policy_v1", JSON.stringify(policy)); } catch (_) {}
+          renderAudioCreditsSection();
+        }
+
+        // لا يُعرض الشريط الإعلاني إلا إذا كان adsEnabled === true ووجدت إعلانات حقيقية فعّالة
+        if (data.adsEnabled !== true) {
+          setAdBannerVisible(false);
+          if (typeof adRotateTimer !== "undefined" && adRotateTimer) {
+            clearInterval(adRotateTimer);
+            adRotateTimer = null;
+          }
+          return;
+        }
+
+        const rawArr = Array.isArray(data.ads) ? data.ads : [];
+        const validAds = rawArr.filter((item) => {
+          if (!item || item.active === false) return false;
+          const hasText = Boolean(item.ar || item.fr || item.en);
+          const urlStr = String(item.url || "");
+          const isDummy = urlStr.indexOf("213000000000") !== -1;
+          return hasText && !isDummy;
+        });
+
+        if (validAds.length) {
+          activeAdsList = validAds;
+          adIndex = 0;
+          if (typeof data.intervalSec === "number" && data.intervalSec >= 3) {
+            adRotateIntervalMs = Math.round(data.intervalSec * 1000);
+          }
+          setAdBannerVisible(true);
+          if (typeof renderCurrentAdBanner === "function") renderCurrentAdBanner();
+          if (typeof startAdAutoRotate === "function") startAdAutoRotate();
+        } else {
+          setAdBannerVisible(false);
+        }
+      } catch (_) {
+        setAdBannerVisible(false);
+      }
+    };
+
+    window.fetchRemoteAds();
+  }
+  const EXTRA_RECITERS = [
+    { id: "ar.abdurrahmaansudais", provider: "islamic", bitrate: 192, surahId: "ar.abdurrahmaansudais", ar: "عبد الرحمن السديس", fr: "Abdurrahmaan As-Sudais", en: "Abdurrahmaan As-Sudais" },
+    { id: "ar.saoodshuraym",       provider: "islamic", bitrate: 64,  surahId: "ar.saoodshuraym",       ar: "سعود الشريم", fr: "Saood Ash-Shuraym", en: "Saood Ash-Shuraym" },
+    { id: "ar.hudhaify",           provider: "islamic", bitrate: 128, surahId: "ar.hudhaify",           ar: "علي بن عبد الرحمن الحذيفي", fr: "Ali Al-Hudhaify", en: "Ali Al-Hudhaify" },
+    { id: "ar.ahmedajamy",         provider: "islamic", bitrate: 128, surahId: "ar.ahmedajamy",         ar: "أحمد بن علي العجمي", fr: "Ahmed Al-Ajamy", en: "Ahmed Al-Ajamy" },
+    { id: "ar.abdullahbasfar",     provider: "islamic", bitrate: 192, surahId: "ar.abdullahbasfar",     ar: "عبد الله بصفر", fr: "Abdullah Basfar", en: "Abdullah Basfar" },
+    { id: "ar.muhammadayyoub",     provider: "islamic", bitrate: 128, surahId: "ar.muhammadayyoub",     ar: "محمد أيوب", fr: "Muhammad Ayyoub", en: "Muhammad Ayyoub" },
+    { id: "ar.muhammadjibreel",    provider: "islamic", bitrate: 128, surahId: "ar.muhammadjibreel",    ar: "محمد جبريل", fr: "Muhammad Jibreel", en: "Muhammad Jibreel" },
+    { id: "ar.husarymujawwad",     provider: "islamic", bitrate: 128, surahId: "ar.husarymujawwad",     ar: "محمود خليل الحصري (مجود)", fr: "Al-Husary (Mujawwad)", en: "Al-Husary (Mujawwad)" },
+    { id: "ar.abdulsamad",         provider: "islamic", bitrate: 64,  surahId: "ar.abdulsamad",         ar: "عبد الباسط عبد الصمد (مجود)", fr: "Abdul Basit (Mujawwad)", en: "Abdul Basit (Mujawwad)" }
+  ];
+
+  function applyDisabledAdhansList(disabledIds) {
+    if (typeof SOUND_CATALOG === "undefined" || !Array.isArray(SOUND_CATALOG)) return;
+    const blocked = new Set(Array.isArray(disabledIds) ? disabledIds.map((x) => String(x || "").trim()) : []);
+    if (!blocked.size) return;
+    for (let i = SOUND_CATALOG.length - 1; i >= 0; i--) {
+      if (SOUND_CATALOG[i].type === "preset" && blocked.has(SOUND_CATALOG[i].id)) {
+        SOUND_CATALOG.splice(i, 1);
+      }
+    }
+    const fallbackPreset = SOUND_CATALOG.find((x) => x.type === "preset");
+    const fallbackId = fallbackPreset ? fallbackPreset.id : "silent_mode";
+    if (typeof prayerSoundMap !== "undefined" && prayerSoundMap) {
+      Object.keys(prayerSoundMap).forEach((k) => {
+        if (blocked.has(prayerSoundMap[k])) prayerSoundMap[k] = fallbackId;
+      });
+    }
+    if (typeof renderSoundOptionsList === "function") renderSoundOptionsList();
+  }
+
+  function applyDisabledRecitersList(disabledIds) {
+    if (typeof RECITERS === "undefined" || !Array.isArray(RECITERS)) return;
+    const blocked = new Set(Array.isArray(disabledIds) ? disabledIds.map((x) => String(x || "").trim()) : []);
+    if (blocked.size) {
+      for (let i = RECITERS.length - 1; i >= 0; i--) {
+        if (blocked.has(RECITERS[i].id) && RECITERS.length > 1) {
+          RECITERS.splice(i, 1);
+        }
+      }
+      if (typeof quranReciter !== "undefined" && !RECITERS.some((r) => r.id === quranReciter) && RECITERS.length) {
+        quranReciter = RECITERS[0].id;
+        if (typeof persistState === "function") persistState();
+      }
+    }
+    if (typeof populateRecitersSelect === "function") populateRecitersSelect();
+  }
+
+  function initQuranRecitersAndNoDownload() {
+    // 1) إزالة زر تحميل ملفات MP3 نهائياً والاكتفاء بالاستماع المباشر فقط
+    const dlLink = document.getElementById("qDownloadMp3Link");
+    if (dlLink) dlLink.remove();
+    window.updateMp3DownloadLink = function () {
+      const el = document.getElementById("qDownloadMp3Link");
+      if (el) el.remove();
+    };
+
+    // 2) إضافة القراء الـ 9 الجدد (إجمالي 16 قارئاً) مع استبعاد أي قارئ تم تعطيله عن بُعد
+    if (typeof RECITERS !== "undefined" && Array.isArray(RECITERS)) {
+      EXTRA_RECITERS.forEach((rec) => {
+        if (!RECITERS.some((r) => r.id === rec.id)) {
+          RECITERS.push(rec);
+        }
+      });
+    }
+
+    // تطبيق آخر قائمة تعطيل محفوظة محلياً فوراً (حتى دون إنترنت)
+    try {
+      const cachedPolicy = JSON.parse(localStorage.getItem("miqat_remote_audio_policy_v1") || "null");
+      if (cachedPolicy && typeof cachedPolicy === "object") {
+        if (cachedPolicy.contactEmail) activeSupportEmail = String(cachedPolicy.contactEmail).trim();
+        if (cachedPolicy.privacyPolicyUrl) activePrivacyUrl = String(cachedPolicy.privacyPolicyUrl).trim();
+        if (Array.isArray(cachedPolicy.disabledReciters)) {
+          applyDisabledRecitersList(cachedPolicy.disabledReciters);
+        }
+      }
+    } catch (_) {}
+
+    if (typeof populateRecitersSelect === "function") populateRecitersSelect();
+
+    // 3) قراءة التحديث الفوري عن بُعد من ads.json (disabledReciters / contactEmail) للحذف الفوري عند أي طلب
+    try {
+      if (typeof REMOTE_ADS_URL === "string" && REMOTE_ADS_URL) {
+        const sep = REMOTE_ADS_URL.includes("?") ? "&" : "?";
+        fetch(REMOTE_ADS_URL + sep + "policy=" + Date.now(), { cache: "no-store" })
+          .then((r) => (r.ok ? r.json() : null))
+          .then((data) => {
+            if (!data || typeof data !== "object") return;
+            const policy = {};
+            if (Array.isArray(data.disabledReciters)) {
+              policy.disabledReciters = data.disabledReciters;
+              applyDisabledRecitersList(data.disabledReciters);
+            }
+            if (typeof data.contactEmail === "string" && data.contactEmail.includes("@")) {
+              policy.contactEmail = data.contactEmail.trim();
+              activeSupportEmail = policy.contactEmail;
+              renderAudioCreditsSection();
+            }
+            if (Object.keys(policy).length) {
+              try { localStorage.setItem("miqat_remote_audio_policy_v1", JSON.stringify(policy)); } catch (_) {}
+            }
+          })
+          .catch(() => {});
+      }
+    } catch (_) {}
+  }
+
+  function renderAudioCreditsSection() {
     const drawer = document.getElementById("settingsDrawer");
     if (!drawer) return;
     let sec = document.getElementById("mqCreditsSection");
@@ -1033,49 +1451,95 @@ function renderAudioCreditsSection() {
     }
     const l = (typeof lang !== "undefined" && lang) ? lang : "ar";
     const title = l === "fr"
-      ? "Licences audio et contenu"
-      : (l === "en" ? "Audio & Content Licenses" : "تراخيص الأصوات والمحتوى");
+      ? "Licences et droits d'auteur (DMCA)"
+      : (l === "en" ? "Licenses & Copyright (DMCA)" : "التراخيص وحقوق النشر (DMCA)");
     const intro = l === "fr"
-      ? "Enregistrements sous licences libres (CC0 / CC BY) :"
+      ? "Adhans sous licences libres (CC0 / CC BY) :"
       : (l === "en"
-          ? "Free open-license recordings (CC0 / CC BY):"
-          : "تسجيلات أذان برخص مفتوحة ومجانية (CC0 / CC BY):");
+          ? "Open-license Adhans (CC0 / CC BY):"
+          : "أصوات الأذان برخص مفتوحة ومجانية (CC0 / CC BY):");
+    const streamNote = l === "fr"
+      ? "Les récitations coraniques sont diffusées en streaming uniquement (sans téléchargement) via AlQuran Cloud / Islamic Network et EveryAyah."
+      : (l === "en"
+          ? "Quran recitations are streamed online only (no MP3 downloads) via AlQuran Cloud / Islamic Network & EveryAyah."
+          : "التلاوات القرآنية تُبَث مباشرة عبر الإنترنت فقط (دون تحميل) من خوادم AlQuran Cloud / Islamic Network وEveryAyah.");
+    const dmcaNote = l === "fr"
+      ? "Vous êtes titulaire de droits sur une récitation ou un adhan et souhaitez son retrait ? Contactez-nous pour une suppression sous 24h :"
+      : (l === "en"
+          ? "Are you a rights holder requesting removal of a recitation or adhan? Contact us for removal within 24 hours:"
+          : "إذا كنت صاحب حق في أي تلاوة أو أذان وترغب في حذفه من التطبيق، يرجى التواصل معنا وسيتم الحذف خلال 24 ساعة:");
+    const btnLbl = l === "fr"
+      ? "✉️ Demander un retrait / Contacter le support"
+      : (l === "en" ? "✉️ Request Removal / Contact Support" : "✉️ تواصل معنا لطلب حذف تلاوة أو أذان");
+    const mailHref = "mailto:" + activeSupportEmail + "?subject=" + encodeURIComponent("Miqat App - Copyright / Removal Request");
+
     sec.innerHTML =
       '<span class="drawer-lbl">' + title + '</span>' +
       '<div style="font-size:0.72rem;line-height:1.65;color:var(--mut);background:rgba(255,255,255,0.04);border:1px solid var(--bdr);border-radius:10px;padding:8px 10px">' +
         '<div style="margin-bottom:4px">' + intro + '</div>' +
-        '<div>• Beautiful Adhan — Adam-synagda (CC0, Wikimedia Commons)</div>' +
-        '<div>• Prophet Mosque Adhan — ejaz215 (CC BY 3.0, Wikimedia Commons)</div>' +
-        '<div>• Turkish Adhan — sonically_sound (CC0, Freesound)</div>' +
-        '<div style="margin-top:4px;opacity:0.88">• Quran Uthmani Text (AlQuran Cloud) &amp; Amiri Quran Font (SIL OFL 1.1)</div>' +
+        '<div>• 1. Beautiful Adhan — Adam-synagda (CC0, Wikimedia Commons)</div>' +
+        '<div>• 2. Prophet Mosque Adhan — ejaz215 (CC BY 3.0, Wikimedia Commons)</div>' +
+        '<div>• 3. Turkish Adhan — sonically_sound (CC0, Freesound)</div>' +
+        '<div>• 4. Maghrebi Adhan (Marrakech) — Redalemage (CC0, Freesound)</div>' +
+        '<div>• 5. Traditional Azan — Andrewler (CC BY-SA 4.0, Wikimedia Commons)</div>' +
+        '<div>• 6. Calm Adhan — Aishatu98 (CC0, Wikimedia Commons)</div>' +
+        '<div>• 7. Miqat Original Adhan — Miqat App Team</div>' +
+        '<div style="margin-top:5px;opacity:0.9">• Quran Uthmani Text (AlQuran Cloud) &amp; Amiri Quran Font (SIL OFL 1.1)</div>' +
+        '<div style="margin-top:5px;opacity:0.9">• ' + streamNote + '</div>' +
+        '<div style="margin-top:8px;padding-top:7px;border-top:1px solid var(--bdr);color:var(--txt)">' + dmcaNote + '</div>' +
+        '<a href="' + mailHref + '" style="display:block;margin-top:7px;padding:8px 10px;border-radius:9px;text-align:center;text-decoration:none;font-weight:700;font-size:0.74rem;background:rgba(16,185,129,0.2);border:1px solid rgba(110,231,183,0.45);color:#ecfdf5">' +
+          btnLbl + '<div style="font-size:0.68rem;font-weight:400;opacity:0.9;margin-top:2px;direction:ltr">' + activeSupportEmail + '</div>' +
+        '</a>' +
+        '<a href="' + activePrivacyUrl + '" target="_blank" rel="noopener noreferrer" style="display:block;margin-top:6px;padding:7px 10px;border-radius:9px;text-align:center;text-decoration:none;font-weight:600;font-size:0.73rem;background:rgba(255,255,255,0.06);border:1px solid var(--bdr);color:var(--txt)">' +
+          (l === "fr" ? "🔒 Politique de confidentialité" : (l === "en" ? "🔒 Privacy Policy" : "🔒 سياسة الخصوصية")) +
+        '</a>' +
       '</div>';
   }
 
   function initMiqatV3() {
     initPrayerOffsetsFeature();
+    initQuranRecitersAndNoDownload();
+    initSafeAdBannerControl();
     renderAudioCreditsSection();
     if (!window.MiqatNative) return;
     const M = window.MiqatNative;
 
     if (typeof SOUND_CATALOG !== "undefined" && Array.isArray(SOUND_CATALOG)) {
       SOUND_CATALOG.splice(0, SOUND_CATALOG.length,
-        { id: "adhan_makkah",   ar: "الأذان الأول — صوت عذب",         fr: "Adhan 1 — Voix douce",        en: "Adhan 1 — Melodious",         type: "preset", notes: [[293.66,.65,.08],[311.13,.6,.08],[369.99,.8,.1],[392,.9,.1]] },
-        { id: "adhan_madinah",  ar: "الأذان الثاني — المسجد النبوي",  fr: "Adhan 2 — Médine",            en: "Adhan 2 — Madinah Mosque",    type: "preset", notes: [[329.63,.65,.08],[349.23,.6,.08],[415.3,.8,.1],[440,.9,.1]] },
-        { id: "adhan_turkish",  ar: "الأذان الثالث — الأذان التركي",  fr: "Adhan 3 — Adhan Turc",        en: "Adhan 3 — Turkish Adhan",     type: "preset", notes: [[246.94,.65,.08],[293.66,.6,.08],[329.63,.8,.1],[369.99,.9,.1]] },
-        { id: "custom_device",  ar: "📁 ملف أذان محمّل من الهاتف",    fr: "📁 Fichier audio du téléphone", en: "📁 Audio file from phone",  type: "file" },
-        { id: "phone_ringtone", ar: "🔔 رنة من رنات الهاتف",          fr: "🔔 Sonnerie du téléphone",    en: "🔔 Phone system ringtone",    type: "ringtone" },
-        { id: "silent_mode",    ar: "🔇 صامت",                        fr: "🔇 Silencieux",               en: "🔇 Silent",                   type: "silent" }
+        { id: "adhan_makkah",      ar: "الأذان الأول — صوت عذب",         fr: "Adhan 1 — Voix douce",        en: "Adhan 1 — Melodious",         type: "preset", notes: [[293.66,.65,.08],[311.13,.6,.08],[369.99,.8,.1],[392,.9,.1]] },
+        { id: "adhan_madinah",     ar: "الأذان الثاني — المسجد النبوي",  fr: "Adhan 2 — Médine",            en: "Adhan 2 — Madinah Mosque",    type: "preset", notes: [[329.63,.65,.08],[349.23,.6,.08],[415.3,.8,.1],[440,.9,.1]] },
+        { id: "adhan_turkish",     ar: "الأذان الثالث — الأذان التركي",  fr: "Adhan 3 — Adhan Turc",        en: "Adhan 3 — Turkish Adhan",     type: "preset", notes: [[246.94,.65,.08],[293.66,.6,.08],[329.63,.8,.1],[369.99,.9,.1]] },
+        { id: "adhan_maghreb",     ar: "الأذان الرابع — أذان مغاربي",    fr: "Adhan 4 — Maghrébin",         en: "Adhan 4 — Maghrebi Adhan",    type: "preset", notes: [[261.63,.65,.08],[293.66,.6,.08],[329.63,.8,.1],[392,.9,.1]] },
+        { id: "adhan_traditional", ar: "الأذان الخامس — أذان تقليدي",    fr: "Adhan 5 — Traditionnel",      en: "Adhan 5 — Traditional",       type: "preset", notes: [[293.66,.65,.08],[329.63,.6,.08],[349.23,.8,.1],[440,.9,.1]] },
+        { id: "adhan_calm",        ar: "الأذان السادس — تلاوة هادئة",    fr: "Adhan 6 — Calme",             en: "Adhan 6 — Calm Voice",        type: "preset", notes: [[277.18,.65,.08],[311.13,.6,.08],[369.99,.8,.1],[415.3,.9,.1]] },
+        { id: "adhan_miqat",       ar: "الأذان السابع — أذان ميقات الخاص", fr: "Adhan 7 — Miqat Original",  en: "Adhan 7 — Miqat Original",    type: "preset", notes: [[261.63,.65,.08],[329.63,.6,.08],[392,.8,.1],[440,.9,.1]] },
+        { id: "custom_device",     ar: "📁 ملف أذان محمّل من الهاتف",    fr: "📁 Fichier audio du téléphone", en: "📁 Audio file from phone",  type: "file" },
+        { id: "phone_ringtone",    ar: "🔔 رنة من رنات الهاتف",          fr: "🔔 Sonnerie du téléphone",    en: "🔔 Phone system ringtone",    type: "ringtone" },
+        { id: "silent_mode",       ar: "🔇 صامت",                        fr: "🔇 Silencieux",               en: "🔇 Silent",                   type: "silent" }
       );
     }
 
     // ترحيل أي اختيار قديم لم يعد موجوداً إلى الأذان الافتراضي الآمن
     if (typeof prayerSoundMap !== "undefined" && prayerSoundMap) {
-      const validIds = ["adhan_makkah", "adhan_madinah", "adhan_turkish", "custom_device", "phone_ringtone", "silent_mode"];
+      const validIds = [
+        "adhan_makkah", "adhan_madinah", "adhan_turkish",
+        "adhan_maghreb", "adhan_traditional", "adhan_calm", "adhan_miqat",
+        "custom_device", "phone_ringtone", "silent_mode"
+      ];
       Object.keys(prayerSoundMap).forEach((k) => {
         if (prayerSoundMap[k] === "adhan_afasy") prayerSoundMap[k] = "adhan_turkish";
+        else if (prayerSoundMap[k] === "adhan_aqsa") prayerSoundMap[k] = "adhan_traditional";
+        else if (prayerSoundMap[k] === "adhan_egypt") prayerSoundMap[k] = "adhan_calm";
         else if (!validIds.includes(prayerSoundMap[k])) prayerSoundMap[k] = "adhan_makkah";
       });
     }
+
+    try {
+      const cachedPolicy2 = JSON.parse(localStorage.getItem("miqat_remote_audio_policy_v1") || "null");
+      if (cachedPolicy2 && Array.isArray(cachedPolicy2.disabledAdhans)) {
+        applyDisabledAdhansList(cachedPolicy2.disabledAdhans);
+      }
+    } catch (_) {}
 
     let savedNativeSound = JSON.parse(localStorage.getItem("miqat_v3_sound") || "null") || {
       type: "preset", value: "adhan_makkah", title: "الأذان الأول — صوت عذب"
@@ -1375,11 +1839,13 @@ function renderAudioCreditsSection() {
 })();
 `;
 
-  fs.writeFileSync(path.join(WEB_DIR, "miqat-v3-runtime.js"), runtimeJs, "utf8");
+  fs.writeFileSync(path.join(WEB_DIR, "miqat-v3-runtime.js"), runtimeJs.replaceAll("__MIQAT_SUPPORT_EMAIL__", SUPPORT_EMAIL).replaceAll("__MIQAT_PRIVACY_URL__", PRIVACY_POLICY_URL), "utf8");
 
   const indexPath = path.join(WEB_DIR, "index.html");
   if (fs.existsSync(indexPath)) {
     let html = fs.readFileSync(indexPath, "utf8");
+    html = html.replace(/\s*<a[^>]*id="qDownloadMp3Link"[^>]*>[\s\S]*?<\/a>/g, "");
+    html = html.replace('<div class="meteor-ad-wrap">', '<div class="meteor-ad-wrap" style="display:none">');
     html = html.replace(/\s*<script src="\.\/miqat-(?:native-bridge|v3-runtime|quran-star-back|clean-core|offset-dust|quran-nav-offline)\.js"><\/script>/g, "");
     const injectTags = `\n<script src="./miqat-native-bridge.js"></script>\n<script src="./miqat-v3-runtime.js"></script>\n</body>`;
     html = html.replace("</body>", injectTags);
