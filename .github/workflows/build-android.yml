@@ -1,4 +1,4 @@
-name: Build Miqat Android APK
+name: Build Miqat Android (APK & Signed Google Play AAB)
 
 on:
   push:
@@ -6,13 +6,23 @@ on:
   workflow_dispatch:
     inputs:
       build_type:
-        description: "نوع الملف (apk للتجربة / aab لمتجر Google Play)"
+        description: "نوع الملف (apk للتجربة / aab موقّع لمتجر Google Play)"
         required: false
         default: "apk"
         type: choice
         options:
           - apk
           - aab
+      version_code:
+        description: "رقم الإصدار الرقمي لـ Google Play (يزداد بكل تحديث: 1، 2، 3...)"
+        required: false
+        default: "1"
+        type: string
+      version_name:
+        description: "اسم الإصدار الظاهر للمستخدم (مثال: 1.0.0)"
+        required: false
+        default: "1.0.0"
+        type: string
 
 jobs:
   build-android:
@@ -47,7 +57,10 @@ jobs:
       - name: Configure Miqat Base Android & Icons
         run: node scripts/configure-android.mjs
 
-      - name: Install Miqat v3 (Widgets, Adhan, GPS, Back Button & Offline Quran)
+      - name: Install Miqat v3 (Widgets, Adhan, GPS, Back Button, Offline Quran & Signing Setup)
+        env:
+          MIQAT_VERSION_CODE: ${{ github.event.inputs.version_code || '1' }}
+          MIQAT_VERSION_NAME: ${{ github.event.inputs.version_name || '1.0.0' }}
         run: |
           V3_ZIP=$(ls -1 miqat_complete*.zip | sort -V | tail -n 1)
           echo "Using v3 archive: $V3_ZIP"
@@ -56,6 +69,28 @@ jobs:
 
       - name: Sync Web Assets to Android
         run: npx cap sync android
+
+      - name: Configure Google Play Signing Keystore (for AAB Release)
+        if: github.event.inputs.build_type == 'aab'
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ] || [ -z "$KEYSTORE_PASSWORD" ] || [ -z "$KEY_ALIAS" ] || [ -z "$KEY_PASSWORD" ]; then
+            echo "❌ خطأ: يجب إضافة أسرار التوقيع الأربعة في Settings -> Secrets -> Actions:"
+            echo "   KEYSTORE_BASE64, KEYSTORE_PASSWORD, KEY_ALIAS, KEY_PASSWORD"
+            exit 1
+          fi
+          echo "$KEYSTORE_BASE64" | tr -d '\n\r ' | base64 -d > android/app/miqat-release.keystore
+          cat <<EOF > android/keystore.properties
+          storeFile=miqat-release.keystore
+          storePassword=$KEYSTORE_PASSWORD
+          keyAlias=$KEY_ALIAS
+          keyPassword=$KEY_PASSWORD
+          EOF
+          echo "✔ تم تجهيز مفتاح التوقيع بنجاح."
 
       - name: Build Android Package
         run: |
@@ -67,6 +102,13 @@ jobs:
             ./gradlew assembleDebug --console=plain
           fi
 
+      - name: Verify Signed AAB
+        if: github.event.inputs.build_type == 'aab'
+        run: |
+          AAB_PATH="android/app/build/outputs/bundle/release/app-release.aab"
+          jarsigner -verify -verbose -certs "$AAB_PATH" | tail -n 15
+          ls -lh "$AAB_PATH"
+
       - name: Upload Miqat APK Artifact
         if: github.event.inputs.build_type != 'aab'
         uses: actions/upload-artifact@v4
@@ -75,7 +117,7 @@ jobs:
           path: android/app/build/outputs/apk/debug/app-debug.apk
           retention-days: 30
 
-      - name: Upload Miqat AAB Artifact
+      - name: Upload Signed Miqat AAB Artifact (Google Play)
         if: github.event.inputs.build_type == 'aab'
         uses: actions/upload-artifact@v4
         with:
