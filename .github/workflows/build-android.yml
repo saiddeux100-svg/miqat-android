@@ -8,7 +8,7 @@ on:
       build_type:
         description: "نوع الملف (apk للتجربة / aab موقّع لمتجر Google Play)"
         required: false
-        default: "apk"
+        default: "aab"
         type: choice
         options:
           - apk
