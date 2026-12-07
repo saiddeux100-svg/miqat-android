@@ -73,7 +73,6 @@ for (const w of widgetPreviewSpecs) {
 
   if (fs.existsSync(srcLayoutPath)) {
     let lay = fs.readFileSync(srcLayoutPath, "utf8");
-    // تعبئة أوقات صلاة نموذجية وإبراز صلاة العشاء في المعاينة
     const sampleTimes = [
       ["tv_fajr_time", "05:30"],
       ["tv_dhuhr_time", "12:36"],
@@ -87,7 +86,6 @@ for (const w of widgetPreviewSpecs) {
       const re = new RegExp(`(android:id="@\\+id\\/${tvId}"[\\s\\S]*?android:text=")[^"]*(")`);
       lay = lay.replace(re, `$1${sampleVal}$2`);
     }
-    // تمييز خانة العشاء بالشريط الملون المتناسق داخل المعاينة
     lay = lay.replace(
       /(android:id="@\+id\/box_isha"[\s\S]*?android:background="@drawable\/)bg_widget_item_plain(")/,
       `$1${w.pill}$2`
@@ -109,7 +107,6 @@ for (const w of widgetPreviewSpecs) {
 console.log("✔ تم إنشاء معاينات الألوان (previewLayout) لجميع الـ 5 Widgets.");
 
 // ---------- 1b) التحديث التلقائي لأيقونة التطبيق (Adaptive + Legacy + Splash) ----------
-// لتغيير الأيقونة في أي وقت مستقبلاً: استبدل ملف app-icon.png أو app-icon.jpg في الصفحة الرئيسية للمستودع فقط.
 console.log("==> [1b/6] فحص وتحديث أيقونة التطبيق تلقائياً بمقاييس Google Play و Android Adaptive Icons...");
 (function applyCustomAppIcon() {
   const candidateNames = [
@@ -184,7 +181,6 @@ left = (w - side) // 2
 top = (h - side) // 2
 im = im.crop((left, top, left + side, top + side))
 
-# استخراج اللون الخلفي من حواف الصورة الأربعة ليندمج بسلاسة مع خلفية Adaptive Icon
 rgb = im.convert("RGB")
 px = rgb.load()
 samples = []
@@ -247,7 +243,6 @@ def remove_old_variants(folder, stems):
         if base in stems and ext.lower() in (".png", ".webp", ".jpg", ".jpeg", ".xml"):
             os.remove(os.path.join(folder, fn))
 
-# 1) تنظيف وتوليد جميع كثافات mipmap (Legacy + Adaptive Foreground بهامش أمان 78%)
 densities = {
     "mdpi":    (48, 108),
     "hdpi":    (72, 162),
@@ -261,16 +256,13 @@ for dname, (legacy_sz, fg_sz) in densities.items():
     os.makedirs(mdir, exist_ok=True)
     remove_old_variants(mdir, {"ic_launcher", "ic_launcher_round", "ic_launcher_foreground", "ic_launcher_background"})
 
-    # Adaptive foreground (78% داخل لوحة 108dp => الرسمة بالكامل داخل منطقة الأمان 66dp دون أي قص)
     fg_img = make_feathered_layer(im, fg_sz, 0.78, None)
     fg_img.save(os.path.join(mdir, "ic_launcher_foreground.png"), "PNG")
 
-    # Legacy square & round (92% بهامش مريح)
     sq_img = make_feathered_layer(im, legacy_sz, 0.92, bg_rgba)
     sq_img.save(os.path.join(mdir, "ic_launcher.png"), "PNG")
     make_circle_icon(sq_img).save(os.path.join(mdir, "ic_launcher_round.png"), "PNG")
 
-# 2) تنظيف أي ملفات متعارضة في drawable و drawable-v24 وتوفير drawable-nodpi/ic_launcher_foreground.png
 for sub in ("drawable", "drawable-v24"):
     remove_old_variants(os.path.join(res_dir, sub), {"ic_launcher_foreground", "ic_launcher_background"})
 
@@ -279,7 +271,6 @@ os.makedirs(nodpi_dir, exist_ok=True)
 remove_old_variants(nodpi_dir, {"ic_launcher_foreground", "ic_launcher_background"})
 make_feathered_layer(im, 432, 0.78, None).save(os.path.join(nodpi_dir, "ic_launcher_foreground.png"), "PNG")
 
-# 3) ضبط لون خلفية الأيقونة التكيفية بدون تكرار في values/
 values_dir = os.path.join(res_dir, "values")
 os.makedirs(values_dir, exist_ok=True)
 updated_color = False
@@ -303,7 +294,6 @@ if not updated_color:
     with open(os.path.join(values_dir, "ic_launcher_background.xml"), "w", encoding="utf-8") as fh:
         fh.write(f'<?xml version="1.0" encoding="utf-8"?>\n<resources>\n    <color name="ic_launcher_background">{bg_hex}</color>\n</resources>\n')
 
-# 4) كتابة ملفات الأيقونة التكيفية لأندرويد 8+ (mipmap-anydpi-v26)
 anydpi_dir = os.path.join(res_dir, "mipmap-anydpi-v26")
 os.makedirs(anydpi_dir, exist_ok=True)
 adaptive_xml = """<?xml version="1.0" encoding="utf-8"?>
@@ -316,7 +306,6 @@ for xname in ("ic_launcher.xml", "ic_launcher_round.xml"):
     with open(os.path.join(anydpi_dir, xname), "w", encoding="utf-8") as fh:
         fh.write(adaptive_xml)
 
-# 5) تحديث صورة الأيقونة داخل www/ حتى تظهر فوراً في شاشة البدء (Splash Screen) والويب
 if os.path.isdir(web_dir):
     im_512 = im.resize((512, 512), Image.Resampling.LANCZOS)
     im_512.save(os.path.join(web_dir, "icon-512.png"), "PNG", optimize=True)
@@ -340,7 +329,6 @@ print(f"OK bg={bg_hex}")
     process.exit(1);
   }
 })();
-
 
 // تحويل PrayerWidgetProvider القديم ليحدّث الـ 5 Widgets الجديدة
 fs.mkdirSync(JAVA_PKG_DIR, { recursive: true });
@@ -511,7 +499,6 @@ function ensureFfmpegAvailable() {
   }
 }
 
-// تنظيف أي أصوات قديمة غير مستخدمة حتى يبقى حجم التطبيق خفيفاً
 for (const unusedId of ["adhan_aqsa", "adhan_egypt", "adhan_afasy"]) {
   for (const ext of rawSafeExts) {
     const p = path.join(rawDir, `${unusedId}${ext}`);
@@ -563,7 +550,6 @@ for (const v of adhanVoices) {
     }
   }
 
-  // حذف أي ملف سابق لهذا المعرّف حتى لا تبقى نغمات وهمية قديمة
   for (const ext of rawSafeExts) {
     const oldPath = path.join(rawDir, `${v.id}${ext}`);
     if (fs.existsSync(oldPath)) fs.unlinkSync(oldPath);
@@ -641,7 +627,6 @@ for (const v of adhanVoices) {
   }
 }
 
-// في حال كان مجلد adhans/ فارغاً تماماً فقط، نضع صوتاً افتراضياً واحداً كحماية
 if (bundledRealAdhans.length === 0) {
   const defV = adhanVoices[0];
   createMelodicWav(path.join(rawDir, `${defV.id}.wav`), defV.freqs);
@@ -649,7 +634,6 @@ if (bundledRealAdhans.length === 0) {
 }
 console.log(`   ✔ الأذانات الحقيقية المفعّلة في القائمة: ${bundledRealAdhans.map((x) => x.id).join(", ")} (${bundledRealAdhans.length})`);
 
-// تحديث AdhanAlarmReceiver.java ليشغّل صوت الأذان المختار فعلياً (من الأصوات الـ 5 أو ملف الهاتف أو الرنة) في الخلفية
 const alarmReceiverPath = path.join(JAVA_PKG_DIR, "AdhanAlarmReceiver.java");
 fs.writeFileSync(
   alarmReceiverPath,
@@ -796,7 +780,6 @@ public class AdhanAlarmReceiver extends BroadcastReceiver {
   "utf8"
 );
 
-// تحديث أسماء الأذانات داخل MiqatAudioPlugin.java ديناميكياً لتطابق الأذانات الحقيقية المتوفرة فقط
 const audioPluginPath = path.join(JAVA_PKG_DIR, "MiqatAudioPlugin.java");
 if (fs.existsSync(audioPluginPath)) {
   let ap = fs.readFileSync(audioPluginPath, "utf8");
@@ -874,7 +857,6 @@ fs.writeFileSync(MAIN_ACTIVITY, mainActivityCode, "utf8");
 console.log("==> [4/6] تحديث AndroidManifest.xml...");
 if (fs.existsSync(MANIFEST)) {
   let xml = fs.readFileSync(MANIFEST, "utf8");
-  // حذف أذونات ملفات الصوت/التخزين غير اللازمة لمتجر Google Play بعد إزالة تحميل أذان من الهاتف
   xml = xml.replace(/\s*<uses-permission[^>]*READ_MEDIA_AUDIO[^>]*\/>/g, "");
   xml = xml.replace(/\s*<uses-permission[^>]*READ_EXTERNAL_STORAGE[^>]*\/>/g, "");
   const perms = [
@@ -922,7 +904,6 @@ const appGradlePath = path.resolve("android/app/build.gradle");
 const varsGradlePath = path.resolve("android/variables.gradle");
 const gradlePropsPath = path.resolve("android/gradle.properties");
 
-// 1) رفع compileSdkVersion و targetSdkVersion إلى 35 لتوافق متطلبات Google Play الحديثة
 if (fs.existsSync(varsGradlePath)) {
   let vars = fs.readFileSync(varsGradlePath, "utf8");
   vars = vars.replace(/compileSdkVersion\s*=\s*\d+/, "compileSdkVersion = 35");
@@ -937,7 +918,6 @@ if (fs.existsSync(gradlePropsPath)) {
   }
 }
 
-// 2) ضبط versionCode و versionName + ربط keystore.properties للتوقيع عند بناء AAB
 if (fs.existsSync(appGradlePath)) {
   let gradle = fs.readFileSync(appGradlePath, "utf8");
   const vCode = parseInt(process.env.MIQAT_VERSION_CODE || "1", 10) || 1;
@@ -1039,7 +1019,6 @@ if (fs.existsSync(WEB_DIR)) {
     fs.copyFileSync(bridgeSrc, path.join(WEB_DIR, "miqat-native-bridge.js"));
   }
 
-  // حذف أي ملفات سكربت قديمة أو متراكمة
   for (const stale of ["miqat-quran-star-back.js", "miqat-clean-core.js", "miqat-offset-dust.js", "miqat-quran-nav-offline.js"]) {
     const sp = path.join(WEB_DIR, stale);
     if (fs.existsSync(sp)) fs.unlinkSync(sp);
@@ -1057,7 +1036,7 @@ if (fs.existsSync(WEB_DIR)) {
   window.__MIQAT_V3_RUNTIME_READY__ = true;
 
     // =========================================================================
-    // 6) تعديل مواقيت الصلاة بالدقائق (-30 إلى +30) مع الحفظ وتأثير الإلغاء الغباري
+    // 6) تعديل مواقيت الصلاة بالدقائق (-30 إلى +30) + ملاحظة الأذان + إظهار خانة التسبيح كاملة
     // =========================================================================
   function initPrayerOffsetsFeature() {
       if (window.__MIQAT_OFFSETS_READY__) return;
@@ -1067,6 +1046,9 @@ if (fs.existsSync(WEB_DIR)) {
       const MIN_OFFSET = -30;
       const MAX_OFFSET = 30;
       const PRAYER_KEYS = ["Fajr", "Sunrise", "Dhuhr", "Asr", "Maghrib", "Isha"];
+      const ADHAN_NOTE_AR = "ملاحظة: يُنصح بتجنب ضبط صوت الأذان الكامل كتنبيه للصلاة، لاحتمال صدوره سهواً أو نسياناً داخل دورة المياه أو في موضع غير لائق؛ ويُستحسن الاكتفاء برنة تنبيه خاصة بالاذان.";
+      const ADHAN_NOTE_FR = "Remarque : il est conseillé d'éviter de régler l'adhan complet comme alarme de prière, par risque de déclenchement par oubli ou inattention dans des toilettes ou un lieu inapproprié ; privilégiez une sonnerie dédiée.";
+      const ADHAN_NOTE_EN = "Note: It is advisable to avoid setting the full adhan as a prayer alarm in case it plays inadvertently or by forgetfulness inside a restroom or inappropriate place; a dedicated alert tone is preferable.";
 
       function zeroOffsets() {
         return { Fajr: 0, Sunrise: 0, Dhuhr: 0, Asr: 0, Maghrib: 0, Isha: 0 };
@@ -1100,7 +1082,8 @@ if (fs.existsSync(WEB_DIR)) {
             dlgTitle: "Annuler les ajustements",
             dlgDesc: "Voulez-vous réinitialiser tous les ajustements de minutes aux horaires d'origine ?",
             dlgYes: "Réinitialiser",
-            dlgNo: "Retour"
+            dlgNo: "Retour",
+            adhanNote: ADHAN_NOTE_FR
           };
         }
         if (l === "en") {
@@ -1111,7 +1094,8 @@ if (fs.existsSync(WEB_DIR)) {
             dlgTitle: "Reset Adjustments",
             dlgDesc: "Do you want to clear all minute adjustments and restore the original prayer times?",
             dlgYes: "Reset",
-            dlgNo: "Back"
+            dlgNo: "Back",
+            adhanNote: ADHAN_NOTE_EN
           };
         }
         return {
@@ -1121,7 +1105,8 @@ if (fs.existsSync(WEB_DIR)) {
           dlgTitle: "تأكيد إلغاء التعديلات",
           dlgDesc: "هل تريد إلغاء جميع تعديلات الدقائق وإرجاع مواقيت الصلاة إلى أصلها؟",
           dlgYes: "إلغاء التعديلات",
-          dlgNo: "تراجع"
+          dlgNo: "تراجع",
+          adhanNote: ADHAN_NOTE_AR
         };
       }
 
@@ -1171,10 +1156,13 @@ if (fs.existsSync(WEB_DIR)) {
           "body:not(.reader-active) { padding-top: calc(42px + env(safe-area-inset-top, 0px)) !important; }",
           ".reader-top-bar { padding-top: calc(36px + env(safe-area-inset-top, 0px)) !important; }",
           ".settings-drawer { padding-top: calc(42px + env(safe-area-inset-top, 0px)) !important; }",
-          "#pagePrayers { gap: 9px; }",
+          "#pagePrayers { gap: 9px; padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px)) !important; }",
           "#pagePrayers .top-header { padding: 10px 11px; gap: 7px; }",
           "#pagePrayers .prayers-stack { gap: 7px; }",
           "#pagePrayers .prayer-card { padding: 9.5px 11px; gap: 7px; border-radius: 14px; }",
+          ".mq-adhan-note-card { margin-top: 4px; padding: 10px 12px; border-radius: 13px; background: var(--card); border: 1px solid var(--bdr); color: var(--mut); font-size: 0.75rem; line-height: 1.65; backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }",
+          "#pageAdhkar, .adhkar-page, [id*='pageAdhkar' i] { overflow-y: auto !important; -webkit-overflow-scrolling: touch; padding-bottom: calc(116px + env(safe-area-inset-bottom, 0px)) !important; }",
+          "[id*='tasbih' i], .tasbih-box, .tasbih-bar, .tasbih-footer { scroll-margin-bottom: 110px; margin-bottom: 18px; }",
           ".mq-offset-bar { margin-top: 3px; display: flex; align-items: center; gap: 8px; }",
           ".mq-offset-btn { flex: 1; min-width: 0; border-radius: 12px; padding: 8.5px 10px; font-size: 0.8rem; font-weight: 700; cursor: pointer; border: 1px solid var(--bdr); background: var(--card); color: var(--txt); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); transition: transform 0.14s ease, background 0.16s ease; white-space: nowrap; }",
           ".mq-offset-btn:active { transform: scale(0.97); }",
@@ -1201,6 +1189,20 @@ if (fs.existsSync(WEB_DIR)) {
           "@keyframes mqSpeckFly { 0% { opacity: 0.95; transform: translate(0, 0) scale(1); } 100% { opacity: 0; transform: translate(var(--tx, 20px), var(--ty, -32px)) scale(0.15); } }"
         ].join(" ");
         document.head.appendChild(st);
+      }
+
+      function ensureAdhanNoteCard(barEl) {
+        const txt = getOffsetLabels();
+        let noteEl = document.getElementById("mqAdhanAdviceNote");
+        if (!noteEl) {
+          const anchor = barEl || document.getElementById("prayersStack");
+          if (!anchor || !anchor.parentNode) return;
+          noteEl = document.createElement("div");
+          noteEl.id = "mqAdhanAdviceNote";
+          noteEl.className = "mq-adhan-note-card";
+          anchor.insertAdjacentElement("afterend", noteEl);
+        }
+        noteEl.textContent = txt.adhanNote;
       }
 
       function ensureDustModal() {
@@ -1320,6 +1322,7 @@ if (fs.existsSync(WEB_DIR)) {
           bar.appendChild(saveBtn);
           bar.appendChild(cancelBtn);
         }
+        ensureAdhanNoteCard(bar);
       }
 
       function decoratePrayerCards() {
@@ -1466,7 +1469,6 @@ if (fs.existsSync(WEB_DIR)) {
         };
       }
 
-      // تحديث نصوص الأزرار عند تغيير لغة التطبيق
       const origApplyLang = window.applyLanguageUI;
       if (typeof origApplyLang === "function") {
         window.applyLanguageUI = function () {
@@ -1478,7 +1480,6 @@ if (fs.existsSync(WEB_DIR)) {
         };
       }
 
-      // ربط زر العودة الفعلي للهاتف مع نافذة الإلغاء الغباري ووضع التعديل
       const origHwBack = window.__miqatHandleHardwareBack;
       window.__miqatHandleHardwareBack = function () {
         const dustBg = document.getElementById("mqDustBg");
@@ -1521,7 +1522,6 @@ if (fs.existsSync(WEB_DIR)) {
   }
 
   function initSafeAdBannerControl() {
-    // إخفاء الشريط الإعلاني التجريبي تلقائياً عند الإطلاق (لا يظهر إلا بتفعيل صريح من ads.json)
     setAdBannerVisible(false);
     if (typeof adRotateTimer !== "undefined" && adRotateTimer) {
       clearInterval(adRotateTimer);
@@ -1549,7 +1549,6 @@ if (fs.existsSync(WEB_DIR)) {
           return;
         }
 
-        // تحديث البريد ورابط سياسة الخصوصية وقائمة القراء المعطّلين عن بُعد إن وُجدت
         const policy = {};
         if (Array.isArray(data.disabledReciters)) {
           policy.disabledReciters = data.disabledReciters;
@@ -1572,7 +1571,6 @@ if (fs.existsSync(WEB_DIR)) {
           renderAudioCreditsSection();
         }
 
-        // لا يُعرض الشريط الإعلاني إلا إذا كان adsEnabled === true ووجدت إعلانات حقيقية فعّالة
         if (data.adsEnabled !== true) {
           setAdBannerVisible(false);
           if (typeof adRotateTimer !== "undefined" && adRotateTimer) {
@@ -1659,7 +1657,6 @@ if (fs.existsSync(WEB_DIR)) {
   }
 
   function initQuranRecitersAndNoDownload() {
-    // 1) إزالة زر تحميل ملفات MP3 نهائياً والاكتفاء بالاستماع المباشر فقط
     const dlLink = document.getElementById("qDownloadMp3Link");
     if (dlLink) dlLink.remove();
     window.updateMp3DownloadLink = function () {
@@ -1667,7 +1664,6 @@ if (fs.existsSync(WEB_DIR)) {
       if (el) el.remove();
     };
 
-    // 2) إضافة القراء الـ 9 الجدد (إجمالي 16 قارئاً) مع استبعاد أي قارئ تم تعطيله عن بُعد
     if (typeof RECITERS !== "undefined" && Array.isArray(RECITERS)) {
       EXTRA_RECITERS.forEach((rec) => {
         if (!RECITERS.some((r) => r.id === rec.id)) {
@@ -1676,7 +1672,6 @@ if (fs.existsSync(WEB_DIR)) {
       });
     }
 
-    // تطبيق آخر قائمة تعطيل محفوظة محلياً فوراً (حتى دون إنترنت)
     try {
       const cachedPolicy = JSON.parse(localStorage.getItem("miqat_remote_audio_policy_v1") || "null");
       if (cachedPolicy && typeof cachedPolicy === "object") {
@@ -1690,7 +1685,6 @@ if (fs.existsSync(WEB_DIR)) {
 
     if (typeof populateRecitersSelect === "function") populateRecitersSelect();
 
-    // 3) قراءة التحديث الفوري عن بُعد من ads.json (disabledReciters / contactEmail) للحذف الفوري عند أي طلب
     try {
       if (typeof REMOTE_ADS_URL === "string" && REMOTE_ADS_URL) {
         const sep = REMOTE_ADS_URL.includes("?") ? "&" : "?";
@@ -2011,15 +2005,12 @@ if (fs.existsSync(WEB_DIR)) {
       const bm = loadStopBookmark();
       const s = getBmStrings();
 
-      // إزالة أي بطاقة قديمة لعلامة التوقف من صفحة المصحف الرئيسية (يكفي الأزرار العلوية + بطاقة آخر قراءة فقط)
       const oldCard = document.getElementById("mqStopBmCard");
       if (oldCard) oldCard.remove();
 
-      // إزالة خيار المفضلة من قائمة العرض المنسدلة ليبقى الوصول إليها عبر زر النجمة مباشرةً
       const optFav = document.getElementById("optViewFavs");
       if (optFav) optFav.remove();
 
-      // 1) زر علامة التوقف في شريط رأس صفحة المصحف بجانب النجمة
       const favBtn = document.getElementById("qFavShortcutBtn");
       let hdrBtn = document.getElementById("mqStopBmHeaderBtn");
       if (favBtn && !hdrBtn) {
@@ -2039,7 +2030,6 @@ if (fs.existsSync(WEB_DIR)) {
         favBtn.classList.toggle("fav-active", quranSubTab === "favs");
       }
 
-      // 2) اختصارات النجمة وتعيين الآية ومتابعة آخر قراءة داخل تبويب (الواجهة) في إعدادات المصحف بنفس مقاس خانات الخلفيات
       const displayPane = document.getElementById("qsPaneDisplay");
       if (displayPane) {
         let quickSec = document.getElementById("mqQsQuickSection");
@@ -2181,7 +2171,6 @@ if (fs.existsSync(WEB_DIR)) {
       }
       if (!isFavs) return;
 
-      // في صفحة المفضلة: إخفاء خانة آخر قراءة تماماً وعرض قائمة مختصرة بالاسم والرقم وزر الانتقال فقط
       if (resumeCard) {
         resumeCard.classList.remove("show");
       }
@@ -2280,7 +2269,6 @@ if (fs.existsSync(WEB_DIR)) {
       const s = getBmStrings();
 
       box.querySelectorAll("[data-aidx]").forEach((node) => {
-        // إزالة أي نجمة قديمة مدمجة داخل النص العربي
         node.querySelectorAll(".ayah-star-btn").forEach((oldStar) => oldStar.remove());
         if (node.querySelector(".mq-ayah-side-tools")) return;
 
@@ -2298,7 +2286,6 @@ if (fs.existsSync(WEB_DIR)) {
         const sideTools = document.createElement("div");
         sideTools.className = "mq-ayah-side-tools";
 
-        // 1) زر تعيين الآية (علامة التوقف) أعلى العمود الأيسر
         const bmBtn = document.createElement("button");
         bmBtn.type = "button";
         bmBtn.className = "mq-bm-btn" + (isBmActive ? " active" : "");
@@ -2334,7 +2321,6 @@ if (fs.existsSync(WEB_DIR)) {
           syncStopBookmarkShortcutsUI();
         });
 
-        // 2) زر النجمة (المفضلة) مباشرة تحت زر تعيين الآية وبنفس اللون الرمادي -> الأخضر عند التفعيل
         const starBtn = document.createElement("button");
         starBtn.type = "button";
         starBtn.className = "mq-star-side-btn" + (isFavActive ? " active" : "");
@@ -2377,7 +2363,6 @@ if (fs.existsSync(WEB_DIR)) {
       });
     }
 
-    // 1) ترحيل القارئ الافتراضي مرة واحدة إلى قارئ عالي الجودة (128kbps) لتوحيد صفاء الصوت بين "كامل السورة" والضغط على الآية
     try {
       if (!localStorage.getItem(HQ_MIGRATION_KEY)) {
         if (typeof quranReciter !== "undefined" && quranReciter === "everyayah_ghamdi") {
@@ -2389,7 +2374,6 @@ if (fs.existsSync(WEB_DIR)) {
       }
     } catch (_) {}
 
-    // 1b) تفعيل الميزات الـ 5 افتراضياً مرة واحدة عند التحديث (مع إبقاء حرية إيقاف أي منها لاحقاً)
     try {
       const DEF_FIVE_KEY = "miqat_five_quran_defaults_v2";
       if (!localStorage.getItem(DEF_FIVE_KEY)) {
@@ -2405,7 +2389,6 @@ if (fs.existsSync(WEB_DIR)) {
       }
     } catch (_) {}
 
-    // 2) جعل زر "كامل السورة" يشغّل السورة آيةً بعد آية متواصلة لتتلوّن كل آية بالأخضر الفاتح وبنفس جودة الصوت
     function getStartAyahIndexForCurrentView() {
       if (
         typeof quranReadMode !== "undefined" &&
@@ -2463,7 +2446,6 @@ if (fs.existsSync(WEB_DIR)) {
       if (!sel) return null;
       let wrap = document.getElementById("mqJumpWrap");
       if (!wrap) {
-        // استبدال العنصر بنسخة نظيفة لإلغاء المستمع القديم (الذي كان يفتح سورة أخرى) وربطه بالانتقال للآية
         const freshSel = sel.cloneNode(false);
         sel.parentNode.replaceChild(freshSel, sel);
         sel = freshSel;
@@ -2597,7 +2579,6 @@ if (fs.existsSync(WEB_DIR)) {
       syncReaderJumpTitleUI();
     };
 
-    // 3) ربط تزيين علامات التوقف والنجوم عند رسم آيات القارئ وعند رسم فهرس المصحف وتغيير اللغة
     const origRenderReader = window.renderReaderAyahs;
     if (typeof origRenderReader === "function") {
       window.renderReaderAyahs = function (scrollToNumInSurah, startAtLastPage) {
@@ -2653,7 +2634,6 @@ if (fs.existsSync(WEB_DIR)) {
       };
     }
 
-    // 4) إصلاح زر العودة الفعلي للهاتف عند فتح قائمة المفضلة (النجمة) أو البحث في صفحة المصحف
     const origHwBack2 = window.__miqatHandleHardwareBack;
     window.__miqatHandleHardwareBack = function () {
       const mushafModal = document.getElementById("mushafSettingsModal");
@@ -2724,7 +2704,6 @@ if (fs.existsSync(WEB_DIR)) {
       );
     }
 
-    // ترحيل أي اختيار قديم (بما فيه ملف الهاتف أو أي أذان غير متوفر) إلى أول أذان حقيقي متوفر
     if (typeof prayerSoundMap !== "undefined" && prayerSoundMap) {
       const validIds = BUNDLED_ADHANS.map((a) => a.id).concat(["phone_ringtone", "silent_mode"]);
       let migrated = false;
@@ -2764,10 +2743,8 @@ if (fs.existsSync(WEB_DIR)) {
 
     const soundModal = document.getElementById("soundModal");
     if (soundModal) {
-      // حذف خانة "تحميل أذان أو رنة من الهاتف (MP3 / WAV)" بالكامل
       soundModal.querySelectorAll("label.upload-box").forEach((el) => el.remove());
 
-      // إبقاء زر "اختيار رنة من رنات الهاتف" فقط بشكل أنيق
       if (!document.getElementById("pickRingtoneNativeBtn")) {
         const optsList = document.getElementById("soundOptionsList");
         if (optsList) {
@@ -3012,9 +2989,6 @@ if (fs.existsSync(WEB_DIR)) {
       });
     }
 
-
-
-
     if (typeof baseTimings !== "undefined" && baseTimings) {
       window.syncNativePrayerBridge(baseTimings);
     }
@@ -3061,7 +3035,6 @@ if (fs.existsSync(WEB_DIR)) {
     html = html.replace('let quranShowTrans = saved.quranShowTrans !== undefined ? Boolean(saved.quranShowTrans) : (lang !== "ar");', 'let quranShowTrans = saved.quranShowTrans !== undefined ? Boolean(saved.quranShowTrans) : true;');
     html = html.replace("const showExtras = quranShowTrans || quranShowTranslit;", "const showExtras = true;");
 
-    // إزالة أي شاشة ترحيب سابقة لمنع التكرار عند إعادة التشغيل
     html = html.replace(/\s*<style id="miqatSplashStyle">[\s\S]*?<\/style>/g, "");
     html = html.replace(/\s*<div id="miqatSplashOverlay"[\s\S]*?<\/script>/g, "");
 
