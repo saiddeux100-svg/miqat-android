@@ -40,12 +40,13 @@ jobs:
       - name: Apply Custom White-Background App Icon
         run: |
           if [ -f "app-icon.jpg" ]; then
-            mkdir -p assets resources
-            cp -f app-icon.jpg assets/icon.jpg 2>/dev/null || true
-            cp -f app-icon.jpg assets/icon.png 2>/dev/null || true
-            cp -f app-icon.jpg resources/icon.png 2>/dev/null || true
+            convert app-icon.jpg PNG32:custom_icon.png
+            find native-android/res -type f \( -iname "ic_launcher.png" -o -iname "ic_launcher_round.png" -o -iname "ic_launcher_foreground.png" \) -exec cp -f custom_icon.png {} \;
+            cp -f custom_icon.png www/app-icon.png 2>/dev/null || true
             cp -f app-icon.jpg www/app-icon.jpg 2>/dev/null || true
             echo "✔ تم تطبيق الأيقونة الجديدة بنجاح."
+          else
+            echo "⚠️ تنبيه: لم يتم العثور على app-icon.jpg."
           fi
 
       - name: Set up Node.js 20
@@ -77,6 +78,10 @@ jobs:
           echo "Using v3 archive: $V3_ZIP"
           unzip -o "$V3_ZIP" -d miqat_v3
           node install-miqat-v3.mjs
+          if [ -f "custom_icon.png" ]; then
+            find android/app/src/main/res -type f \( -iname "ic_launcher.png" -o -iname "ic_launcher_round.png" -o -iname "ic_launcher_foreground.png" \) -exec cp -f custom_icon.png {} \;
+            echo "✔ تم تأكيد الأيقونة النهائية داخل أندرويد."
+          fi
 
       - name: Sync Web Assets to Android
         run: npx cap sync android
@@ -90,8 +95,7 @@ jobs:
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
           if [ -z "$KEYSTORE_BASE64" ] || [ -z "$KEYSTORE_PASSWORD" ] || [ -z "$KEY_ALIAS" ] || [ -z "$KEY_PASSWORD" ]; then
-            echo "❌ خطأ: يجب إضافة أسرار التوقيع الأربعة في Settings -> Secrets -> Actions:"
-            echo "   KEYSTORE_BASE64, KEYSTORE_PASSWORD, KEY_ALIAS, KEY_PASSWORD"
+            echo "❌ خطأ: يجب إضافة أسرار التوقيع الأربعة"
             exit 1
           fi
           echo "$KEYSTORE_BASE64" | tr -d '\n\r ' | base64 -d > android/app/miqat-release.keystore
