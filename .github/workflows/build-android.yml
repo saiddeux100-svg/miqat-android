@@ -105,19 +105,19 @@ jobs:
             }
             g = g.replace(/signingConfig\s+signingConfigs\.release/g, "");
             const signBlock = `
-          def keystorePropertiesFile = rootProject.file("keystore.properties")
-          def keystoreProperties = new Properties()
-          if (keystorePropertiesFile.exists()) {
-              keystoreProperties.load(new FileInputStream(keystorePropertiesFile))
+          def miqatKeyPropsFile = rootProject.file("keystore.properties")
+          def miqatKeyProps = new Properties()
+          if (miqatKeyPropsFile.exists()) {
+              miqatKeyProps.load(new FileInputStream(miqatKeyPropsFile))
           }
           android {
               signingConfigs {
                   release {
-                      if (keystorePropertiesFile.exists()) {
-                          storeFile file(keystoreProperties["storeFile"])
-                          storePassword keystoreProperties["storePassword"]
-                          keyAlias keystoreProperties["keyAlias"]
-                          keyPassword keystoreProperties["keyPassword"]
+                      if (miqatKeyPropsFile.exists()) {
+                          storeFile file(miqatKeyProps["storeFile"])
+                          storePassword miqatKeyProps["storePassword"]
+                          keyAlias miqatKeyProps["keyAlias"]
+                          keyPassword miqatKeyProps["keyPassword"]
                       }
                   }
               }
