@@ -37,6 +37,17 @@ jobs:
           echo "Using main archive: $ZIP_FILE"
           unzip -o "$ZIP_FILE" -x ".github/*"
 
+      - name: Apply Custom White-Background App Icon
+        run: |
+          if [ -f "app-icon.jpg" ]; then
+            mkdir -p assets resources
+            cp -f app-icon.jpg assets/icon.jpg 2>/dev/null || true
+            cp -f app-icon.jpg assets/icon.png 2>/dev/null || true
+            cp -f app-icon.jpg resources/icon.png 2>/dev/null || true
+            cp -f app-icon.jpg www/app-icon.jpg 2>/dev/null || true
+            echo "✔ تم تطبيق الأيقونة الجديدة بنجاح."
+          fi
+
       - name: Set up Node.js 20
         uses: actions/setup-node@v4
         with:
