@@ -40,11 +40,11 @@ jobs:
       - name: Apply Custom White-Background App Icon
         run: |
           if [ -f "app-icon.jpg" ]; then
-            convert app-icon.jpg PNG32:custom_icon.png
+            python3 -c 'from PIL import Image; Image.open("app-icon.jpg").convert("RGBA").save("custom_icon.png")' 2>/dev/null || { pip install -q pillow && python3 -c 'from PIL import Image; Image.open("app-icon.jpg").convert("RGBA").save("custom_icon.png")'; }
             find native-android/res -type f \( -iname "ic_launcher.png" -o -iname "ic_launcher_round.png" -o -iname "ic_launcher_foreground.png" \) -exec cp -f custom_icon.png {} \;
             cp -f custom_icon.png www/app-icon.png 2>/dev/null || true
             cp -f app-icon.jpg www/app-icon.jpg 2>/dev/null || true
-            echo "✔ تم تطبيق الأيقونة الجديدة بنجاح."
+            echo "✔ تم تحويل الأيقونة إلى PNG وتطبيقها بنجاح."
           else
             echo "⚠️ تنبيه: لم يتم العثور على app-icon.jpg."
           fi
