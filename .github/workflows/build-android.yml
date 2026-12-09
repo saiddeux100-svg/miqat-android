@@ -94,32 +94,40 @@ jobs:
             const fs = require("fs");
             const p = "android/app/build.gradle";
             let g = fs.readFileSync(p, "utf8");
-            g = g.replace(/signingConfigs\s*\{[\s\S]*?\n\s*\}/m, "");
+            const start = g.indexOf("signingConfigs");
+            if (start !== -1) {
+              let depth = 0, i = g.indexOf("{", start);
+              for (; i < g.length; i++) {
+                if (g[i] === "{") depth++;
+                else if (g[i] === "}") { depth--; if (depth === 0) break; }
+              }
+              g = g.slice(0, start) + g.slice(i + 1);
+            }
             g = g.replace(/signingConfig\s+signingConfigs\.release/g, "");
             const signBlock = `
-            def keystorePropertiesFile = rootProject.file("keystore.properties")
-            def keystoreProperties = new Properties()
-            if (keystorePropertiesFile.exists()) {
-                keystoreProperties.load(new FileInputStream(keystorePropertiesFile))
-            }
-            android {
-                signingConfigs {
-                    release {
-                        if (keystorePropertiesFile.exists()) {
-                            storeFile file(keystoreProperties["storeFile"])
-                            storePassword keystoreProperties["storePassword"]
-                            keyAlias keystoreProperties["keyAlias"]
-                            keyPassword keystoreProperties["keyPassword"]
-                        }
-                    }
-                }
-                buildTypes {
-                    release {
-                        signingConfig signingConfigs.release
-                    }
-                }
-            }
-            `;
+          def keystorePropertiesFile = rootProject.file("keystore.properties")
+          def keystoreProperties = new Properties()
+          if (keystorePropertiesFile.exists()) {
+              keystoreProperties.load(new FileInputStream(keystorePropertiesFile))
+          }
+          android {
+              signingConfigs {
+                  release {
+                      if (keystorePropertiesFile.exists()) {
+                          storeFile file(keystoreProperties["storeFile"])
+                          storePassword keystoreProperties["storePassword"]
+                          keyAlias keystoreProperties["keyAlias"]
+                          keyPassword keystoreProperties["keyPassword"]
+                      }
+                  }
+              }
+              buildTypes {
+                  release {
+                      signingConfig signingConfigs.release
+                  }
+              }
+          }
+          `;
             fs.writeFileSync(p, g + "\n" + signBlock, "utf8");
           '
           echo "✔ تم ربط مفتاح التوقيع بملف build.gradle بنجاح."
