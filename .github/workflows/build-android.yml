@@ -83,6 +83,14 @@ jobs:
             echo "✔ تم تأكيد الأيقونة النهائية داخل أندرويد."
           fi
 
+      - name: Sync latest index.html from prayer-times
+        run: |
+          curl -fsSL "https://raw.githubusercontent.com/saiddeux100-svg/prayer-times/main/index.html" -o /tmp/latest_index.html || true
+          if [ -s /tmp/latest_index.html ] && [ -d "www" ]; then
+            cp -f /tmp/latest_index.html www/index.html
+            echo "✔ تم سحب أحدث index.html من prayer-times وتحديث www/index.html."
+          fi
+
       - name: Sync Web Assets to Android
         run: npx cap sync android
 
