@@ -37,16 +37,15 @@ jobs:
           echo "Using main archive: $ZIP_FILE"
           unzip -o "$ZIP_FILE" -x ".github/*"
 
-      - name: Apply Custom White-Background App Icon
+      - name: Prepare Web Fallback App Icon
         run: |
-          if [ -f "app-icon.jpg" ]; then
-            python3 -c 'from PIL import Image; Image.open("app-icon.jpg").convert("RGBA").save("custom_icon.png")' 2>/dev/null || { pip install -q pillow && python3 -c 'from PIL import Image; Image.open("app-icon.jpg").convert("RGBA").save("custom_icon.png")'; }
-            find native-android/res -type f \( -iname "ic_launcher.png" -o -iname "ic_launcher_round.png" -o -iname "ic_launcher_foreground.png" \) -exec cp -f custom_icon.png {} \;
-            cp -f custom_icon.png www/app-icon.png 2>/dev/null || true
-            cp -f app-icon.jpg www/app-icon.jpg 2>/dev/null || true
-            echo "✔ تم تحويل الأيقونة إلى PNG وتطبيقها بنجاح."
+          if [ -f "app-icon.jpg" ] || [ -f "app-icon.png" ]; then
+            mkdir -p www
+            [ -f "app-icon.jpg" ] && cp -f app-icon.jpg www/app-icon.jpg || true
+            [ -f "app-icon.png" ] && cp -f app-icon.png www/app-icon.png || true
+            echo "✔ تم تجهيز نسخة الويب من الأيقونة (سيتم توليد الأيقونات التكيفية لأندرويد عبر install-miqat-v3.mjs)."
           else
-            echo "⚠️ تنبيه: لم يتم العثور على app-icon.jpg."
+            echo "⚠️ تنبيه: لم يتم العثور على app-icon.jpg أو app-icon.png."
           fi
 
       - name: Set up Node.js 20
@@ -69,7 +68,15 @@ jobs:
       - name: Configure Miqat Base Android & Icons
         run: node scripts/configure-android.mjs
 
-      - name: Install Miqat v3 (Widgets, Adhan, GPS, Back Button, Offline Quran & Signing Setup)
+      - name: Sync latest index.html from prayer-times (before v3 injection)
+        run: |
+          curl -fsSL "https://raw.githubusercontent.com/saiddeux100-svg/prayer-times/main/index.html" -o /tmp/latest_index.html || true
+          if [ -s /tmp/latest_index.html ] && [ -d "www" ]; then
+            cp -f /tmp/latest_index.html www/index.html
+            echo "✔ تم سحب أحدث index.html من prayer-times وتحديث www/index.html قبل حقن جسر الأندرويد."
+          fi
+
+      - name: Install Miqat v3 (Widgets, Adhan, GPS, Back Button, Adaptive Icons, Offline Quran & Signing Setup)
         env:
           MIQAT_VERSION_CODE: ${{ github.event.inputs.version_code || '1' }}
           MIQAT_VERSION_NAME: ${{ github.event.inputs.version_name || '1.0.0' }}
@@ -78,18 +85,6 @@ jobs:
           echo "Using v3 archive: $V3_ZIP"
           unzip -o "$V3_ZIP" -d miqat_v3
           node install-miqat-v3.mjs
-          if [ -f "custom_icon.png" ]; then
-            find android/app/src/main/res -type f \( -iname "ic_launcher.png" -o -iname "ic_launcher_round.png" -o -iname "ic_launcher_foreground.png" \) -exec cp -f custom_icon.png {} \;
-            echo "✔ تم تأكيد الأيقونة النهائية داخل أندرويد."
-          fi
-
-      - name: Sync latest index.html from prayer-times
-        run: |
-          curl -fsSL "https://raw.githubusercontent.com/saiddeux100-svg/prayer-times/main/index.html" -o /tmp/latest_index.html || true
-          if [ -s /tmp/latest_index.html ] && [ -d "www" ]; then
-            cp -f /tmp/latest_index.html www/index.html
-            echo "✔ تم سحب أحدث index.html من prayer-times وتحديث www/index.html."
-          fi
 
       - name: Sync Web Assets to Android
         run: npx cap sync android
