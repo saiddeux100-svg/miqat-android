@@ -1153,21 +1153,18 @@ if (fs.existsSync(WEB_DIR)) {
         const st = document.createElement("style");
         st.id = "mqPrayerOffsetsCss";
         st.textContent = [
-          "body:not(.reader-active) { padding-top: calc(42px + env(safe-area-inset-top, 0px)) !important; }",
-          ".reader-top-bar { padding-top: calc(36px + env(safe-area-inset-top, 0px)) !important; }",
-          ".settings-drawer { padding-top: calc(42px + env(safe-area-inset-top, 0px)) !important; }",
-          "#pagePrayers { gap: 9px; padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px)) !important; }",
-          "#pagePrayers .top-header { padding: 10px 11px; gap: 7px; }",
-          "#pagePrayers .prayers-stack { gap: 7px; }",
-          "#pagePrayers .prayer-card { padding: 9.5px 11px; gap: 7px; border-radius: 14px; }",
+          ".reader-top-bar { padding-top: calc(10px + env(safe-area-inset-top, 0px)) !important; }",
+          ".settings-drawer { padding-top: calc(18px + env(safe-area-inset-top, 0px)) !important; }",
           ".mq-adhan-note-card { margin-top: 4px; padding: 10px 12px; border-radius: 13px; background: var(--card); border: 1px solid var(--bdr); color: var(--mut); font-size: 0.75rem; line-height: 1.65; backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }",
           "#pageAdhkar, .adhkar-page, [id*='pageAdhkar' i] { overflow-y: auto !important; -webkit-overflow-scrolling: touch; padding-bottom: calc(116px + env(safe-area-inset-bottom, 0px)) !important; }",
           "[id*='tasbih' i], .tasbih-box, .tasbih-bar, .tasbih-footer { scroll-margin-bottom: 110px; margin-bottom: 18px; }",
-          ".mq-offset-bar { margin-top: 3px; display: flex; align-items: center; gap: 8px; }",
-          ".mq-offset-btn { flex: 1; min-width: 0; border-radius: 12px; padding: 8.5px 10px; font-size: 0.8rem; font-weight: 700; cursor: pointer; border: 1px solid var(--bdr); background: var(--card); color: var(--txt); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); transition: transform 0.14s ease, background 0.16s ease; white-space: nowrap; }",
+          ".mq-offset-bar { margin-top: 10px; display: flex; align-items: center; gap: 8px; width: 100%; }",
+          ".mq-offset-btn { flex: 1; min-width: 0; border-radius: 13px; padding: 9.5px 12px; font-size: 0.82rem; font-weight: 800; cursor: pointer; border: 1px solid var(--bdr); background: var(--select-bg, var(--card)); color: var(--txt); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); transition: transform 0.14s ease, background 0.16s ease; white-space: nowrap; }",
           ".mq-offset-btn:active { transform: scale(0.97); }",
-          ".mq-offset-btn.save { background: rgba(16, 185, 129, 0.24); border-color: rgba(110, 231, 183, 0.65); color: #ecfdf5; }",
-          ".mq-offset-btn.cancel { background: rgba(15, 23, 42, 0.78); border-color: rgba(248, 113, 113, 0.5); color: #fecaca; }",
+          ".mq-offset-btn.save { background: rgba(16, 185, 129, 0.24); border-color: rgba(16, 185, 129, 0.65); color: #ecfdf5; }",
+          "body.theme-blue .mq-offset-btn.save { background: rgba(15, 138, 95, 0.14); border-color: #0f8a5f; color: #0f5132; }",
+          ".mq-offset-btn.cancel { background: rgba(15, 23, 42, 0.78); border-color: rgba(248, 113, 113, 0.55); color: #fecaca; }",
+          "body.theme-blue .mq-offset-btn.cancel { background: rgba(220, 38, 38, 0.10); border-color: rgba(220, 38, 38, 0.45); color: #b91c1c; }",
           ".mq-step-wrap { display: inline-flex; align-items: center; gap: 3px; flex-shrink: 0; direction: rtl; }",
           ".mq-pm-btn { width: 24px; height: 24px; border-radius: 7px; padding: 0; border: 0.8px solid rgba(255, 255, 255, 0.28); background: var(--card); color: var(--txt); font-size: 0.92rem; font-weight: 400; line-height: 1; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }",
           ".mq-pm-btn:active { transform: scale(0.9); }",
@@ -1192,8 +1189,14 @@ if (fs.existsSync(WEB_DIR)) {
       }
 
       function ensureAdhanNoteCard(barEl) {
+        const existingNativeNote = document.getElementById("adhanNoteBox");
+        const staleRuntimeNote = document.getElementById("mqAdhanAdviceNote");
+        if (existingNativeNote) {
+          if (staleRuntimeNote) staleRuntimeNote.remove();
+          return;
+        }
         const txt = getOffsetLabels();
-        let noteEl = document.getElementById("mqAdhanAdviceNote");
+        let noteEl = staleRuntimeNote;
         if (!noteEl) {
           const anchor = barEl || document.getElementById("prayersStack");
           if (!anchor || !anchor.parentNode) return;
@@ -1323,6 +1326,9 @@ if (fs.existsSync(WEB_DIR)) {
           bar.appendChild(cancelBtn);
         }
         ensureAdhanNoteCard(bar);
+        if (typeof window.updateScrollHintVisibility === "function") {
+          requestAnimationFrame(window.updateScrollHintVisibility);
+        }
       }
 
       function decoratePrayerCards() {
@@ -3035,10 +3041,11 @@ if (fs.existsSync(WEB_DIR)) {
     html = html.replace('let quranShowTrans = saved.quranShowTrans !== undefined ? Boolean(saved.quranShowTrans) : (lang !== "ar");', 'let quranShowTrans = saved.quranShowTrans !== undefined ? Boolean(saved.quranShowTrans) : true;');
     html = html.replace("const showExtras = quranShowTrans || quranShowTranslit;", "const showExtras = true;");
 
-    html = html.replace(/\s*<style id="miqatSplashStyle">[\s\S]*?<\/style>/g, "");
-    html = html.replace(/\s*<div id="miqatSplashOverlay"[\s\S]*?<\/script>/g, "");
-
-    const splashStyle = `
+    if (html.includes('id="miqatSplashOverlay"')) {
+      html = html.replace('<div class="mq-splash-name">مِيقَاتٌ</div>', '<div class="mq-splash-name">مِيقَاتْ</div>');
+      console.log("   ✔ تم الإبقاء على شاشة الترحيب المحدّثة داخل index.html دون استبدال.");
+    } else {
+      const splashStyle = `
 <style id="miqatSplashStyle">
 #miqatSplashOverlay {
   position: fixed;
@@ -3067,7 +3074,7 @@ if (fs.existsSync(WEB_DIR)) {
   font-family: "Amiri", "Amiri Quran", serif;
   font-size: clamp(1.38rem, 5.4vw, 1.92rem);
   font-weight: 700;
-  color: #f6e2a1;
+  color: #f9d977;
   letter-spacing: 0.3px;
   margin-bottom: 24px;
   text-shadow: 0 4px 18px rgba(0, 0, 0, 0.52);
@@ -3075,12 +3082,12 @@ if (fs.existsSync(WEB_DIR)) {
   padding: 0 6px;
 }
 .mq-splash-img-wrap {
-  width: 172px;
-  height: 172px;
-  border-radius: 36px;
-  padding: 5px;
-  background: linear-gradient(145deg, rgba(246, 226, 161, 0.78), rgba(16, 185, 129, 0.42));
-  box-shadow: 0 22px 52px rgba(0, 0, 0, 0.52), 0 0 42px rgba(16, 185, 129, 0.28);
+  width: 186px;
+  height: 186px;
+  border-radius: 50%;
+  padding: 0;
+  background: transparent;
+  filter: drop-shadow(0 16px 32px rgba(0, 0, 0, 0.48));
   display: flex;
   align-items: center;
   justify-content: center;
@@ -3088,15 +3095,15 @@ if (fs.existsSync(WEB_DIR)) {
 .mq-splash-img {
   width: 100%;
   height: 100%;
-  border-radius: 31px;
-  object-fit: cover;
+  border-radius: 50%;
+  object-fit: contain;
   display: block;
 }
 .mq-splash-name {
   font-family: "Amiri", "Amiri Quran", serif;
-  font-size: 2.55rem;
+  font-size: 2.75rem;
   font-weight: 700;
-  color: #f8e7b0;
+  color: #f9d977;
   margin-top: 22px;
   text-shadow: 0 4px 18px rgba(0, 0, 0, 0.52);
   line-height: 1.3;
@@ -3119,14 +3126,14 @@ if (fs.existsSync(WEB_DIR)) {
 </style>
 `;
 
-    const splashMarkup = `
+      const splashMarkup = `
 <div id="miqatSplashOverlay" dir="rtl" aria-label="ميقات">
   <div id="miqatSplashInner">
     <div class="mq-splash-greet">السَّلَامُ عَلَيْكُمْ وَرَحْمَةُ اللهِ وَبَرَكَاتُهُ</div>
     <div class="mq-splash-img-wrap">
       <img class="mq-splash-img" src="./icon-512.png" alt="ميقات" />
     </div>
-    <div class="mq-splash-name">ميقات</div>
+    <div class="mq-splash-name">مِيقَاتْ</div>
   </div>
 </div>
 <script>
@@ -3137,14 +3144,15 @@ if (fs.existsSync(WEB_DIR)) {
     sp.classList.add("mq-splash-exit");
     setTimeout(function () {
       if (sp && sp.parentNode) sp.parentNode.removeChild(sp);
-    }, 660);
-  }, 2000);
+    }, 680);
+  }, 3800);
 })();
 </script>
 `;
 
-    html = html.replace("</head>", splashStyle + "</head>");
-    html = html.replace("<body>", "<body>" + splashMarkup);
+      html = html.replace("</head>", splashStyle + "</head>");
+      html = html.replace("<body>", "<body>" + splashMarkup);
+    }
 
     html = html.replace(/\s*<script src="\.\/miqat-(?:native-bridge|v3-runtime|quran-star-back|clean-core|offset-dust|quran-nav-offline)\.js"><\/script>/g, "");
     const injectTags = `\n<script src="./miqat-native-bridge.js"></script>\n<script src="./miqat-v3-runtime.js"></script>\n</body>`;
