@@ -1067,12 +1067,12 @@ public class MiqatQuranPlayerService extends Service implements SensorEventListe
         if (fullSurahPrefix != null && !fullSurahPrefix.isEmpty()) {
             return fullSurahPrefix + padded + ".mp3";
         }
-        String rid = (reciterId != null && !reciterId.isEmpty()) ? reciterId : "ar.alafasy";
-        return "https://cdn.islamic.network/quran/audio-surah/128/" + rid + "/" + sNum + ".mp3";
+        return "https://server8.mp3quran.net/afs/" + padded + ".mp3";
     }
 
     private String buildFallbackUrlForSurah(int sNum) {
-        return "https://cdn.islamic.network/quran/audio-surah/128/ar.alafasy/" + sNum + ".mp3";
+        String padded = String.format(java.util.Locale.US, "%03d", sNum);
+        return "https://server8.mp3quran.net/afs/" + padded + ".mp3";
     }
 
     private void acquireLocksAndSensors() {
@@ -1162,7 +1162,9 @@ public class MiqatQuranPlayerService extends Service implements SensorEventListe
                             .build()
             );
             mediaPlayer.setWakeMode(getApplicationContext(), PowerManager.PARTIAL_WAKE_LOCK);
-            mediaPlayer.setDataSource(url);
+            java.util.Map<String, String> headers = new java.util.HashMap<>();
+            headers.put("User-Agent", "Mozilla/5.0 (Linux; Android 14) MiqatApp/1.0");
+            mediaPlayer.setDataSource(getApplicationContext(), android.net.Uri.parse(url), headers);
             mediaPlayer.setOnPreparedListener(mp -> {
                 isPrepared = true;
                 if (isPlaying) {
@@ -2415,15 +2417,15 @@ if (fs.existsSync(WEB_DIR)) {
     window.fetchRemoteAds();
   }
   const EXTRA_RECITERS = [
-    { id: "ar.abdurrahmaansudais", provider: "islamic", bitrate: 192, surahId: "ar.abdurrahmaansudais", ar: "عبد الرحمن السديس", fr: "Abdurrahmaan As-Sudais", en: "Abdurrahmaan As-Sudais" },
-    { id: "ar.saoodshuraym",       provider: "islamic", bitrate: 64,  surahId: "ar.saoodshuraym",       ar: "سعود الشريم", fr: "Saood Ash-Shuraym", en: "Saood Ash-Shuraym" },
-    { id: "ar.hudhaify",           provider: "islamic", bitrate: 128, surahId: "ar.hudhaify",           ar: "علي بن عبد الرحمن الحذيفي", fr: "Ali Al-Hudhaify", en: "Ali Al-Hudhaify" },
-    { id: "ar.ahmedajamy",         provider: "islamic", bitrate: 128, surahId: "ar.ahmedajamy",         ar: "أحمد بن علي العجمي", fr: "Ahmed Al-Ajamy", en: "Ahmed Al-Ajamy" },
-    { id: "ar.abdullahbasfar",     provider: "islamic", bitrate: 192, surahId: "ar.abdullahbasfar",     ar: "عبد الله بصفر", fr: "Abdullah Basfar", en: "Abdullah Basfar" },
-    { id: "ar.muhammadayyoub",     provider: "islamic", bitrate: 128, surahId: "ar.muhammadayyoub",     ar: "محمد أيوب", fr: "Muhammad Ayyoub", en: "Muhammad Ayyoub" },
-    { id: "ar.muhammadjibreel",    provider: "islamic", bitrate: 128, surahId: "ar.muhammadjibreel",    ar: "محمد جبريل", fr: "Muhammad Jibreel", en: "Muhammad Jibreel" },
-    { id: "ar.husarymujawwad",     provider: "islamic", bitrate: 128, surahId: "ar.husarymujawwad",     ar: "محمود خليل الحصري (مجود)", fr: "Al-Husary (Mujawwad)", en: "Al-Husary (Mujawwad)" },
-    { id: "ar.abdulsamad",         provider: "islamic", bitrate: 64,  surahId: "ar.abdulsamad",         ar: "عبد الباسط عبد الصمد (مجود)", fr: "Abdul Basit (Mujawwad)", en: "Abdul Basit (Mujawwad)" }
+    { id: "ar.abdurrahmaansudais", provider: "islamic", bitrate: 192, surahId: "ar.abdurrahmaansudais", fullSurahPrefix: "https://server11.mp3quran.net/sds/", ar: "عبد الرحمن السديس", fr: "Abdurrahmaan As-Sudais", en: "Abdurrahmaan As-Sudais" },
+    { id: "ar.saoodshuraym",       provider: "islamic", bitrate: 64,  surahId: "ar.saoodshuraym",       fullSurahPrefix: "https://server7.mp3quran.net/shur/", ar: "سعود الشريم", fr: "Saood Ash-Shuraym", en: "Saood Ash-Shuraym" },
+    { id: "ar.hudhaify",           provider: "islamic", bitrate: 128, surahId: "ar.hudhaify",           fullSurahPrefix: "https://server9.mp3quran.net/hthfi/", ar: "علي بن عبد الرحمن الحذيفي", fr: "Ali Al-Hudhaify", en: "Ali Al-Hudhaify" },
+    { id: "ar.ahmedajamy",         provider: "islamic", bitrate: 128, surahId: "ar.ahmedajamy",         fullSurahPrefix: "https://server10.mp3quran.net/ajm/", ar: "أحمد بن علي العجمي", fr: "Ahmed Al-Ajamy", en: "Ahmed Al-Ajamy" },
+    { id: "ar.abdullahbasfar",     provider: "islamic", bitrate: 192, surahId: "ar.abdullahbasfar",     fullSurahPrefix: "https://server6.mp3quran.net/bsfr/", ar: "عبد الله بصفر", fr: "Abdullah Basfar", en: "Abdullah Basfar" },
+    { id: "ar.muhammadayyoub",     provider: "islamic", bitrate: 128, surahId: "ar.muhammadayyoub",     fullSurahPrefix: "https://server8.mp3quran.net/ayyub/", ar: "محمد أيوب", fr: "Muhammad Ayyoub", en: "Muhammad Ayyoub" },
+    { id: "ar.muhammadjibreel",    provider: "islamic", bitrate: 128, surahId: "ar.muhammadjibreel",    fullSurahPrefix: "https://server8.mp3quran.net/jbrl/", ar: "محمد جبريل", fr: "Muhammad Jibreel", en: "Muhammad Jibreel" },
+    { id: "ar.husarymujawwad",     provider: "islamic", bitrate: 128, surahId: "ar.husarymujawwad",     fullSurahPrefix: "https://server13.mp3quran.net/husr/Almusshaf-Al-Mojawwad/", ar: "محمود خليل الحصري (مجود)", fr: "Al-Husary (Mujawwad)", en: "Al-Husary (Mujawwad)" },
+    { id: "ar.abdulsamad",         provider: "islamic", bitrate: 64,  surahId: "ar.abdulsamad",         fullSurahPrefix: "https://server7.mp3quran.net/basit/Almusshaf-Al-Mojawwad/", ar: "عبد الباسط عبد الصمد (مجود)", fr: "Abdul Basit (Mujawwad)", en: "Abdul Basit (Mujawwad)" }
   ];
 
   function applyDisabledAdhansList(disabledIds) {
