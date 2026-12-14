@@ -1909,19 +1909,6 @@ public class MiqatQuranPlayerPlugin extends Plugin {
 
     @PluginMethod
     public void requestBatteryOptimizationExemption(PluginCall call) {
-        try {
-            Context ctx = getContext();
-            if (ctx != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-                PowerManager pm = (PowerManager) ctx.getSystemService(Context.POWER_SERVICE);
-                String pkg = ctx.getPackageName();
-                if (pm != null && !pm.isIgnoringBatteryOptimizations(pkg)) {
-                    Intent intent = new Intent(android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS);
-                    intent.setData(android.net.Uri.parse("package:" + pkg));
-                    intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-                    ctx.startActivity(intent);
-                }
-            }
-        } catch (Exception ignored) {}
         call.resolve();
     }
 
@@ -2028,14 +2015,14 @@ if (fs.existsSync(MANIFEST)) {
   let xml = fs.readFileSync(MANIFEST, "utf8");
   xml = xml.replace(/\s*<uses-permission[^>]*READ_MEDIA_AUDIO[^>]*\/>/g, "");
   xml = xml.replace(/\s*<uses-permission[^>]*READ_EXTERNAL_STORAGE[^>]*\/>/g, "");
+  xml = xml.replace(/\s*<uses-permission[^>]*REQUEST_IGNORE_BATTERY_OPTIMIZATIONS[^>]*\/>/g, "");
   const perms = [
     '<uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />',
     '<uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />',
     '<uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />',
     '<uses-permission android:name="android.permission.FOREGROUND_SERVICE" />',
     '<uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />',
-    '<uses-permission android:name="android.permission.WAKE_LOCK" />',
-    '<uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />'
+    '<uses-permission android:name="android.permission.WAKE_LOCK" />'
   ];
   for (const p of perms) {
     const key = p.match(/android:name="([^"]+)"/)[1];
@@ -3592,167 +3579,28 @@ if (fs.existsSync(WEB_DIR)) {
 // Full-surah player & native foreground notification handled directly by index.html + MiqatQuranPlayerPlugin
 
     function jumpToAyahByIndex(targetIdx) {
+      if (typeof jumpToReaderAyahIndex === "function") {
+        jumpToReaderAyahIndex(targetIdx);
+        return;
+      }
       if (typeof readerState === "undefined" || !Array.isArray(readerState.ayahs)) return;
       if (targetIdx < 0 || targetIdx >= readerState.ayahs.length) return;
-
-      if (typeof quranReadMode !== "undefined" && quranReadMode === "pages" && Array.isArray(readerState.pages) && readerState.pages.length) {
-        const pgIdx = readerState.pages.findIndex((pg) => pg.items.some((it) => it.globalIdx === targetIdx));
-        if (pgIdx >= 0 && pgIdx !== readerState.currentPageIdx) {
-          readerState.currentPageIdx = pgIdx;
-          if (typeof renderReaderAyahs === "function") renderReaderAyahs();
-        }
-      }
-
       setTimeout(() => {
         const box = document.getElementById("quranAyahsBox");
         const node = box ? box.querySelector('[data-aidx="' + targetIdx + '"]') : null;
         if (node) {
           node.scrollIntoView({ behavior: "smooth", block: "center" });
-          node.classList.remove("mq-bm-jump-flash");
-          void node.offsetWidth;
-          node.classList.add("mq-bm-jump-flash");
-          setTimeout(() => node.classList.remove("mq-bm-jump-flash"), 2100);
         }
       }, 60);
     }
 
-    function ensureReaderJumpTitleWrapper() {
-      let sel = document.getElementById("readerJumpSelect");
-      if (!sel) return null;
-      let wrap = document.getElementById("mqJumpWrap");
-      if (!wrap) {
-        const freshSel = sel.cloneNode(false);
-        sel.parentNode.replaceChild(freshSel, sel);
-        sel = freshSel;
-
-        wrap = document.createElement("div");
-        wrap.id = "mqJumpWrap";
-        wrap.className = "mq-jump-wrap";
-        const disp = document.createElement("div");
-        disp.id = "mqJumpDisplay";
-        disp.className = "mq-jump-display";
-        disp.setAttribute("aria-hidden", "true");
-        disp.innerHTML =
-          '<span class="mq-jump-main" id="mqJumpMainTxt"></span>' +
-          '<span class="mq-jump-meta" id="mqJumpMetaTxt"></span>' +
-          '<span class="mq-jump-arrow">' +
-            '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round">' +
-              '<polyline points="6 9 12 15 18 9"></polyline>' +
-            '</svg>' +
-          '</span>';
-        sel.parentNode.insertBefore(wrap, sel);
-        wrap.appendChild(disp);
-        wrap.appendChild(sel);
-
-        sel.addEventListener("change", () => {
-          const rawVal = sel.value;
-          sel.value = "";
-          if (rawVal === "" || rawVal === null || rawVal === undefined) return;
-          const idx = Number(rawVal);
-          if (!Number.isNaN(idx) && idx >= 0) {
-            jumpToAyahByIndex(idx);
-          }
-        });
-      }
-      return wrap;
-    }
-
-    function buildShortAyahPreview(ayahObj) {
-      if (!ayahObj || !ayahObj.text) return "";
-      let t = String(ayahObj.text);
-      if (typeof stripBasmalahPrefix === "function") {
-        t = stripBasmalahPrefix(t, ayahObj.surahNum, ayahObj.numberInSurah);
-      }
-      const words = t.trim().split(" ").filter(Boolean);
-      const preview = words.slice(0, 4).join(" ");
-      return preview.length > 34 ? (preview.slice(0, 34) + "…") : (words.length > 4 ? preview + "…" : preview);
-    }
-
     function populateAyahJumpOptions() {
-      ensureReaderJumpTitleWrapper();
-      const sel = document.getElementById("readerJumpSelect");
-      if (!sel || typeof readerState === "undefined") return;
-
-      const l = (typeof lang !== "undefined" && lang) ? lang : "ar";
-      const s = getBmStrings();
-      const chooseLbl = l === "fr" ? "Choisir un verset" : (l === "en" ? "Select Ayah" : "اختر الآية للانتقال إليها");
-
-      sel.innerHTML = "";
-      const hdrOpt = document.createElement("option");
-      hdrOpt.value = "";
-      hdrOpt.disabled = true;
-      hdrOpt.selected = true;
-      const titlePrefix = readerState.mode === "surah" ? getSurahDisplayName(readerState.id) : "";
-      hdrOpt.textContent = titlePrefix ? (titlePrefix + " — " + chooseLbl) : chooseLbl;
-      sel.appendChild(hdrOpt);
-
-      if (Array.isArray(readerState.ayahs) && readerState.ayahs.length) {
-        readerState.ayahs.forEach((a, idx) => {
-          const opt = document.createElement("option");
-          opt.value = String(idx);
-          if (readerState.mode === "surah") {
-            const snippet = (l === "ar") ? buildShortAyahPreview(a) : "";
-            opt.textContent = snippet ? (s.ayahWord + " " + a.numberInSurah + " — " + snippet) : (s.ayahWord + " " + a.numberInSurah);
-          } else {
-            opt.textContent = getSurahDisplayName(a.surahNum) + " - " + s.ayahWord + " " + a.numberInSurah;
-          }
-          sel.appendChild(opt);
-        });
-      } else if (readerState.mode === "surah" && typeof SURAHS_114 !== "undefined" && Array.isArray(SURAHS_114)) {
-        const meta = SURAHS_114[Number(readerState.id) - 1];
-        const count = meta ? Number(meta[3]) || 0 : 0;
-        for (let n = 1; n <= count; n++) {
-          const opt = document.createElement("option");
-          opt.value = String(n - 1);
-          opt.textContent = s.ayahWord + " " + n;
-          sel.appendChild(opt);
-        }
-      }
-      sel.value = "";
+      if (typeof populateReaderAyahSelect === "function") populateReaderAyahSelect();
     }
 
     function syncReaderJumpTitleUI() {
-      ensureReaderJumpTitleWrapper();
-      const mainEl = document.getElementById("mqJumpMainTxt");
-      const metaEl = document.getElementById("mqJumpMetaTxt");
-      if (!mainEl || !metaEl || typeof readerState === "undefined") return;
-      const l = (typeof lang !== "undefined" && lang) ? lang : "ar";
-      const s = (typeof UI_STRINGS !== "undefined" && UI_STRINGS[l]) ? UI_STRINGS[l] : { surahWord: "سورة", juzWord: "الجزء", hizbWord: "الحزب", ayahWord: "آية", makki: "مكية", madani: "مدنية" };
-
-      if (readerState.mode === "surah" && typeof SURAHS_114 !== "undefined" && Array.isArray(SURAHS_114)) {
-        const meta = SURAHS_114[Number(readerState.id) - 1];
-        if (meta) {
-          const num = meta[0];
-          const arName = meta[1];
-          const latName = meta[2];
-          const ayahs = meta[3];
-          const revShort = meta[4] === "M" ? s.makki : s.madani;
-          mainEl.textContent = (l === "ar") ? (num + "- " + s.surahWord + " " + arName) : (num + "- " + latName);
-          metaEl.textContent = revShort + " • " + ayahs + " " + s.ayahWord;
-          metaEl.style.display = "";
-          return;
-        }
-      } else if (readerState.mode === "juz") {
-        mainEl.textContent = s.juzWord + " " + readerState.id;
-        metaEl.textContent = readerState.id + " / 30";
-        metaEl.style.display = "";
-        return;
-      } else if (readerState.mode === "hizb") {
-        mainEl.textContent = s.hizbWord + " " + readerState.id;
-        metaEl.textContent = readerState.id + " / 60";
-        metaEl.style.display = "";
-        return;
-      }
-
-      mainEl.textContent = "";
-      metaEl.textContent = "";
-      metaEl.style.display = "none";
+      if (typeof updateCenterVisibleAyahIndicator === "function") updateCenterVisibleAyahIndicator();
     }
-
-    window.populateReaderJumpSelect = function () {
-      populateAyahJumpOptions();
-      syncReaderJumpTitleUI();
-    };
 
     const origRenderReader = window.renderReaderAyahs;
     if (typeof origRenderReader === "function") {
