@@ -797,6 +797,797 @@ if (fs.existsSync(audioPluginPath)) {
   fs.writeFileSync(audioPluginPath, ap, "utf8");
 }
 
+
+// ---------- 2b) توليد خدمة ومشغل القرآن الكريم في الخلفية وإشعارات الهاتف (MiqatQuranPlayerService & Plugin) ----------
+console.log("==> [2b/6] توليد مشغل القرآن في الخلفية وإشعارات الهاتف ومستشعر قلب الهاتف...");
+fs.writeFileSync(
+  path.join(JAVA_PKG_DIR, "MiqatQuranPlayerService.java"),
+  `package com.miqat.app;
+
+import android.app.Notification;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
+import android.app.PendingIntent;
+import android.app.Service;
+import android.content.Context;
+import android.content.Intent;
+import android.content.pm.ServiceInfo;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
+import android.hardware.Sensor;
+import android.hardware.SensorEvent;
+import android.hardware.SensorEventListener;
+import android.hardware.SensorManager;
+import android.media.AudioAttributes;
+import android.media.AudioFocusRequest;
+import android.media.AudioManager;
+import android.media.MediaMetadata;
+import android.media.MediaPlayer;
+import android.media.session.MediaSession;
+import android.media.session.PlaybackState;
+import android.net.wifi.WifiManager;
+import android.os.Build;
+import android.os.Handler;
+import android.os.IBinder;
+import android.os.Looper;
+import android.os.PowerManager;
+import android.os.SystemClock;
+import android.util.Log;
+
+public class MiqatQuranPlayerService extends Service implements SensorEventListener {
+    private static final String TAG = "MiqatQuranService";
+    public static final String CHANNEL_ID = "miqat_quran_playback_v1";
+    public static final int NOTIF_ID = 8201;
+
+    public static final String ACTION_PLAY_SURAH = "com.miqat.app.QURAN_PLAY_SURAH";
+    public static final String ACTION_PAUSE = "com.miqat.app.QURAN_PAUSE";
+    public static final String ACTION_RESUME = "com.miqat.app.QURAN_RESUME";
+    public static final String ACTION_TOGGLE = "com.miqat.app.QURAN_TOGGLE";
+    public static final String ACTION_NEXT = "com.miqat.app.QURAN_NEXT";
+    public static final String ACTION_PREV = "com.miqat.app.QURAN_PREV";
+    public static final String ACTION_STOP = "com.miqat.app.QURAN_STOP";
+    public static final String ACTION_SEEK_RATIO = "com.miqat.app.QURAN_SEEK_RATIO";
+    public static final String ACTION_UPDATE_OPTS = "com.miqat.app.QURAN_UPDATE_OPTS";
+
+    private static final String[] SURAH_NAMES_AR = {
+        "الفاتحة","البقرة","آل عمران","النساء","المائدة","الأنعام","الأعراف","الأنفال","التوبة","يونس",
+        "هود","يوسف","الرعد","إبراهيم","الحجر","النحل","الإسراء","الكهف","مريم","طه",
+        "الأنبياء","الحج","المؤمنون","النور","الفرقان","الشعراء","النمل","القصص","العنكبوت","الروم",
+        "لقمان","السجدة","الأحزاب","سبأ","فاطر","يس","الصافات","ص","الزمر","غافر",
+        "فصلت","الشورى","الزخرف","الدخان","الجاثية","الأحقاف","محمد","الفتح","الحجرات","ق",
+        "الذاريات","الطور","النجم","القمر","الرحمن","الواقعة","الحديد","المجادلة","الحشر","الممتحنة",
+        "الصف","الجمعة","المنافقون","التغابن","الطلاق","التحريم","الملك","القلم","الحاقة","المعارج",
+        "نوح","الجن","المزمل","المدثر","القيامة","الإنسان","المرسلات","النبأ","النازعات","عبس",
+        "التكوير","الانفطار","المطففين","الانشقاق","البروج","الطارق","الأعلى","الغاشية","الفجر","البلد",
+        "الشمس","الليل","الضحى","الشرح","التين","العلق","القدر","البينة","الزلزلة","العاديات",
+        "القارعة","التكاثر","العصر","الهمزة","الفيل","قريش","الماعون","الكوثر","الكافرون","النصر",
+        "المسد","الإخلاص","الفلق","الناس"
+    };
+
+    private static final String[] SURAH_NAMES_LAT = {
+        "Al-Faatiha","Al-Baqara","Aal-i-Imraan","An-Nisaa","Al-Maaida","Al-An'aam","Al-A'raaf","Al-Anfaal","At-Tawba","Yunus",
+        "Hud","Yusuf","Ar-Ra'd","Ibrahim","Al-Hijr","An-Nahl","Al-Israa","Al-Kahf","Maryam","Taa-Haa",
+        "Al-Anbiyaa","Al-Hajj","Al-Muminoon","An-Noor","Al-Furqaan","Ash-Shu'araa","An-Naml","Al-Qasas","Al-Ankaboot","Ar-Room",
+        "Luqman","As-Sajda","Al-Ahzaab","Saba","Faatir","Yaseen","As-Saaffaat","Saad","Az-Zumar","Ghafir",
+        "Fussilat","Ash-Shura","Az-Zukhruf","Ad-Dukhaan","Al-Jaathiya","Al-Ahqaf","Muhammad","Al-Fath","Al-Hujuraat","Qaaf",
+        "Adh-Dhaariyat","At-Tur","An-Najm","Al-Qamar","Ar-Rahmaan","Al-Waaqia","Al-Hadid","Al-Mujaadila","Al-Hashr","Al-Mumtahana",
+        "As-Saff","Al-Jumu'a","Al-Munaafiqoon","At-Taghaabun","At-Talaaq","At-Tahrim","Al-Mulk","Al-Qalam","Al-Haaqqa","Al-Ma'aarij",
+        "Nooh","Al-Jinn","Al-Muzzammil","Al-Muddaththir","Al-Qiyaama","Al-Insaan","Al-Mursalaat","An-Naba","An-Naazi'aat","Abasa",
+        "At-Takwir","Al-Infitaar","Al-Mutaffifin","Al-Inshiqaaq","Al-Burooj","At-Taariq","Al-A'laa","Al-Ghaashiya","Al-Fajr","Al-Balad",
+        "Ash-Shams","Al-Lail","Ad-Dhuhaa","Ash-Sharh","At-Tin","Al-Alaq","Al-Qadr","Al-Bayyina","Az-Zalzala","Al-Aadiyaat",
+        "Al-Qaari'a","At-Takaathur","Al-Asr","Al-Humaza","Al-Fil","Quraish","Al-Maa'un","Al-Kawthar","Al-Kaafiroon","An-Nasr",
+        "Al-Masad","Al-Ikhlaas","Al-Falaq","An-Naas"
+    };
+
+    private MediaPlayer mediaPlayer;
+    private MediaSession mediaSession;
+    private PowerManager.WakeLock wakeLock;
+    private WifiManager.WifiLock wifiLock;
+    private AudioManager audioManager;
+    private AudioFocusRequest focusRequest;
+    private SensorManager sensorManager;
+    private Sensor accelerometer;
+
+    private final Handler handler = new Handler(Looper.getMainLooper());
+    private boolean tickerRunning = false;
+
+    private int currentSurah = 1;
+    private String reciterName = "مشاري راشد العفاسي";
+    private String reciterId = "ar.alafasy";
+    private String fullSurahPrefix = "";
+    private String lang = "ar";
+    private boolean repeatSurah = false;
+    private String sleepMode = "off";
+    private long sleepEndAt = 0L;
+    private boolean isPlaying = false;
+    private boolean isPrepared = false;
+    private boolean fallbackTried = false;
+
+    // مستشعر قلب الهاتف على شاشته لإيقاف القراءة
+    private boolean sawFaceUp = false;
+    private long faceDownSinceMs = 0L;
+
+    private final Runnable progressTicker = new Runnable() {
+        @Override
+        public void run() {
+            if (!tickerRunning) return;
+            if ("timed".equals(sleepMode) && sleepEndAt > 0L && System.currentTimeMillis() >= sleepEndAt) {
+                stopAndNotifyJs("timer");
+                return;
+            }
+            updateMediaSessionState();
+            broadcastStateToPlugin();
+            handler.postDelayed(this, 600);
+        }
+    };
+
+    @Override
+    public void onCreate() {
+        super.onCreate();
+        createNotificationChannel();
+        audioManager = (AudioManager) getSystemService(Context.AUDIO_SERVICE);
+
+        PowerManager pm = (PowerManager) getSystemService(Context.POWER_SERVICE);
+        if (pm != null) {
+            wakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "Miqat::QuranPlaybackWakeLock");
+            wakeLock.setReferenceCounted(false);
+        }
+
+        WifiManager wm = (WifiManager) getApplicationContext().getSystemService(Context.WIFI_SERVICE);
+        if (wm != null) {
+            int wifiMode = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q
+                    ? WifiManager.WIFI_MODE_FULL_LOW_LATENCY
+                    : WifiManager.WIFI_MODE_FULL_HIGH_PERF;
+            wifiLock = wm.createWifiLock(wifiMode, "Miqat::QuranWifiLock");
+            wifiLock.setReferenceCounted(false);
+        }
+
+        sensorManager = (SensorManager) getSystemService(Context.SENSOR_SERVICE);
+        if (sensorManager != null) {
+            accelerometer = sensorManager.getDefaultSensor(Sensor.TYPE_ACCELEROMETER);
+        }
+
+        initMediaSession();
+    }
+
+    private void initMediaSession() {
+        mediaSession = new MediaSession(this, "MiqatQuranMediaSession");
+        mediaSession.setCallback(new MediaSession.Callback() {
+            @Override
+            public void onPlay() { resumePlayback(); }
+            @Override
+            public void onPause() { pausePlayback(); }
+            @Override
+            public void onSkipToNext() { playAdjacentSurah(1); }
+            @Override
+            public void onSkipToPrevious() { playAdjacentSurah(-1); }
+            @Override
+            public void onStop() { stopAndNotifyJs("user"); }
+            @Override
+            public void onSeekTo(long pos) {
+                if (mediaPlayer != null && isPrepared) {
+                    try {
+                        mediaPlayer.seekTo((int) pos);
+                        updateMediaSessionState();
+                    } catch (Exception ignored) {}
+                }
+            }
+        });
+        mediaSession.setActive(true);
+    }
+
+    @Override
+    public int onStartCommand(Intent intent, int flags, int startId) {
+        if (intent == null || intent.getAction() == null) {
+            return START_STICKY;
+        }
+        String action = intent.getAction();
+        switch (action) {
+            case ACTION_PLAY_SURAH: {
+                currentSurah = Math.max(1, Math.min(114, intent.getIntExtra("surahNum", currentSurah)));
+                String rn = intent.getStringExtra("reciterName");
+                if (rn != null && !rn.isEmpty()) reciterName = rn;
+                String rid = intent.getStringExtra("reciterId");
+                if (rid != null && !rid.isEmpty()) reciterId = rid;
+                String pref = intent.getStringExtra("fullSurahPrefix");
+                fullSurahPrefix = (pref != null) ? pref : "";
+                String lg = intent.getStringExtra("lang");
+                if (lg != null && !lg.isEmpty()) lang = lg;
+                repeatSurah = intent.getBooleanExtra("repeatSurah", repeatSurah);
+                String sm = intent.getStringExtra("sleepMode");
+                if (sm != null) sleepMode = sm;
+                sleepEndAt = intent.getLongExtra("sleepEndAt", 0L);
+
+                String primaryUrl = intent.getStringExtra("primaryUrl");
+                String fallbackUrl = intent.getStringExtra("fallbackUrl");
+                startSurahStream(primaryUrl, fallbackUrl);
+                break;
+            }
+            case ACTION_PAUSE:
+                pausePlayback();
+                break;
+            case ACTION_RESUME:
+                resumePlayback();
+                break;
+            case ACTION_TOGGLE:
+                if (isPlaying) pausePlayback(); else resumePlayback();
+                break;
+            case ACTION_NEXT:
+                playAdjacentSurah(1);
+                break;
+            case ACTION_PREV:
+                playAdjacentSurah(-1);
+                break;
+            case ACTION_SEEK_RATIO: {
+                double ratio = intent.getDoubleExtra("ratio", 0.0);
+                if (mediaPlayer != null && isPrepared) {
+                    try {
+                        int dur = mediaPlayer.getDuration();
+                        if (dur > 0) {
+                            mediaPlayer.seekTo((int) Math.max(0, Math.min(dur, ratio * dur)));
+                            updateMediaSessionState();
+                            broadcastStateToPlugin();
+                        }
+                    } catch (Exception ignored) {}
+                }
+                break;
+            }
+            case ACTION_UPDATE_OPTS: {
+                String rn = intent.getStringExtra("reciterName");
+                if (rn != null && !rn.isEmpty()) reciterName = rn;
+                String rid = intent.getStringExtra("reciterId");
+                if (rid != null && !rid.isEmpty()) reciterId = rid;
+                String pref = intent.getStringExtra("fullSurahPrefix");
+                if (pref != null) fullSurahPrefix = pref;
+                String lg = intent.getStringExtra("lang");
+                if (lg != null && !lg.isEmpty()) lang = lg;
+                repeatSurah = intent.getBooleanExtra("repeatSurah", repeatSurah);
+                String sm = intent.getStringExtra("sleepMode");
+                if (sm != null) sleepMode = sm;
+                sleepEndAt = intent.getLongExtra("sleepEndAt", 0L);
+                updateNotificationAndMetadata();
+                break;
+            }
+            case ACTION_STOP:
+                stopAndNotifyJs("user");
+                break;
+        }
+        return START_STICKY;
+    }
+
+    private String buildSurahTitle(int sNum) {
+        int idx = Math.max(0, Math.min(113, sNum - 1));
+        if ("fr".equals(lang)) return "Sourate " + SURAH_NAMES_LAT[idx];
+        if ("en".equals(lang)) return "Surah " + SURAH_NAMES_LAT[idx];
+        return "سورة " + SURAH_NAMES_AR[idx];
+    }
+
+    private String buildPrimaryUrlForSurah(int sNum) {
+        String padded = String.format(java.util.Locale.US, "%03d", sNum);
+        if (fullSurahPrefix != null && !fullSurahPrefix.isEmpty()) {
+            return fullSurahPrefix + padded + ".mp3";
+        }
+        String rid = (reciterId != null && !reciterId.isEmpty()) ? reciterId : "ar.alafasy";
+        return "https://cdn.islamic.network/quran/audio-surah/128/" + rid + "/" + sNum + ".mp3";
+    }
+
+    private String buildFallbackUrlForSurah(int sNum) {
+        return "https://cdn.islamic.network/quran/audio-surah/128/ar.alafasy/" + sNum + ".mp3";
+    }
+
+    private void acquireLocksAndSensors() {
+        try {
+            if (wakeLock != null && !wakeLock.isHeld()) wakeLock.acquire(6 * 60 * 60 * 1000L);
+        } catch (Exception ignored) {}
+        try {
+            if (wifiLock != null && !wifiLock.isHeld()) wifiLock.acquire();
+        } catch (Exception ignored) {}
+        sawFaceUp = false;
+        faceDownSinceMs = 0L;
+        if (sensorManager != null && accelerometer != null) {
+            try {
+                sensorManager.unregisterListener(this);
+                sensorManager.registerListener(this, accelerometer, SensorManager.SENSOR_DELAY_NORMAL);
+            } catch (Exception ignored) {}
+        }
+    }
+
+    private void releaseLocksAndSensors() {
+        try {
+            if (wakeLock != null && wakeLock.isHeld()) wakeLock.release();
+        } catch (Exception ignored) {}
+        try {
+            if (wifiLock != null && wifiLock.isHeld()) wifiLock.release();
+        } catch (Exception ignored) {}
+        if (sensorManager != null) {
+            try { sensorManager.unregisterListener(this); } catch (Exception ignored) {}
+        }
+    }
+
+    private void requestAudioFocus() {
+        if (audioManager == null) return;
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                if (focusRequest == null) {
+                    AudioAttributes attrs = new AudioAttributes.Builder()
+                            .setUsage(AudioAttributes.USAGE_MEDIA)
+                            .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+                            .build();
+                    focusRequest = new AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)
+                            .setAudioAttributes(attrs)
+                            .setWillPauseWhenDucked(false)
+                            .build();
+                }
+                audioManager.requestAudioFocus(focusRequest);
+            } else {
+                audioManager.requestAudioFocus(null, AudioManager.STREAM_MUSIC, AudioManager.AUDIOFOCUS_GAIN);
+            }
+        } catch (Exception ignored) {}
+    }
+
+    private void startSurahStream(String explicitPrimary, String explicitFallback) {
+        fallbackTried = false;
+        isPrepared = false;
+        isPlaying = true;
+        requestAudioFocus();
+        acquireLocksAndSensors();
+
+        String url = (explicitPrimary != null && !explicitPrimary.isEmpty())
+                ? explicitPrimary
+                : buildPrimaryUrlForSurah(currentSurah);
+        final String fbUrl = (explicitFallback != null && !explicitFallback.isEmpty())
+                ? explicitFallback
+                : buildFallbackUrlForSurah(currentSurah);
+
+        startForegroundCompat(buildNotification());
+        updateNotificationAndMetadata();
+        startTicker();
+        broadcastStateToPlugin();
+
+        playUrlInternal(url, fbUrl);
+    }
+
+    private void playUrlInternal(final String url, final String fbUrl) {
+        try {
+            if (mediaPlayer != null) {
+                try { mediaPlayer.stop(); } catch (Exception ignored) {}
+                try { mediaPlayer.release(); } catch (Exception ignored) {}
+                mediaPlayer = null;
+            }
+            mediaPlayer = new MediaPlayer();
+            mediaPlayer.setAudioAttributes(
+                    new AudioAttributes.Builder()
+                            .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+                            .setUsage(AudioAttributes.USAGE_MEDIA)
+                            .build()
+            );
+            mediaPlayer.setWakeMode(getApplicationContext(), PowerManager.PARTIAL_WAKE_LOCK);
+            mediaPlayer.setDataSource(url);
+            mediaPlayer.setOnPreparedListener(mp -> {
+                isPrepared = true;
+                if (isPlaying) {
+                    mp.start();
+                }
+                updateNotificationAndMetadata();
+                broadcastStateToPlugin();
+            });
+            mediaPlayer.setOnCompletionListener(mp -> handleSurahCompleted());
+            mediaPlayer.setOnErrorListener((mp, what, extra) -> {
+                Log.w(TAG, "MediaPlayer error: " + what + "/" + extra + " url=" + url);
+                if (!fallbackTried && fbUrl != null && !fbUrl.equals(url)) {
+                    fallbackTried = true;
+                    playUrlInternal(fbUrl, null);
+                    return true;
+                }
+                playAdjacentSurah(1);
+                return true;
+            });
+            mediaPlayer.prepareAsync();
+        } catch (Exception e) {
+            if (!fallbackTried && fbUrl != null && !fbUrl.equals(url)) {
+                fallbackTried = true;
+                playUrlInternal(fbUrl, null);
+            } else {
+                stopAndNotifyJs("error");
+            }
+        }
+    }
+
+    private void handleSurahCompleted() {
+        if ("end_of_surah".equals(sleepMode)) {
+            stopAndNotifyJs("timer");
+            return;
+        }
+        if (repeatSurah) {
+            startSurahStream(null, null);
+            return;
+        }
+        playAdjacentSurah(1);
+    }
+
+    private void playAdjacentSurah(int delta) {
+        int next = currentSurah + delta;
+        if (next > 114) next = 1;
+        if (next < 1) next = 114;
+        currentSurah = next;
+        startSurahStream(null, null);
+    }
+
+    private void pausePlayback() {
+        isPlaying = false;
+        if (mediaPlayer != null && isPrepared) {
+            try {
+                if (mediaPlayer.isPlaying()) mediaPlayer.pause();
+            } catch (Exception ignored) {}
+        }
+        if (sensorManager != null) {
+            try { sensorManager.unregisterListener(this); } catch (Exception ignored) {}
+        }
+        updateNotificationAndMetadata();
+        broadcastStateToPlugin();
+    }
+
+    private void resumePlayback() {
+        isPlaying = true;
+        requestAudioFocus();
+        acquireLocksAndSensors();
+        if (mediaPlayer != null && isPrepared) {
+            try {
+                mediaPlayer.start();
+                startForegroundCompat(buildNotification());
+                updateNotificationAndMetadata();
+                startTicker();
+                broadcastStateToPlugin();
+                return;
+            } catch (Exception ignored) {}
+        }
+        startSurahStream(null, null);
+    }
+
+    private void stopAndNotifyJs(String reason) {
+        isPlaying = false;
+        isPrepared = false;
+        tickerRunning = false;
+        handler.removeCallbacks(progressTicker);
+        releaseLocksAndSensors();
+
+        if (mediaPlayer != null) {
+            try { mediaPlayer.stop(); } catch (Exception ignored) {}
+            try { mediaPlayer.release(); } catch (Exception ignored) {}
+            mediaPlayer = null;
+        }
+        if (mediaSession != null) {
+            try {
+                mediaSession.setPlaybackState(new PlaybackState.Builder()
+                        .setState(PlaybackState.STATE_STOPPED, 0, 1.0f)
+                        .build());
+            } catch (Exception ignored) {}
+        }
+        MiqatQuranPlayerPlugin.notifyStopped(reason);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+            stopForeground(STOP_FOREGROUND_REMOVE);
+        } else {
+            stopForeground(true);
+        }
+        stopSelf();
+    }
+
+    private void startTicker() {
+        if (!tickerRunning) {
+            tickerRunning = true;
+            handler.removeCallbacks(progressTicker);
+            handler.post(progressTicker);
+        }
+    }
+
+    private void broadcastStateToPlugin() {
+        long pos = 0L;
+        long dur = 0L;
+        if (mediaPlayer != null && isPrepared) {
+            try {
+                pos = Math.max(0, mediaPlayer.getCurrentPosition());
+                dur = Math.max(0, mediaPlayer.getDuration());
+            } catch (Exception ignored) {}
+        }
+        MiqatQuranPlayerPlugin.notifyUpdate(isPlaying, currentSurah, pos, dur);
+    }
+
+    private void updateMediaSessionState() {
+        if (mediaSession == null) return;
+        long pos = 0L;
+        if (mediaPlayer != null && isPrepared) {
+            try { pos = Math.max(0, mediaPlayer.getCurrentPosition()); } catch (Exception ignored) {}
+        }
+        int state = isPlaying ? PlaybackState.STATE_PLAYING : PlaybackState.STATE_PAUSED;
+        long actions = PlaybackState.ACTION_PLAY
+                | PlaybackState.ACTION_PAUSE
+                | PlaybackState.ACTION_PLAY_PAUSE
+                | PlaybackState.ACTION_SKIP_TO_PREVIOUS
+                | PlaybackState.ACTION_SKIP_TO_NEXT
+                | PlaybackState.ACTION_STOP
+                | PlaybackState.ACTION_SEEK_TO;
+        PlaybackState pb = new PlaybackState.Builder()
+                .setActions(actions)
+                .setState(state, pos, 1.0f, SystemClock.elapsedRealtime())
+                .build();
+        mediaSession.setPlaybackState(pb);
+    }
+
+    private void updateNotificationAndMetadata() {
+        String title = buildSurahTitle(currentSurah);
+        long dur = 0L;
+        if (mediaPlayer != null && isPrepared) {
+            try { dur = Math.max(0, mediaPlayer.getDuration()); } catch (Exception ignored) {}
+        }
+        if (mediaSession != null) {
+            Bitmap art = BitmapFactory.decodeResource(getResources(), R.mipmap.ic_launcher);
+            MediaMetadata.Builder mb = new MediaMetadata.Builder()
+                    .putString(MediaMetadata.METADATA_KEY_TITLE, title)
+                    .putString(MediaMetadata.METADATA_KEY_ARTIST, reciterName)
+                    .putString(MediaMetadata.METADATA_KEY_ALBUM, "ميقات - القرآن الكريم");
+            if (dur > 0) mb.putLong(MediaMetadata.METADATA_KEY_DURATION, dur);
+            if (art != null) mb.putBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART, art);
+            mediaSession.setMetadata(mb.build());
+            updateMediaSessionState();
+        }
+        NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
+        if (nm != null) {
+            nm.notify(NOTIF_ID, buildNotification());
+        }
+    }
+
+    private Notification buildNotification() {
+        String title = buildSurahTitle(currentSurah);
+        Intent openIntent = new Intent(this, MainActivity.class);
+        openIntent.setFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+        PendingIntent contentPi = PendingIntent.getActivity(
+                this, 8210, openIntent,
+                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
+        );
+
+        PendingIntent prevPi = serviceActionPi(ACTION_PREV, 8211);
+        PendingIntent togglePi = serviceActionPi(ACTION_TOGGLE, 8212);
+        PendingIntent nextPi = serviceActionPi(ACTION_NEXT, 8213);
+        PendingIntent stopPi = serviceActionPi(ACTION_STOP, 8214);
+
+        int toggleIcon = isPlaying ? android.R.drawable.ic_media_pause : android.R.drawable.ic_media_play;
+        String toggleTitle = isPlaying ? "إيقاف مؤقت" : "تشغيل";
+        Bitmap largeIcon = BitmapFactory.decodeResource(getResources(), R.mipmap.ic_launcher);
+
+        Notification.MediaStyle mediaStyle = new Notification.MediaStyle()
+                .setMediaSession(mediaSession.getSessionToken())
+                .setShowActionsInCompactView(0, 1, 2);
+
+        Notification.Builder nb = (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O)
+                ? new Notification.Builder(this, CHANNEL_ID)
+                : new Notification.Builder(this);
+
+        nb.setSmallIcon(R.drawable.ic_stat_miqat)
+          .setLargeIcon(largeIcon)
+          .setContentTitle(title)
+          .setContentText(reciterName)
+          .setSubText("ميقات • القرآن الكريم")
+          .setContentIntent(contentPi)
+          .setOngoing(isPlaying)
+          .setOnlyAlertOnce(true)
+          .setVisibility(Notification.VISIBILITY_PUBLIC)
+          .addAction(new Notification.Action.Builder(android.R.drawable.ic_media_previous, "السابقة", prevPi).build())
+          .addAction(new Notification.Action.Builder(toggleIcon, toggleTitle, togglePi).build())
+          .addAction(new Notification.Action.Builder(android.R.drawable.ic_media_next, "التالية", nextPi).build())
+          .addAction(new Notification.Action.Builder(android.R.drawable.ic_menu_close_clear_cancel, "إيقاف", stopPi).build())
+          .setStyle(mediaStyle);
+
+        return nb.build();
+    }
+
+    private PendingIntent serviceActionPi(String action, int reqCode) {
+        Intent i = new Intent(this, MiqatQuranPlayerService.class);
+        i.setAction(action);
+        return PendingIntent.getService(
+                this, reqCode, i,
+                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
+        );
+    }
+
+    private void startForegroundCompat(Notification notification) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            startForeground(NOTIF_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK);
+        } else {
+            startForeground(NOTIF_ID, notification);
+        }
+    }
+
+    private void createNotificationChannel() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
+            if (nm != null) {
+                NotificationChannel ch = new NotificationChannel(
+                        CHANNEL_ID,
+                        "تلاوة القرآن الكريم — ميقات",
+                        NotificationManager.IMPORTANCE_LOW
+                );
+                ch.setDescription("قارئ القرآن الكريم في الخلفية وإشعارات التحكم");
+                ch.setShowBadge(false);
+                ch.setSound(null, null);
+                nm.createNotificationChannel(ch);
+            }
+        }
+    }
+
+    @Override
+    public void onSensorChanged(SensorEvent event) {
+        if (!isPlaying || event == null || event.values == null || event.values.length < 3) return;
+        float x = event.values[0];
+        float y = event.values[1];
+        float z = event.values[2];
+
+        if (z > 2.5f) {
+            sawFaceUp = true;
+            faceDownSinceMs = 0L;
+        } else if (sawFaceUp && z < -7.5f && Math.abs(x) < 4.8f && Math.abs(y) < 4.8f) {
+            long now = SystemClock.elapsedRealtime();
+            if (faceDownSinceMs == 0L) {
+                faceDownSinceMs = now;
+            } else if (now - faceDownSinceMs >= 450L) {
+                sawFaceUp = false;
+                faceDownSinceMs = 0L;
+                stopAndNotifyJs("flip");
+            }
+        } else {
+            faceDownSinceMs = 0L;
+        }
+    }
+
+    @Override
+    public void onAccuracyChanged(Sensor sensor, int accuracy) {}
+
+    @Override
+    public void onDestroy() {
+        tickerRunning = false;
+        handler.removeCallbacks(progressTicker);
+        releaseLocksAndSensors();
+        if (mediaPlayer != null) {
+            try { mediaPlayer.release(); } catch (Exception ignored) {}
+            mediaPlayer = null;
+        }
+        if (mediaSession != null) {
+            try { mediaSession.release(); } catch (Exception ignored) {}
+            mediaSession = null;
+        }
+        super.onDestroy();
+    }
+
+    @Override
+    public IBinder onBind(Intent intent) {
+        return null;
+    }
+}
+`,
+  "utf8"
+);
+
+fs.writeFileSync(
+  path.join(JAVA_PKG_DIR, "MiqatQuranPlayerPlugin.java"),
+  `package com.miqat.app;
+
+import android.content.Context;
+import android.content.Intent;
+import android.os.Build;
+import com.getcapacitor.JSObject;
+import com.getcapacitor.Plugin;
+import com.getcapacitor.PluginCall;
+import com.getcapacitor.PluginMethod;
+import com.getcapacitor.annotation.CapacitorPlugin;
+
+@CapacitorPlugin(name = "MiqatQuranPlayer")
+public class MiqatQuranPlayerPlugin extends Plugin {
+    private static MiqatQuranPlayerPlugin activeInstance;
+
+    @Override
+    public void load() {
+        activeInstance = this;
+    }
+
+    public static void notifyUpdate(boolean isPlaying, int surahNum, long positionMs, long durationMs) {
+        if (activeInstance == null) return;
+        JSObject data = new JSObject();
+        data.put("isPlaying", isPlaying);
+        data.put("surahNum", surahNum);
+        data.put("positionMs", positionMs);
+        data.put("durationMs", durationMs);
+        activeInstance.notifyListeners("onPlaybackUpdate", data);
+    }
+
+    public static void notifyStopped(String reason) {
+        if (activeInstance == null) return;
+        JSObject data = new JSObject();
+        data.put("reason", reason != null ? reason : "user");
+        activeInstance.notifyListeners("onPlaybackStopped", data);
+    }
+
+    private void dispatchToService(Intent intent) {
+        Context ctx = getContext();
+        if (ctx == null) return;
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            ctx.startForegroundService(intent);
+        } else {
+            ctx.startService(intent);
+        }
+    }
+
+    @PluginMethod
+    public void playSurah(PluginCall call) {
+        Intent i = new Intent(getContext(), MiqatQuranPlayerService.class);
+        i.setAction(MiqatQuranPlayerService.ACTION_PLAY_SURAH);
+        i.putExtra("surahNum", call.getInt("surahNum", 1));
+        i.putExtra("reciterName", call.getString("reciterName", ""));
+        i.putExtra("reciterId", call.getString("reciterId", "ar.alafasy"));
+        i.putExtra("fullSurahPrefix", call.getString("fullSurahPrefix", ""));
+        i.putExtra("primaryUrl", call.getString("primaryUrl", ""));
+        i.putExtra("fallbackUrl", call.getString("fallbackUrl", ""));
+        i.putExtra("repeatSurah", call.getBoolean("repeatSurah", false));
+        i.putExtra("sleepMode", call.getString("sleepMode", "off"));
+        Long endAt = call.getLong("sleepEndAt", 0L);
+        i.putExtra("sleepEndAt", endAt != null ? endAt : 0L);
+        i.putExtra("lang", call.getString("lang", "ar"));
+        dispatchToService(i);
+        call.resolve();
+    }
+
+    @PluginMethod
+    public void pause(PluginCall call) {
+        Intent i = new Intent(getContext(), MiqatQuranPlayerService.class);
+        i.setAction(MiqatQuranPlayerService.ACTION_PAUSE);
+        getContext().startService(i);
+        call.resolve();
+    }
+
+    @PluginMethod
+    public void resume(PluginCall call) {
+        Intent i = new Intent(getContext(), MiqatQuranPlayerService.class);
+        i.setAction(MiqatQuranPlayerService.ACTION_RESUME);
+        dispatchToService(i);
+        call.resolve();
+    }
+
+    @PluginMethod
+    public void seekRatio(PluginCall call) {
+        Double r = call.getDouble("ratio", 0.0);
+        Intent i = new Intent(getContext(), MiqatQuranPlayerService.class);
+        i.setAction(MiqatQuranPlayerService.ACTION_SEEK_RATIO);
+        i.putExtra("ratio", r != null ? r : 0.0);
+        getContext().startService(i);
+        call.resolve();
+    }
+
+    @PluginMethod
+    public void updateOptions(PluginCall call) {
+        Intent i = new Intent(getContext(), MiqatQuranPlayerService.class);
+        i.setAction(MiqatQuranPlayerService.ACTION_UPDATE_OPTS);
+        i.putExtra("reciterName", call.getString("reciterName", ""));
+        i.putExtra("reciterId", call.getString("reciterId", "ar.alafasy"));
+        i.putExtra("fullSurahPrefix", call.getString("fullSurahPrefix", ""));
+        i.putExtra("repeatSurah", call.getBoolean("repeatSurah", false));
+        i.putExtra("sleepMode", call.getString("sleepMode", "off"));
+        Long endAt = call.getLong("sleepEndAt", 0L);
+        i.putExtra("sleepEndAt", endAt != null ? endAt : 0L);
+        i.putExtra("lang", call.getString("lang", "ar"));
+        getContext().startService(i);
+        call.resolve();
+    }
+
+    @PluginMethod
+    public void stop(PluginCall call) {
+        Intent i = new Intent(getContext(), MiqatQuranPlayerService.class);
+        i.setAction(MiqatQuranPlayerService.ACTION_STOP);
+        getContext().startService(i);
+        call.resolve();
+    }
+}
+`,
+  "utf8"
+);
+
 // ---------- 3) تسجيل الإضافات الثلاث + زر العودة الأصلي في MainActivity.java ----------
 console.log("==> [3/6] تجهيز MainActivity.java بالإضافات وزر العودة الأصلي...");
 const hasLegacyNative = fs.existsSync(path.join(JAVA_PKG_DIR, "MiqatNativePlugin.java"));
@@ -825,6 +1616,7 @@ public class MainActivity extends BridgeActivity {
         ${hasLegacyNative ? "registerPlugin(MiqatNativePlugin.class);" : ""}
         registerPlugin(MiqatAudioPlugin.class);
         registerPlugin(MiqatLocationPlugin.class);
+        registerPlugin(MiqatQuranPlayerPlugin.class);
         super.onCreate(savedInstanceState);
 
         getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
@@ -861,7 +1653,10 @@ if (fs.existsSync(MANIFEST)) {
   xml = xml.replace(/\s*<uses-permission[^>]*READ_EXTERNAL_STORAGE[^>]*\/>/g, "");
   const perms = [
     '<uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />',
-    '<uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />'
+    '<uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />',
+    '<uses-permission android:name="android.permission.FOREGROUND_SERVICE" />',
+    '<uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />',
+    '<uses-permission android:name="android.permission.WAKE_LOCK" />'
   ];
   for (const p of perms) {
     const key = p.match(/android:name="([^"]+)"/)[1];
@@ -891,6 +1686,11 @@ if (fs.existsSync(MANIFEST)) {
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_info_vertical_coral" />
         </receiver>
+        <service
+            android:name=".MiqatQuranPlayerService"
+            android:enabled="true"
+            android:exported="false"
+            android:foregroundServiceType="mediaPlayback" />
 `;
   if (!xml.includes("WidgetHorizontalBlueProvider")) {
     xml = xml.replace("</application>", `${widgetsBlock}\n    </application>`);
@@ -2410,17 +3210,7 @@ if (fs.existsSync(WEB_DIR)) {
       return 0;
     }
 
-    window.playFullSurahContinuous = function () {
-      if (typeof playQuranAyahAt === "function") {
-        playQuranAyahAt(getStartAyahIndexForCurrentView());
-      }
-    };
-
-    window.playFullSurahOrAyahs = function () {
-      if (typeof playQuranAyahAt === "function") {
-        playQuranAyahAt(getStartAyahIndexForCurrentView());
-      }
-    };
+// Full-surah player & native foreground notification handled directly by index.html + MiqatQuranPlayerPlugin
 
     function jumpToAyahByIndex(targetIdx) {
       if (typeof readerState === "undefined" || !Array.isArray(readerState.ayahs)) return;
