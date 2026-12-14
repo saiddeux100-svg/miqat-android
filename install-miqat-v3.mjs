@@ -846,6 +846,10 @@ import android.media.MediaMetadata;
 import android.media.MediaPlayer;
 import android.media.session.MediaSession;
 import android.media.session.PlaybackState;
+import android.net.ConnectivityManager;
+import android.net.Network;
+import android.net.NetworkCapabilities;
+import android.net.NetworkInfo;
 import android.net.wifi.WifiManager;
 import android.os.Build;
 import android.os.Handler;
@@ -1287,8 +1291,32 @@ public class MiqatQuranPlayerService extends Service implements SensorEventListe
         } catch (Exception ignored) {}
     }
 
+    private boolean hasActiveInternet() {
+        try {
+            ConnectivityManager cm = (ConnectivityManager) getSystemService(Context.CONNECTIVITY_SERVICE);
+            if (cm == null) return true;
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                Network net = cm.getActiveNetwork();
+                if (net == null) return false;
+                NetworkCapabilities caps = cm.getNetworkCapabilities(net);
+                if (caps == null) return false;
+                return caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET);
+            } else {
+                NetworkInfo ni = cm.getActiveNetworkInfo();
+                return ni != null && ni.isConnected();
+            }
+        } catch (Exception ignored) {
+            return true;
+        }
+    }
+
     private void startSurahStream(String explicitPrimary, String explicitFallback, long resumePosMs) {
         handler.removeCallbacks(retryConnectRunnable);
+        if (!hasActiveInternet()) {
+            Log.w(TAG, "No internet connection before starting stream");
+            stopAndNotifyJs("offline");
+            return;
+        }
         reconnectAttempts = 0;
         stalledTicks = 0;
         lastWatchdogPosMs = -1L;
@@ -1396,6 +1424,10 @@ public class MiqatQuranPlayerService extends Service implements SensorEventListe
             });
             mediaPlayer.setOnErrorListener((mp, what, extra) -> {
                 Log.w(TAG, "MediaPlayer error: " + what + "/" + extra + " url=" + url + " pos=" + lastKnownPosMs);
+                if (!hasActiveInternet() || (!isPrepared && lastKnownPosMs == 0L && reconnectAttempts >= 1)) {
+                    stopAndNotifyJs("offline");
+                    return true;
+                }
                 if (isPlaying) {
                     scheduleStreamRecovery();
                 }
@@ -1999,6 +2031,7 @@ if (fs.existsSync(MANIFEST)) {
   const perms = [
     '<uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />',
     '<uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />',
+    '<uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />',
     '<uses-permission android:name="android.permission.FOREGROUND_SERVICE" />',
     '<uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />',
     '<uses-permission android:name="android.permission.WAKE_LOCK" />',
