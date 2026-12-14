@@ -133,8 +133,24 @@ console.log("==> [1b/6] فحص وتحديث أيقونة التطبيق تلقا
     }
   }
 
+  // حتى لو لم يتوفر ملف app-icon.png في الجذر، نستخرج الشعار المدمج من index.html لضمان وجود صورة الإشعارات دائماً
   if (!customIconPath) {
-    console.log("   ℹ لم يُعثر على ملف app-icon.png أو app-icon.jpg في جذر المستودع — ستبقى الأيقونة الحالية كما هي.");
+    try {
+      const idxFile = path.join(WEB_DIR, "index.html");
+      if (fs.existsSync(idxFile)) {
+        const idxTxt = fs.readFileSync(idxFile, "utf8");
+        const mB64 = idxTxt.match(/class="mq-splash-img"\s+src="data:image\/webp;base64,([^"]+)"/);
+        if (mB64 && mB64[1]) {
+          const tmpWebp = path.resolve(".miqat-extracted-icon.webp");
+          fs.writeFileSync(tmpWebp, Buffer.from(mB64[1], "base64"));
+          customIconPath = tmpWebp;
+          console.log("   ✔ تم استخراج شعار التطبيق المدمج لتجهيز صورة مشغل الصوت في الإشعارات.");
+        }
+      }
+    } catch (_) {}
+  }
+  if (!customIconPath) {
+    console.log("   ℹ لم يُعثر على ملف أيقونة — ستبقى الأيقونة الحالية كما هي.");
     return;
   }
 
@@ -268,8 +284,10 @@ for sub in ("drawable", "drawable-v24"):
 
 nodpi_dir = os.path.join(res_dir, "drawable-nodpi")
 os.makedirs(nodpi_dir, exist_ok=True)
-remove_old_variants(nodpi_dir, {"ic_launcher_foreground", "ic_launcher_background"})
+remove_old_variants(nodpi_dir, {"ic_launcher_foreground", "ic_launcher_background", "miqat_media_art"})
 make_feathered_layer(im, 432, 0.78, None).save(os.path.join(nodpi_dir, "ic_launcher_foreground.png"), "PNG")
+media_art = im.resize((256, 256), Image.Resampling.LANCZOS)
+media_art.save(os.path.join(nodpi_dir, "miqat_media_art.png"), "PNG", optimize=True)
 
 values_dir = os.path.join(res_dir, "values")
 os.makedirs(values_dir, exist_ok=True)
@@ -811,9 +829,12 @@ import android.app.PendingIntent;
 import android.app.Service;
 import android.content.Context;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.content.pm.ServiceInfo;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
+import android.graphics.Canvas;
+import android.graphics.drawable.Drawable;
 import android.hardware.Sensor;
 import android.hardware.SensorEvent;
 import android.hardware.SensorEventListener;
@@ -836,6 +857,7 @@ import android.util.Log;
 
 public class MiqatQuranPlayerService extends Service implements SensorEventListener {
     private static final String TAG = "MiqatQuranService";
+    private static final String PREFS_STATE = "miqat_quran_player_state_v2";
     public static final String CHANNEL_ID = "miqat_quran_playback_v1";
     public static final int NOTIF_ID = 8201;
 
@@ -901,11 +923,58 @@ public class MiqatQuranPlayerService extends Service implements SensorEventListe
     private long sleepEndAt = 0L;
     private boolean isPlaying = false;
     private boolean isPrepared = false;
-    private boolean fallbackTried = false;
+    private boolean pausedByTransientFocus = false;
 
-    // مستشعر قلب الهاتف على شاشته لإيقاف القراءة
+    // ذاكرة موضع التلاوة الدقيقة لمنع الرجوع إلى 00:00 عند انقطاع الشبكة
+    private long lastKnownPosMs = 0L;
+    private long lastKnownDurationMs = 0L;
+    private long pendingSeekMs = 0L;
+    private int reconnectAttempts = 0;
+    private static final int MAX_RECONNECT_ATTEMPTS = 6;
+    private long lastWatchdogPosMs = -1L;
+    private int stalledTicks = 0;
+    private int persistTickCounter = 0;
+    private long playbackStartedAtMs = 0L;
+
+    // مستشعر قلب الهاتف على شاشته لإيقاف القراءة (معايرة دقيقة 1.3 ثانية)
     private boolean sawFaceUp = false;
     private long faceDownSinceMs = 0L;
+
+    private final AudioManager.OnAudioFocusChangeListener audioFocusListener = focusChange -> {
+        if (focusChange == AudioManager.AUDIOFOCUS_GAIN) {
+            if (mediaPlayer != null && isPrepared) {
+                try { mediaPlayer.setVolume(1.0f, 1.0f); } catch (Exception ignored) {}
+            }
+            if (pausedByTransientFocus) {
+                pausedByTransientFocus = false;
+                resumePlayback();
+            }
+        } else if (focusChange == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK) {
+            if (mediaPlayer != null && isPrepared) {
+                try { mediaPlayer.setVolume(0.25f, 0.25f); } catch (Exception ignored) {}
+            }
+        } else if (focusChange == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT) {
+            if (isPlaying) {
+                pausedByTransientFocus = true;
+                pausePlaybackInternal(false);
+            }
+        } else if (focusChange == AudioManager.AUDIOFOCUS_LOSS) {
+            pausedByTransientFocus = false;
+            if (isPlaying) {
+                pausePlaybackInternal(false);
+            }
+        }
+    };
+
+    private final Runnable retryConnectRunnable = () -> {
+        if (!isPlaying) return;
+        long resumeAt = Math.max(lastKnownPosMs, pendingSeekMs);
+        String primaryUrl = buildPrimaryUrlForSurah(currentSurah);
+        String fallbackUrl = buildFallbackUrlForSurah(currentSurah);
+        String targetUrl = (reconnectAttempts % 2 == 0) ? fallbackUrl : primaryUrl;
+        Log.i(TAG, "Reconnecting surah " + currentSurah + " at " + resumeAt + "ms (attempt " + reconnectAttempts + ")");
+        playUrlInternal(targetUrl, fallbackUrl, resumeAt);
+    };
 
     private final Runnable progressTicker = new Runnable() {
         @Override
@@ -914,6 +983,33 @@ public class MiqatQuranPlayerService extends Service implements SensorEventListe
             if ("timed".equals(sleepMode) && sleepEndAt > 0L && System.currentTimeMillis() >= sleepEndAt) {
                 stopAndNotifyJs("timer");
                 return;
+            }
+            if (mediaPlayer != null && isPrepared && isPlaying) {
+                try {
+                    long pos = Math.max(0, mediaPlayer.getCurrentPosition());
+                    long dur = Math.max(0, mediaPlayer.getDuration());
+                    if (pos > 0) {
+                        lastKnownPosMs = pos;
+                    }
+                    if (dur > 0) {
+                        lastKnownDurationMs = dur;
+                    }
+                    if (pos == lastWatchdogPosMs) {
+                        stalledTicks++;
+                        if (stalledTicks >= 14) { // ~8.4 ثوانٍ دون تقدم بسبب تجمد الشبكة
+                            stalledTicks = 0;
+                            scheduleStreamRecovery();
+                        }
+                    } else {
+                        lastWatchdogPosMs = pos;
+                        stalledTicks = 0;
+                    }
+                } catch (Exception ignored) {}
+            }
+            persistTickCounter++;
+            if (persistTickCounter >= 5) {
+                persistTickCounter = 0;
+                savePersistedPlaybackState();
             }
             updateMediaSessionState();
             broadcastStateToPlugin();
@@ -965,10 +1061,14 @@ public class MiqatQuranPlayerService extends Service implements SensorEventListe
             public void onStop() { stopAndNotifyJs("user"); }
             @Override
             public void onSeekTo(long pos) {
+                long target = Math.max(0, pos);
+                lastKnownPosMs = target;
+                pendingSeekMs = target;
                 if (mediaPlayer != null && isPrepared) {
                     try {
-                        mediaPlayer.seekTo((int) pos);
+                        mediaPlayer.seekTo((int) target);
                         updateMediaSessionState();
+                        broadcastStateToPlugin();
                     } catch (Exception ignored) {}
                 }
             }
@@ -976,15 +1076,51 @@ public class MiqatQuranPlayerService extends Service implements SensorEventListe
         mediaSession.setActive(true);
     }
 
+    private void savePersistedPlaybackState() {
+        try {
+            SharedPreferences sp = getSharedPreferences(PREFS_STATE, Context.MODE_PRIVATE);
+            sp.edit()
+              .putInt("surahNum", currentSurah)
+              .putString("reciterName", reciterName)
+              .putString("reciterId", reciterId)
+              .putString("fullSurahPrefix", fullSurahPrefix)
+              .putString("lang", lang)
+              .putBoolean("repeatSurah", repeatSurah)
+              .putLong("lastPosMs", lastKnownPosMs)
+              .putBoolean("wasPlaying", isPlaying)
+              .apply();
+        } catch (Exception ignored) {}
+    }
+
+    private void clearPersistedPlayingFlag() {
+        try {
+            SharedPreferences sp = getSharedPreferences(PREFS_STATE, Context.MODE_PRIVATE);
+            sp.edit().putBoolean("wasPlaying", false).putLong("lastPosMs", 0L).apply();
+        } catch (Exception ignored) {}
+    }
+
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
         if (intent == null || intent.getAction() == null) {
+            try {
+                SharedPreferences sp = getSharedPreferences(PREFS_STATE, Context.MODE_PRIVATE);
+                if (sp.getBoolean("wasPlaying", false)) {
+                    currentSurah = Math.max(1, Math.min(114, sp.getInt("surahNum", 1)));
+                    reciterName = sp.getString("reciterName", reciterName);
+                    reciterId = sp.getString("reciterId", reciterId);
+                    fullSurahPrefix = sp.getString("fullSurahPrefix", "");
+                    lang = sp.getString("lang", "ar");
+                    repeatSurah = sp.getBoolean("repeatSurah", false);
+                    long savedPos = Math.max(0L, sp.getLong("lastPosMs", 0L));
+                    startSurahStream(null, null, savedPos);
+                }
+            } catch (Exception ignored) {}
             return START_STICKY;
         }
         String action = intent.getAction();
         switch (action) {
             case ACTION_PLAY_SURAH: {
-                currentSurah = Math.max(1, Math.min(114, intent.getIntExtra("surahNum", currentSurah)));
+                int requestedSurah = Math.max(1, Math.min(114, intent.getIntExtra("surahNum", currentSurah)));
                 String rn = intent.getStringExtra("reciterName");
                 if (rn != null && !rn.isEmpty()) reciterName = rn;
                 String rid = intent.getStringExtra("reciterId");
@@ -998,9 +1134,14 @@ public class MiqatQuranPlayerService extends Service implements SensorEventListe
                 if (sm != null) sleepMode = sm;
                 sleepEndAt = intent.getLongExtra("sleepEndAt", 0L);
 
+                long explicitResumeMs = intent.getLongExtra("resumePosMs", 0L);
+                currentSurah = requestedSurah;
+                lastKnownPosMs = Math.max(0L, explicitResumeMs);
+                lastKnownDurationMs = 0L;
+
                 String primaryUrl = intent.getStringExtra("primaryUrl");
                 String fallbackUrl = intent.getStringExtra("fallbackUrl");
-                startSurahStream(primaryUrl, fallbackUrl);
+                startSurahStream(primaryUrl, fallbackUrl, lastKnownPosMs);
                 break;
             }
             case ACTION_PAUSE:
@@ -1020,15 +1161,24 @@ public class MiqatQuranPlayerService extends Service implements SensorEventListe
                 break;
             case ACTION_SEEK_RATIO: {
                 double ratio = intent.getDoubleExtra("ratio", 0.0);
+                long dur = lastKnownDurationMs;
                 if (mediaPlayer != null && isPrepared) {
                     try {
-                        int dur = mediaPlayer.getDuration();
-                        if (dur > 0) {
-                            mediaPlayer.seekTo((int) Math.max(0, Math.min(dur, ratio * dur)));
+                        int d = mediaPlayer.getDuration();
+                        if (d > 0) dur = d;
+                    } catch (Exception ignored) {}
+                }
+                if (dur > 0) {
+                    long targetMs = (long) Math.max(0, Math.min(dur, ratio * dur));
+                    lastKnownPosMs = targetMs;
+                    pendingSeekMs = targetMs;
+                    if (mediaPlayer != null && isPrepared) {
+                        try {
+                            mediaPlayer.seekTo((int) targetMs);
                             updateMediaSessionState();
                             broadcastStateToPlugin();
-                        }
-                    } catch (Exception ignored) {}
+                        } catch (Exception ignored) {}
+                    }
                 }
                 break;
             }
@@ -1077,7 +1227,7 @@ public class MiqatQuranPlayerService extends Service implements SensorEventListe
 
     private void acquireLocksAndSensors() {
         try {
-            if (wakeLock != null && !wakeLock.isHeld()) wakeLock.acquire(6 * 60 * 60 * 1000L);
+            if (wakeLock != null && !wakeLock.isHeld()) wakeLock.acquire(8 * 60 * 60 * 1000L);
         } catch (Exception ignored) {}
         try {
             if (wifiLock != null && !wifiLock.isHeld()) wifiLock.acquire();
@@ -1115,22 +1265,43 @@ public class MiqatQuranPlayerService extends Service implements SensorEventListe
                             .build();
                     focusRequest = new AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)
                             .setAudioAttributes(attrs)
+                            .setOnAudioFocusChangeListener(audioFocusListener, handler)
                             .setWillPauseWhenDucked(false)
                             .build();
                 }
                 audioManager.requestAudioFocus(focusRequest);
             } else {
-                audioManager.requestAudioFocus(null, AudioManager.STREAM_MUSIC, AudioManager.AUDIOFOCUS_GAIN);
+                audioManager.requestAudioFocus(audioFocusListener, AudioManager.STREAM_MUSIC, AudioManager.AUDIOFOCUS_GAIN);
             }
         } catch (Exception ignored) {}
     }
 
-    private void startSurahStream(String explicitPrimary, String explicitFallback) {
-        fallbackTried = false;
+    private void abandonAudioFocus() {
+        if (audioManager == null) return;
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && focusRequest != null) {
+                audioManager.abandonAudioFocusRequest(focusRequest);
+            } else {
+                audioManager.abandonAudioFocus(audioFocusListener);
+            }
+        } catch (Exception ignored) {}
+    }
+
+    private void startSurahStream(String explicitPrimary, String explicitFallback, long resumePosMs) {
+        handler.removeCallbacks(retryConnectRunnable);
+        reconnectAttempts = 0;
+        stalledTicks = 0;
+        lastWatchdogPosMs = -1L;
         isPrepared = false;
         isPlaying = true;
+        pausedByTransientFocus = false;
+        pendingSeekMs = Math.max(0L, resumePosMs);
+        lastKnownPosMs = pendingSeekMs;
+        playbackStartedAtMs = SystemClock.elapsedRealtime();
+
         requestAudioFocus();
         acquireLocksAndSensors();
+        savePersistedPlaybackState();
 
         String url = (explicitPrimary != null && !explicitPrimary.isEmpty())
                 ? explicitPrimary
@@ -1144,16 +1315,30 @@ public class MiqatQuranPlayerService extends Service implements SensorEventListe
         startTicker();
         broadcastStateToPlugin();
 
-        playUrlInternal(url, fbUrl);
+        playUrlInternal(url, fbUrl, pendingSeekMs);
     }
 
-    private void playUrlInternal(final String url, final String fbUrl) {
+    private void scheduleStreamRecovery() {
+        if (!isPlaying) return;
+        handler.removeCallbacks(retryConnectRunnable);
+        if (reconnectAttempts >= MAX_RECONNECT_ATTEMPTS) {
+            Log.w(TAG, "Max reconnect attempts reached on surah " + currentSurah);
+            pausePlayback();
+            return;
+        }
+        reconnectAttempts++;
+        long delayMs = Math.min(3500L, reconnectAttempts * 900L);
+        handler.postDelayed(retryConnectRunnable, delayMs);
+    }
+
+    private void playUrlInternal(final String url, final String fbUrl, final long seekToMs) {
         try {
             if (mediaPlayer != null) {
                 try { mediaPlayer.stop(); } catch (Exception ignored) {}
                 try { mediaPlayer.release(); } catch (Exception ignored) {}
                 mediaPlayer = null;
             }
+            isPrepared = false;
             mediaPlayer = new MediaPlayer();
             mediaPlayer.setAudioAttributes(
                     new AudioAttributes.Builder()
@@ -1167,41 +1352,76 @@ public class MiqatQuranPlayerService extends Service implements SensorEventListe
             mediaPlayer.setDataSource(getApplicationContext(), android.net.Uri.parse(url), headers);
             mediaPlayer.setOnPreparedListener(mp -> {
                 isPrepared = true;
+                reconnectAttempts = 0;
+                stalledTicks = 0;
+                long dur = 0L;
+                try { dur = Math.max(0, mp.getDuration()); } catch (Exception ignored) {}
+                if (dur > 0) lastKnownDurationMs = dur;
+
+                long targetSeek = Math.max(seekToMs, pendingSeekMs);
+                if (targetSeek > 0 && (dur <= 0 || targetSeek < dur - 2500L)) {
+                    try {
+                        mp.seekTo((int) targetSeek);
+                        lastKnownPosMs = targetSeek;
+                    } catch (Exception ignored) {}
+                }
+                pendingSeekMs = 0L;
+
                 if (isPlaying) {
+                    mp.setVolume(1.0f, 1.0f);
                     mp.start();
+                    playbackStartedAtMs = SystemClock.elapsedRealtime();
                 }
                 updateNotificationAndMetadata();
                 broadcastStateToPlugin();
             });
-            mediaPlayer.setOnCompletionListener(mp -> handleSurahCompleted());
-            mediaPlayer.setOnErrorListener((mp, what, extra) -> {
-                Log.w(TAG, "MediaPlayer error: " + what + "/" + extra + " url=" + url);
-                if (!fallbackTried && fbUrl != null && !fbUrl.equals(url)) {
-                    fallbackTried = true;
-                    playUrlInternal(fbUrl, null);
-                    return true;
+            mediaPlayer.setOnCompletionListener(mp -> {
+                long dur = lastKnownDurationMs;
+                long pos = lastKnownPosMs;
+                try {
+                    int d = mp.getDuration();
+                    if (d > 0) dur = d;
+                    int p = mp.getCurrentPosition();
+                    if (p > 0) pos = Math.max(pos, p);
+                } catch (Exception ignored) {}
+
+                // التحقق من أن السورة انتهت فعلاً وليس انقطاعاً مبكراً في الشبكة
+                if (isPlaying && dur > 25000L && pos > 2000L && pos < dur - 4500L) {
+                    Log.w(TAG, "Early EOF detected at " + pos + "/" + dur + "ms — resuming at exact spot");
+                    lastKnownPosMs = pos;
+                    scheduleStreamRecovery();
+                    return;
                 }
-                playAdjacentSurah(1);
+                handleSurahCompleted();
+            });
+            mediaPlayer.setOnErrorListener((mp, what, extra) -> {
+                Log.w(TAG, "MediaPlayer error: " + what + "/" + extra + " url=" + url + " pos=" + lastKnownPosMs);
+                if (isPlaying) {
+                    scheduleStreamRecovery();
+                }
                 return true;
             });
             mediaPlayer.prepareAsync();
         } catch (Exception e) {
-            if (!fallbackTried && fbUrl != null && !fbUrl.equals(url)) {
-                fallbackTried = true;
-                playUrlInternal(fbUrl, null);
-            } else {
-                stopAndNotifyJs("error");
+            Log.w(TAG, "playUrlInternal exception: " + e.getMessage());
+            if (isPlaying) {
+                scheduleStreamRecovery();
             }
         }
     }
 
     private void handleSurahCompleted() {
+        lastKnownPosMs = 0L;
+        lastKnownDurationMs = 0L;
+        pendingSeekMs = 0L;
+        reconnectAttempts = 0;
+
         if ("end_of_surah".equals(sleepMode)) {
             stopAndNotifyJs("timer");
             return;
         }
         if (repeatSurah) {
-            startSurahStream(null, null);
+            startSurahStream(null, null, 0L);
             return;
         }
         playAdjacentSurah(1);
@@ -1212,30 +1432,49 @@ public class MiqatQuranPlayerService extends Service implements SensorEventListe
         if (next > 114) next = 1;
         if (next < 1) next = 114;
         currentSurah = next;
-        startSurahStream(null, null);
+        lastKnownPosMs = 0L;
+        lastKnownDurationMs = 0L;
+        pendingSeekMs = 0L;
+        startSurahStream(null, null, 0L);
     }
 
     private void pausePlayback() {
+        pausedByTransientFocus = false;
+        pausePlaybackInternal(true);
+    }
+
+    private void pausePlaybackInternal(boolean abandonFocus) {
         isPlaying = false;
+        handler.removeCallbacks(retryConnectRunnable);
         if (mediaPlayer != null && isPrepared) {
             try {
+                int p = mediaPlayer.getCurrentPosition();
+                if (p > 0) lastKnownPosMs = p;
                 if (mediaPlayer.isPlaying()) mediaPlayer.pause();
             } catch (Exception ignored) {}
+        }
+        if (abandonFocus) {
+            abandonAudioFocus();
         }
         if (sensorManager != null) {
             try { sensorManager.unregisterListener(this); } catch (Exception ignored) {}
         }
+        savePersistedPlaybackState();
         updateNotificationAndMetadata();
         broadcastStateToPlugin();
     }
 
     private void resumePlayback() {
         isPlaying = true;
+        pausedByTransientFocus = false;
+        playbackStartedAtMs = SystemClock.elapsedRealtime();
         requestAudioFocus();
         acquireLocksAndSensors();
         if (mediaPlayer != null && isPrepared) {
             try {
+                mediaPlayer.setVolume(1.0f, 1.0f);
                 mediaPlayer.start();
+                savePersistedPlaybackState();
                 startForegroundCompat(buildNotification());
                 updateNotificationAndMetadata();
                 startTicker();
@@ -1243,15 +1482,22 @@ public class MiqatQuranPlayerService extends Service implements SensorEventListe
                 return;
             } catch (Exception ignored) {}
         }
-        startSurahStream(null, null);
+        startSurahStream(null, null, lastKnownPosMs);
     }
 
     private void stopAndNotifyJs(String reason) {
         isPlaying = false;
         isPrepared = false;
+        pausedByTransientFocus = false;
         tickerRunning = false;
+        lastKnownPosMs = 0L;
+        lastKnownDurationMs = 0L;
+        pendingSeekMs = 0L;
         handler.removeCallbacks(progressTicker);
+        handler.removeCallbacks(retryConnectRunnable);
+        abandonAudioFocus();
         releaseLocksAndSensors();
+        clearPersistedPlayingFlag();
 
         if (mediaPlayer != null) {
             try { mediaPlayer.stop(); } catch (Exception ignored) {}
@@ -1283,12 +1529,14 @@ public class MiqatQuranPlayerService extends Service implements SensorEventListe
     }
 
     private void broadcastStateToPlugin() {
-        long pos = 0L;
-        long dur = 0L;
+        long pos = lastKnownPosMs;
+        long dur = lastKnownDurationMs;
         if (mediaPlayer != null && isPrepared) {
             try {
-                pos = Math.max(0, mediaPlayer.getCurrentPosition());
-                dur = Math.max(0, mediaPlayer.getDuration());
+                int p = mediaPlayer.getCurrentPosition();
+                int d = mediaPlayer.getDuration();
+                if (p >= 0) pos = p;
+                if (d > 0) dur = d;
             } catch (Exception ignored) {}
         }
         MiqatQuranPlayerPlugin.notifyUpdate(isPlaying, currentSurah, pos, dur);
@@ -1296,9 +1544,12 @@ public class MiqatQuranPlayerService extends Service implements SensorEventListe
 
     private void updateMediaSessionState() {
         if (mediaSession == null) return;
-        long pos = 0L;
+        long pos = lastKnownPosMs;
         if (mediaPlayer != null && isPrepared) {
-            try { pos = Math.max(0, mediaPlayer.getCurrentPosition()); } catch (Exception ignored) {}
+            try {
+                int p = mediaPlayer.getCurrentPosition();
+                if (p >= 0) pos = p;
+            } catch (Exception ignored) {}
         }
         int state = isPlaying ? PlaybackState.STATE_PLAYING : PlaybackState.STATE_PAUSED;
         long actions = PlaybackState.ACTION_PLAY
@@ -1315,20 +1566,70 @@ public class MiqatQuranPlayerService extends Service implements SensorEventListe
         mediaSession.setPlaybackState(pb);
     }
 
+    private Bitmap cachedAppArt = null;
+
+    private Bitmap getAppArtworkBitmap() {
+        if (cachedAppArt != null && !cachedAppArt.isRecycled()) {
+            return cachedAppArt;
+        }
+        // 1. الأولوية القصوى: مورد صورة الإشعارات المدمج أثناء البناء (miqat_media_art.png)
+        try {
+            int artId = getResources().getIdentifier("miqat_media_art", "drawable", getPackageName());
+            if (artId != 0) {
+                Bitmap bmp = BitmapFactory.decodeResource(getResources(), artId);
+                if (bmp != null) {
+                    cachedAppArt = Bitmap.createScaledBitmap(bmp, 256, 256, true);
+                    return cachedAppArt;
+                }
+            }
+        } catch (Exception ignored) {}
+        // 2. احتياطي من مجلد أصول الويب public/icon-512.png
+        try {
+            java.io.InputStream is = getAssets().open("public/icon-512.png");
+            Bitmap bmp = BitmapFactory.decodeStream(is);
+            is.close();
+            if (bmp != null) {
+                cachedAppArt = Bitmap.createScaledBitmap(bmp, 256, 256, true);
+                return cachedAppArt;
+            }
+        } catch (Exception ignored) {}
+        // 3. احتياطي من أيقونة التطبيق المثبتة
+        try {
+            Drawable d = getPackageManager().getApplicationIcon(getApplicationInfo());
+            if (d != null) {
+                int size = 256;
+                Bitmap bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888);
+                Canvas canvas = new Canvas(bmp);
+                d.setBounds(0, 0, size, size);
+                d.draw(canvas);
+                cachedAppArt = bmp;
+                return cachedAppArt;
+            }
+        } catch (Exception ignored) {}
+        return cachedAppArt;
+    }
+
     private void updateNotificationAndMetadata() {
         String title = buildSurahTitle(currentSurah);
-        long dur = 0L;
+        long dur = lastKnownDurationMs;
         if (mediaPlayer != null && isPrepared) {
-            try { dur = Math.max(0, mediaPlayer.getDuration()); } catch (Exception ignored) {}
+            try {
+                int d = mediaPlayer.getDuration();
+                if (d > 0) dur = d;
+            } catch (Exception ignored) {}
         }
         if (mediaSession != null) {
-            Bitmap art = BitmapFactory.decodeResource(getResources(), R.mipmap.ic_launcher);
+            Bitmap art = getAppArtworkBitmap();
             MediaMetadata.Builder mb = new MediaMetadata.Builder()
                     .putString(MediaMetadata.METADATA_KEY_TITLE, title)
                     .putString(MediaMetadata.METADATA_KEY_ARTIST, reciterName)
                     .putString(MediaMetadata.METADATA_KEY_ALBUM, "ميقات - القرآن الكريم");
             if (dur > 0) mb.putLong(MediaMetadata.METADATA_KEY_DURATION, dur);
-            if (art != null) mb.putBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART, art);
+            if (art != null) {
+                mb.putBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART, art);
+                mb.putBitmap(MediaMetadata.METADATA_KEY_ART, art);
+                mb.putBitmap(MediaMetadata.METADATA_KEY_DISPLAY_ICON, art);
+            }
             mediaSession.setMetadata(mb.build());
             updateMediaSessionState();
         }
@@ -1354,7 +1655,7 @@ public class MiqatQuranPlayerService extends Service implements SensorEventListe
 
         int toggleIcon = isPlaying ? android.R.drawable.ic_media_pause : android.R.drawable.ic_media_play;
         String toggleTitle = isPlaying ? "إيقاف مؤقت" : "تشغيل";
-        Bitmap largeIcon = BitmapFactory.decodeResource(getResources(), R.mipmap.ic_launcher);
+        Bitmap largeIcon = getAppArtworkBitmap();
 
         Notification.MediaStyle mediaStyle = new Notification.MediaStyle()
                 .setMediaSession(mediaSession.getSessionToken())
@@ -1370,7 +1671,8 @@ public class MiqatQuranPlayerService extends Service implements SensorEventListe
           .setContentText(reciterName)
           .setSubText("ميقات • القرآن الكريم")
           .setContentIntent(contentPi)
-          .setOngoing(isPlaying)
+          .setDeleteIntent(stopPi)
+          .setOngoing(false)
           .setOnlyAlertOnce(true)
           .setVisibility(Notification.VISIBILITY_PUBLIC)
           .addAction(new Notification.Action.Builder(android.R.drawable.ic_media_previous, "السابقة", prevPi).build())
@@ -1419,18 +1721,20 @@ public class MiqatQuranPlayerService extends Service implements SensorEventListe
     @Override
     public void onSensorChanged(SensorEvent event) {
         if (!isPlaying || event == null || event.values == null || event.values.length < 3) return;
+        long now = SystemClock.elapsedRealtime();
+        if (now - playbackStartedAtMs < 2500L) return;
+
         float x = event.values[0];
         float y = event.values[1];
         float z = event.values[2];
 
-        if (z > 2.5f) {
+        if (z > 3.5f) {
             sawFaceUp = true;
             faceDownSinceMs = 0L;
-        } else if (sawFaceUp && z < -7.5f && Math.abs(x) < 4.8f && Math.abs(y) < 4.8f) {
-            long now = SystemClock.elapsedRealtime();
+        } else if (sawFaceUp && z < -8.3f && Math.abs(x) < 3.2f && Math.abs(y) < 3.2f) {
             if (faceDownSinceMs == 0L) {
                 faceDownSinceMs = now;
-            } else if (now - faceDownSinceMs >= 450L) {
+            } else if (now - faceDownSinceMs >= 1300L) {
                 sawFaceUp = false;
                 faceDownSinceMs = 0L;
                 stopAndNotifyJs("flip");
@@ -1447,6 +1751,8 @@ public class MiqatQuranPlayerService extends Service implements SensorEventListe
     public void onDestroy() {
         tickerRunning = false;
         handler.removeCallbacks(progressTicker);
+        handler.removeCallbacks(retryConnectRunnable);
+        abandonAudioFocus();
         releaseLocksAndSensors();
         if (mediaPlayer != null) {
             try { mediaPlayer.release(); } catch (Exception ignored) {}
@@ -1475,6 +1781,7 @@ fs.writeFileSync(
 import android.content.Context;
 import android.content.Intent;
 import android.os.Build;
+import android.os.PowerManager;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
@@ -1553,6 +1860,40 @@ public class MiqatQuranPlayerPlugin extends Plugin {
     }
 
     @PluginMethod
+    public void nextSurah(PluginCall call) {
+        Intent i = new Intent(getContext(), MiqatQuranPlayerService.class);
+        i.setAction(MiqatQuranPlayerService.ACTION_NEXT);
+        dispatchToService(i);
+        call.resolve();
+    }
+
+    @PluginMethod
+    public void prevSurah(PluginCall call) {
+        Intent i = new Intent(getContext(), MiqatQuranPlayerService.class);
+        i.setAction(MiqatQuranPlayerService.ACTION_PREV);
+        dispatchToService(i);
+        call.resolve();
+    }
+
+    @PluginMethod
+    public void requestBatteryOptimizationExemption(PluginCall call) {
+        try {
+            Context ctx = getContext();
+            if (ctx != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                PowerManager pm = (PowerManager) ctx.getSystemService(Context.POWER_SERVICE);
+                String pkg = ctx.getPackageName();
+                if (pm != null && !pm.isIgnoringBatteryOptimizations(pkg)) {
+                    Intent intent = new Intent(android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS);
+                    intent.setData(android.net.Uri.parse("package:" + pkg));
+                    intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                    ctx.startActivity(intent);
+                }
+            }
+        } catch (Exception ignored) {}
+        call.resolve();
+    }
+
+    @PluginMethod
     public void seekRatio(PluginCall call) {
         Double r = call.getDouble("ratio", 0.0);
         Intent i = new Intent(getContext(), MiqatQuranPlayerService.class);
@@ -1608,7 +1949,9 @@ public class MainActivity extends BridgeActivity {
         try {
             NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
             if (nm != null) {
-                nm.cancelAll();
+                for (int id = 7100; id <= 7115; id++) {
+                    nm.cancel(id);
+                }
             }
         } catch (Exception ignored) {}
     }
@@ -1658,7 +2001,8 @@ if (fs.existsSync(MANIFEST)) {
     '<uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />',
     '<uses-permission android:name="android.permission.FOREGROUND_SERVICE" />',
     '<uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />',
-    '<uses-permission android:name="android.permission.WAKE_LOCK" />'
+    '<uses-permission android:name="android.permission.WAKE_LOCK" />',
+    '<uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />'
   ];
   for (const p of perms) {
     const key = p.match(/android:name="([^"]+)"/)[1];
