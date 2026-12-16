@@ -59,6 +59,71 @@ jobs:
           distribution: "temurin"
           java-version: "17"
 
+      - name: Setup Gradle Cache
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Configure Google Maven Central Mirror (Prevent 429 Errors)
+        run: |
+          mkdir -p ~/.gradle/init.d
+          cat <<'EOF' > ~/.gradle/init.d/maven-mirror.gradle
+          import org.gradle.api.artifacts.repositories.MavenArtifactRepository
+
+          def mirrorUrl = "https://maven-central.storage-download.googleapis.com/maven2/"
+
+          def prependMirror = { repos ->
+              if (!repos.any { it instanceof MavenArtifactRepository && it.url.toString() == mirrorUrl }) {
+                  def mirrorRepo = repos.maven {
+                      name = "GoogleMavenCentralMirror"
+                      url = mirrorUrl
+                  }
+                  repos.remove(mirrorRepo)
+                  repos.addFirst(mirrorRepo)
+              }
+          }
+
+          gradle.beforeSettings { settings ->
+              settings.pluginManagement.repositories {
+                  google()
+                  maven {
+                      name = "GoogleMavenCentralMirror"
+                      url = mirrorUrl
+                  }
+                  gradlePluginPortal()
+                  mavenCentral()
+              }
+          }
+
+          gradle.settingsEvaluated { settings ->
+              if (!settings.dependencyResolutionManagement.repositories.isEmpty()) {
+                  prependMirror(settings.dependencyResolutionManagement.repositories)
+              }
+          }
+
+          allprojects {
+              buildscript {
+                  repositories {
+                      google()
+                      maven {
+                          name = "GoogleMavenCentralMirror"
+                          url = mirrorUrl
+                      }
+                  }
+              }
+              try {
+                  repositories {
+                      google()
+                      maven {
+                          name = "GoogleMavenCentralMirror"
+                          url = mirrorUrl
+                      }
+                  }
+              } catch (Exception ignored) {
+                  // Project uses RepositoriesMode.FAIL_ON_PROJECT_REPOS (handled in settingsEvaluated)
+              }
+          }
+          EOF
+          echo "✔ تم تفعيل مرآة Google لمستودع Maven Central لتفادي خطأ 429."
+
       - name: Install Capacitor dependencies
         run: npm install
 
