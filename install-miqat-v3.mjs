@@ -2752,40 +2752,53 @@ if (fs.existsSync(WEB_DIR)) {
   let activePrivacyUrl = "__MIQAT_PRIVACY_URL__";
 
   function setAdBannerVisible(show) {
-    const wrap = document.querySelector(".meteor-ad-wrap");
-    if (wrap) {
-      wrap.style.display = show ? "" : "none";
+    if (typeof window.syncHomeSlotDisplay === "function") {
+      window.syncHomeSlotDisplay(Boolean(show));
+    } else {
+      const wrap = document.querySelector(".meteor-ad-wrap");
+      if (wrap) wrap.style.display = show ? "" : "none";
+      const daily = document.getElementById("homeDailyCard");
+      if (daily) daily.classList.toggle("show", !show);
     }
     if (document.body) {
       document.body.classList.toggle("mq-ads-shown", Boolean(show));
     }
   }
 
+  // اجعل هذا المتغير false قبل النشر النهائي على Google Play ليختفي الشريط تلقائياً حتى تفعيله من ads.json
+  const FORCE_SHOW_AD_PREVIEW = true;
+
   function initSafeAdBannerControl() {
-    setAdBannerVisible(false);
-    if (typeof adRotateTimer !== "undefined" && adRotateTimer) {
-      clearInterval(adRotateTimer);
-      adRotateTimer = null;
-    }
-    if (typeof activeAdsList !== "undefined" && Array.isArray(activeAdsList)) {
-      activeAdsList = [];
+    if (FORCE_SHOW_AD_PREVIEW) {
+      setAdBannerVisible(true);
+      if (typeof renderCurrentAdBanner === "function") renderCurrentAdBanner();
+      if (typeof startAdAutoRotate === "function") startAdAutoRotate();
+    } else {
+      setAdBannerVisible(false);
+      if (typeof adRotateTimer !== "undefined" && adRotateTimer) {
+        clearInterval(adRotateTimer);
+        adRotateTimer = null;
+      }
+      if (typeof activeAdsList !== "undefined" && Array.isArray(activeAdsList)) {
+        activeAdsList = [];
+      }
     }
 
     window.fetchRemoteAds = async function () {
       try {
         if (typeof REMOTE_ADS_URL !== "string" || !REMOTE_ADS_URL) {
-          setAdBannerVisible(false);
+          if (!FORCE_SHOW_AD_PREVIEW) setAdBannerVisible(false);
           return;
         }
         const sep = REMOTE_ADS_URL.includes("?") ? "&" : "?";
         const res = await fetch(REMOTE_ADS_URL + sep + "t=" + Date.now(), { cache: "no-store" });
         if (!res.ok) {
-          setAdBannerVisible(false);
+          if (!FORCE_SHOW_AD_PREVIEW) setAdBannerVisible(false);
           return;
         }
         const data = await res.json();
         if (!data || typeof data !== "object") {
-          setAdBannerVisible(false);
+          if (!FORCE_SHOW_AD_PREVIEW) setAdBannerVisible(false);
           return;
         }
 
@@ -2818,10 +2831,16 @@ if (fs.existsSync(WEB_DIR)) {
         }
 
         if (data.adsEnabled !== true) {
-          setAdBannerVisible(false);
-          if (typeof adRotateTimer !== "undefined" && adRotateTimer) {
-            clearInterval(adRotateTimer);
-            adRotateTimer = null;
+          if (!FORCE_SHOW_AD_PREVIEW) {
+            setAdBannerVisible(false);
+            if (typeof adRotateTimer !== "undefined" && adRotateTimer) {
+              clearInterval(adRotateTimer);
+              adRotateTimer = null;
+            }
+          } else {
+            setAdBannerVisible(true);
+            if (typeof renderCurrentAdBanner === "function") renderCurrentAdBanner();
+            if (typeof startAdAutoRotate === "function") startAdAutoRotate();
           }
           return;
         }
@@ -2844,11 +2863,11 @@ if (fs.existsSync(WEB_DIR)) {
           setAdBannerVisible(true);
           if (typeof renderCurrentAdBanner === "function") renderCurrentAdBanner();
           if (typeof startAdAutoRotate === "function") startAdAutoRotate();
-        } else {
+        } else if (!FORCE_SHOW_AD_PREVIEW) {
           setAdBannerVisible(false);
         }
       } catch (_) {
-        setAdBannerVisible(false);
+        if (!FORCE_SHOW_AD_PREVIEW) setAdBannerVisible(false);
       }
     };
 
@@ -4125,7 +4144,7 @@ if (fs.existsSync(WEB_DIR)) {
     html = html.replace(/\s*<a[^>]*id="qDownloadMp3Link"[^>]*>[\s\S]*?<\/a>/g, "");
     html = html.replace(/\s*<label class="upload-box">[\s\S]*?<\/label>/g, "");
     html = html.replace('$("audioFileInput").addEventListener', 'if ($("audioFileInput")) $("audioFileInput").addEventListener');
-    html = html.replace('<div class="meteor-ad-wrap">', '<div class="meteor-ad-wrap" style="display:none">');
+    // شريط الإشهار ظاهر حالياً للمعاينة والتعديل (يُتحكم به عبر FORCE_SHOW_AD_PREVIEW و ads.json)
     html = html.replace('saved.quranReciter || "everyayah_ghamdi"', 'saved.quranReciter || "ar.alafasy"');
     html = html.replace('let quranKeepAwake = Boolean(saved.quranKeepAwake);', 'let quranKeepAwake = saved.quranKeepAwake !== undefined ? Boolean(saved.quranKeepAwake) : true;');
     html = html.replace('let quranTajweed = Boolean(saved.quranTajweed);', 'let quranTajweed = saved.quranTajweed !== undefined ? Boolean(saved.quranTajweed) : true;');
