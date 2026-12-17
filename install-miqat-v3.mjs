@@ -197,16 +197,24 @@ left = (w - side) // 2
 top = (h - side) // 2
 im = im.crop((left, top, left + side, top + side))
 
-rgb = im.convert("RGB")
-px = rgb.load()
+rgba_px = im.load()
 samples = []
 ring = max(2, side // 80)
 for i in range(0, side, max(1, side // 40)):
     for r in range(ring):
-        samples.append(px[i, r])
-        samples.append(px[i, side - 1 - r])
-        samples.append(px[r, i])
-        samples.append(px[side - 1 - r, i])
+        for pt in ((i, r), (i, side - 1 - r), (r, i), (side - 1 - r, i)):
+            c = rgba_px[pt[0], pt[1]]
+            if c[3] > 200:
+                samples.append(c[:3])
+
+if not samples:
+    # احتياطي للشعار الدائري الشفاف الأطراف: أخذ عينات من محيط الدائرة الذهبي
+    for dy in (int(side * 0.08), int(side * 0.92)):
+        c = rgba_px[side // 2, dy]
+        if c[3] > 200:
+            samples.append(c[:3])
+if not samples:
+    samples = [(212, 160, 36)]
 
 avg_r = round(sum(c[0] for c in samples) / len(samples))
 avg_g = round(sum(c[1] for c in samples) / len(samples))
@@ -286,7 +294,28 @@ nodpi_dir = os.path.join(res_dir, "drawable-nodpi")
 os.makedirs(nodpi_dir, exist_ok=True)
 remove_old_variants(nodpi_dir, {"ic_launcher_foreground", "ic_launcher_background", "miqat_media_art"})
 make_feathered_layer(im, 432, 0.78, None).save(os.path.join(nodpi_dir, "ic_launcher_foreground.png"), "PNG")
-media_art = im.resize((256, 256), Image.Resampling.LANCZOS)
+def make_wide_media_art(base_im, width, height, height_ratio, fill_bg):
+    inner_size = max(1, int(round(height * height_ratio)))
+    scaled = base_im.resize((inner_size, inner_size), Image.Resampling.LANCZOS).convert("RGBA")
+    fade = max(2, int(round(inner_size * 0.08)))
+    spx = scaled.load()
+    for y in range(inner_size):
+        dy = min(y, inner_size - 1 - y)
+        ay = 1.0 if dy >= fade else (dy / fade)
+        for x in range(inner_size):
+            dx = min(x, inner_size - 1 - x)
+            ax = 1.0 if dx >= fade else (dx / fade)
+            f = min(ax, ay)
+            if f < 1.0:
+                r, g, b, a = spx[x, y]
+                spx[x, y] = (r, g, b, int(round(a * f)))
+    canvas = Image.new("RGBA", (width, height), fill_bg)
+    off_x = (width - inner_size) // 2
+    off_y = (height - inner_size) // 2
+    canvas.alpha_composite(scaled, (off_x, off_y))
+    return canvas.convert("RGB")
+
+media_art = make_wide_media_art(im, 800, 400, 0.70, bg_rgba)
 media_art.save(os.path.join(nodpi_dir, "miqat_media_art.png"), "PNG", optimize=True)
 
 values_dir = os.path.join(res_dir, "values")
@@ -1600,41 +1629,80 @@ public class MiqatQuranPlayerService extends Service implements SensorEventListe
 
     private Bitmap cachedAppArt = null;
 
+    private Bitmap wrapIntoWideNotificationArt(Bitmap src) {
+        if (src == null) return null;
+        int sw = src.getWidth();
+        int sh = src.getHeight();
+        if (sw <= 0 || sh <= 0) return src;
+        // إذا كانت الصورة عريضة أصلاً (مثل 800x400)، نحافظ على أبعادها دون قص أو ضغط مربع
+        if (sw >= sh * 1.5f) {
+            if (sw > 800) {
+                int newH = Math.max(1, Math.round(sh * (800f / sw)));
+                return Bitmap.createScaledBitmap(src, 800, newH, true);
+            }
+            return src;
+        }
+        // إذا كانت الصورة مربعة، نضعها داخل لوحة عريضة 800x400 بهوامش أمان حتى لا يقص أندرويد الشعار أو كلمة ميقات
+        int outW = 800;
+        int outH = 400;
+        int bgColor = 0xFFD4A024;
+        try {
+            int cTop = src.getPixel(sw / 2, Math.max(0, sh / 14));
+            if (((cTop >>> 24) & 0xFF) > 180) {
+                bgColor = (0xFF << 24) | (cTop & 0x00FFFFFF);
+            }
+        } catch (Exception ignored) {}
+        Bitmap out = Bitmap.createBitmap(outW, outH, Bitmap.Config.ARGB_8888);
+        Canvas canvas = new Canvas(out);
+        canvas.drawColor(bgColor);
+        int innerSize = Math.round(outH * 0.70f);
+        Bitmap scaled = Bitmap.createScaledBitmap(src, innerSize, innerSize, true);
+        int left = (outW - innerSize) / 2;
+        int top = (outH - innerSize) / 2;
+        canvas.drawBitmap(scaled, left, top, null);
+        if (scaled != src) {
+            try { scaled.recycle(); } catch (Exception ignored) {}
+        }
+        return out;
+    }
+
     private Bitmap getAppArtworkBitmap() {
         if (cachedAppArt != null && !cachedAppArt.isRecycled()) {
             return cachedAppArt;
         }
-        // 1. الأولوية القصوى: مورد صورة الإشعارات المدمج أثناء البناء (miqat_media_art.png)
+        // 1. الأولوية القصوى: مورد صورة الإشعارات العريضة المدمج أثناء البناء (miqat_media_art.png — 800x400)
         try {
             int artId = getResources().getIdentifier("miqat_media_art", "drawable", getPackageName());
             if (artId != 0) {
-                Bitmap bmp = BitmapFactory.decodeResource(getResources(), artId);
+                BitmapFactory.Options opts = new BitmapFactory.Options();
+                opts.inScaled = false;
+                Bitmap bmp = BitmapFactory.decodeResource(getResources(), artId, opts);
                 if (bmp != null) {
-                    cachedAppArt = Bitmap.createScaledBitmap(bmp, 256, 256, true);
+                    cachedAppArt = wrapIntoWideNotificationArt(bmp);
                     return cachedAppArt;
                 }
             }
         } catch (Exception ignored) {}
-        // 2. احتياطي من مجلد أصول الويب public/icon-512.png
+        // 2. احتياطي من مجلد أصول الويب public/icon-512.png مع هوامش أمان عريضة
         try {
             java.io.InputStream is = getAssets().open("public/icon-512.png");
             Bitmap bmp = BitmapFactory.decodeStream(is);
             is.close();
             if (bmp != null) {
-                cachedAppArt = Bitmap.createScaledBitmap(bmp, 256, 256, true);
+                cachedAppArt = wrapIntoWideNotificationArt(bmp);
                 return cachedAppArt;
             }
         } catch (Exception ignored) {}
-        // 3. احتياطي من أيقونة التطبيق المثبتة
+        // 3. احتياطي من أيقونة التطبيق المثبتة مع هوامش أمان عريضة
         try {
             Drawable d = getPackageManager().getApplicationIcon(getApplicationInfo());
             if (d != null) {
-                int size = 256;
+                int size = 320;
                 Bitmap bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888);
                 Canvas canvas = new Canvas(bmp);
                 d.setBounds(0, 0, size, size);
                 d.draw(canvas);
-                cachedAppArt = bmp;
+                cachedAppArt = wrapIntoWideNotificationArt(bmp);
                 return cachedAppArt;
             }
         } catch (Exception ignored) {}
@@ -2733,6 +2801,12 @@ if (fs.existsSync(WEB_DIR)) {
         if (typeof data.contactEmail === "string" && data.contactEmail.includes("@")) {
           policy.contactEmail = data.contactEmail.trim();
           activeSupportEmail = policy.contactEmail;
+        }
+        if (typeof window.updateMiqatAdsContactInfo === "function") {
+          window.updateMiqatAdsContactInfo(
+            (typeof data.adsEmail === "string" && data.adsEmail.includes("@")) ? data.adsEmail : (data.contactEmail || activeSupportEmail),
+            (typeof data.adsWhatsapp === "string") ? data.adsWhatsapp : ""
+          );
         }
         if (typeof data.privacyPolicyUrl === "string" && data.privacyPolicyUrl.indexOf("http") === 0) {
           policy.privacyPolicyUrl = data.privacyPolicyUrl.trim();
