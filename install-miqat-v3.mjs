@@ -1251,7 +1251,7 @@ public class MiqatAdaptiveWidgetProvider extends AppWidgetProvider {
 
     public static int getTrialDaysTotal(Context ctx) {
         int d = ctx.getSharedPreferences(PREFS_DATA, Context.MODE_PRIVATE).getInt("pro_trial_days", DEFAULT_TRIAL_DAYS);
-        return Math.max(1, Math.min(365, d));
+        return Math.max(0, Math.min(365, d));
     }
 
     public static boolean isProLockEnabled(Context ctx) {
@@ -1262,17 +1262,30 @@ public class MiqatAdaptiveWidgetProvider extends AppWidgetProvider {
         return ctx.getSharedPreferences(PREFS_DATA, Context.MODE_PRIVATE).getBoolean("is_pro_user", false);
     }
 
+    public static boolean isTestForceFreeLock(Context ctx) {
+        return ctx.getSharedPreferences(PREFS_CFG, Context.MODE_PRIVATE).getBoolean("test_force_free_lock", false);
+    }
+
+    public static void setTestForceFreeLock(Context ctx, boolean enabled) {
+        ctx.getSharedPreferences(PREFS_CFG, Context.MODE_PRIVATE).edit()
+                .putBoolean("test_force_free_lock", enabled)
+                .apply();
+    }
+
     public static int getRemainingTrialDays(Context ctx) {
+        int totalDays = getTrialDaysTotal(ctx);
+        if (totalDays <= 0) return 0;
         long start = getFirstInstallAt(ctx);
-        long totalMs = (long) getTrialDaysTotal(ctx) * 24L * 3600L * 1000L;
+        long totalMs = (long) totalDays * 24L * 3600L * 1000L;
         long elapsed = Math.max(0L, System.currentTimeMillis() - start);
         if (elapsed >= totalMs) return 0;
         return (int) Math.ceil((double) (totalMs - elapsed) / (24.0 * 3600.0 * 1000.0));
     }
 
     // يصبح الويجت في الوضع المجاني (رمادي + تضبيب الوقت المتبقي وبقية المواقيت مع إبقاء الصلاة القادمة تعمل طبيعياً)
-    // فقط عند تفعيل القفل عن بُعد (widgetProLockEnabled = true) وانتهاء التجربة دون اشتراك PRO
+    // عند تفعيل وضع الاختبار المحلي (5 نقرات على PRO) أو تفعيل القفل عن بُعد وانتهاء التجربة دون اشتراك PRO
     public static boolean isFreeLockedMode(Context ctx) {
+        if (isTestForceFreeLock(ctx)) return true;
         if (isProSubscriber(ctx)) return false;
         if (!isProLockEnabled(ctx)) return false;
         return getRemainingTrialDays(ctx) <= 0;
@@ -1733,6 +1746,9 @@ public class MiqatAdaptiveWidgetProvider extends AppWidgetProvider {
             rv.setOnClickPendingIntent(R.id.btn_config, cfgPi);
             rv.setOnClickPendingIntent(R.id.iv_lock_badge, cfgPi);
             rv.setOnClickPendingIntent(R.id.iv_countdown_blur, cfgPi);
+            for (int blurId : blurTimeIds) {
+                rv.setOnClickPendingIntent(blurId, cfgPi);
+            }
 
             mgr.updateAppWidget(appWidgetId, rv);
         } catch (Exception ignored) {}
@@ -1777,6 +1793,8 @@ public class MiqatWidgetConfigActivity extends Activity {
     private boolean freeLocked = false;
     private boolean previewAsFree = false;
     private boolean previewHorizontal = false;
+    private int proBadgeTapCount = 0;
+    private long lastProTapAt = 0L;
 
     private LinearLayout previewCard;
     private LinearLayout previewModeRow;
@@ -1945,8 +1963,31 @@ public class MiqatWidgetConfigActivity extends Activity {
         titleTv.setTypeface(null, Typeface.BOLD);
         topBar.addView(titleTv, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
-        // شارة PRO ذهبية أنيقة في الترويسة
-        topBar.addView(makeProBadge("PRO"));
+        // شارة PRO ذهبية أنيقة في الترويسة (5 نقرات سريعة لتجربة انتهاء الفترة المجانية على الشاشة الرئيسية مباشرة)
+        TextView headerProBadge = makeProBadge("PRO");
+        headerProBadge.setOnClickListener(v -> {
+            long nowMs = System.currentTimeMillis();
+            if (nowMs - lastProTapAt > 2000L) {
+                proBadgeTapCount = 0;
+            }
+            lastProTapAt = nowMs;
+            proBadgeTapCount++;
+            if (proBadgeTapCount >= 5) {
+                proBadgeTapCount = 0;
+                boolean nextTestLock = !MiqatAdaptiveWidgetProvider.isTestForceFreeLock(this);
+                MiqatAdaptiveWidgetProvider.setTestForceFreeLock(this, nextTestLock);
+                MiqatAdaptiveWidgetProvider.updateAllWidgets(this);
+                Toast.makeText(
+                        this,
+                        nextTestLock
+                                ? tr("🧪 تم تفعيل وضع اختبار ما بعد الفترة المجانية على الشاشة الرئيسية", "🧪 Mode test fin d'essai activé sur l'écran d'accueil", "🧪 Expired-trial test mode ON (Home screen widget updated)")
+                                : tr("✅ تم إيقاف وضع الاختبار والعودة للوضع الطبيعي", "✅ Mode test désactivé", "✅ Test mode OFF (Restored normal widget)"),
+                        Toast.LENGTH_LONG
+                ).show();
+                recreate();
+            }
+        });
+        topBar.addView(headerProBadge);
 
         Button closeBtn = new Button(this);
         closeBtn.setText("✕");
@@ -2515,7 +2556,7 @@ public class MiqatAdaptiveWidgetPlugin extends Plugin {
             }
             if (call.hasOption("trialDays")) {
                 Integer td = call.getInt("trialDays", MiqatAdaptiveWidgetProvider.DEFAULT_TRIAL_DAYS);
-                if (td != null && td > 0) ed.putInt("pro_trial_days", td);
+                if (td != null && td >= 0) ed.putInt("pro_trial_days", td);
             }
             if (call.hasOption("isProUser")) {
                 ed.putBoolean("is_pro_user", Boolean.TRUE.equals(call.getBoolean("isProUser", false)));
@@ -2536,7 +2577,7 @@ public class MiqatAdaptiveWidgetPlugin extends Plugin {
             }
             if (call.hasOption("trialDays")) {
                 Integer td = call.getInt("trialDays", MiqatAdaptiveWidgetProvider.DEFAULT_TRIAL_DAYS);
-                if (td != null && td > 0) ed.putInt("pro_trial_days", td);
+                if (td != null && td >= 0) ed.putInt("pro_trial_days", td);
             }
             if (call.hasOption("isProUser")) {
                 ed.putBoolean("is_pro_user", Boolean.TRUE.equals(call.getBoolean("isProUser", false)));
@@ -5038,7 +5079,7 @@ if (fs.existsSync(WEB_DIR)) {
         if (typeof data.widgetProLockEnabled === "boolean") {
           policy.widgetProLockEnabled = data.widgetProLockEnabled;
         }
-        if (typeof data.widgetTrialDays === "number" && data.widgetTrialDays >= 1) {
+        if (typeof data.widgetTrialDays === "number" && data.widgetTrialDays >= 0) {
           policy.widgetTrialDays = Math.round(data.widgetTrialDays);
         }
         if (
@@ -5048,7 +5089,7 @@ if (fs.existsSync(WEB_DIR)) {
         ) {
           const proCfg = {};
           if (typeof data.widgetProLockEnabled === "boolean") proCfg.proLockEnabled = data.widgetProLockEnabled;
-          if (typeof data.widgetTrialDays === "number" && data.widgetTrialDays >= 1) proCfg.trialDays = Math.round(data.widgetTrialDays);
+          if (typeof data.widgetTrialDays === "number" && data.widgetTrialDays >= 0) proCfg.trialDays = Math.round(data.widgetTrialDays);
           window.Capacitor.Plugins.MiqatAdaptiveWidget.syncProConfig(proCfg).catch(() => {});
         }
         if (Object.keys(policy).length) {
