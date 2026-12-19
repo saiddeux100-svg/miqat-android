@@ -534,7 +534,7 @@ print(f"OK bg={bg_hex}")
   }
 })();
 
-// ---------- 1c) توليد الويجت الذكي المتأقلم (تكبير تلقائي للخط + خانة متدرجة + 12 لوناً + رقيق/خشن) ----------
+// ---------- 1c) توليد الويجت الذكي المتأقلم (تحوّل تلقائي كامل + ذهبي افتراضي بدون إطار + 12 لوناً عصرياً) ----------
 console.log("==> [1c/6] توليد الويجت الذكي المتأقلم الموحّد (MiqatAdaptiveWidget)...");
 (function installAdaptiveSmartWidget() {
   const resDir = path.join(ANDROID_MAIN, "res");
@@ -555,7 +555,7 @@ console.log("==> [1c/6] توليد الويجت الذكي المتأقلم ال
     `<?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="miqat_smart_widget_label">ميقات — ويجت ذكي (قابل لتغيير الشكل واللون)</string>
-    <string name="miqat_smart_widget_desc">ويجت ذكي متأقلم لمواقيت الصلاة: يمكنك تشكيله (عمودي، مربع، مستطيل أو أفقي) وتغيير لونه وسُمك خطه</string>
+    <string name="miqat_smart_widget_desc">ويجت ذكي متأقلم لمواقيت الصلاة: يتحول تلقائياً بين العمودي والمربع والمستطيل والأفقي حسب حجمه، مع 12 لوناً عصرياً</string>
 </resources>
 `,
     "utf8"
@@ -601,67 +601,66 @@ console.log("==> [1c/6] توليد الويجت الذكي المتأقلم ال
     "utf8"
   );
 
-  // توليد خلفيات الويجت (12 لوناً تشمل الذهبي الافتراضي والرمادي والألوان الـ 5 القديمة المستعادة)
-  // مع تدرّج لوني أنيق وجذاب خاص بخانة الصلاة القادمة لكل ثيم
+  // تنظيف خلفيات الويجت القديمة إن وُجدت
+  if (fs.existsSync(drawableDir)) {
+    for (const fn of fs.readdirSync(drawableDir)) {
+      if (fn.startsWith("bg_mq_w_") && fn.endsWith(".xml")) {
+        fs.unlinkSync(path.join(drawableDir, fn));
+      }
+    }
+  }
+
+  // 12 لوناً عصرياً بتدرّج ثلاثي حديث بدون أي إطار خارجي + خانة صلاة قادمة متدرجة وجذابة
+  // الذهبي مطابق للصورة: خلفية ذهبية معدنية مائلة بلمعة دافئة + خانة الصلاة القادمة بتدرّج أزرق ملكي مضيء
   const themes = [
-    { id: "gold",    start: "F9D977", end: "D4A024", stroke: "FFF2C2", pillStart: "E8146C43", pillCenter: "E80B462B", pillEnd: "E8062B1A", pillStroke: "CCFFE89E", alphas: { high: "F5", med: "C2", low: "7A" } },
-    { id: "gray",    start: "6B7280", end: "374151", stroke: "D1D5DB", pillStart: "F0FBD868", pillCenter: "F0E6B432", pillEnd: "F0C68A18", pillStroke: "CCFFF3C4", alphas: { high: "F2", med: "BA", low: "72" } },
-    { id: "emerald", start: "0E5A3E", end: "05261A", stroke: "E6C677", pillStart: "F2FCE080", pillCenter: "F2E5B73B", pillEnd: "F2C48A1C", pillStroke: "CCFFF4CC", alphas: { high: "F2", med: "B8", low: "70" } },
-    { id: "blue",    start: "2196F3", end: "0D47A1", stroke: "BAE6FD", pillStart: "EE38BDF8", pillCenter: "EE0284C7", pillEnd: "EE075985", pillStroke: "CCE0F2FE", alphas: { high: "F2", med: "BC", low: "74" } },
-    { id: "orange",  start: "FB923C", end: "C2410C", stroke: "FED7AA", pillStart: "EC7C2D12", pillCenter: "EC9A3412", pillEnd: "ECB45309", pillStroke: "CCFDE68A", alphas: { high: "F2", med: "BC", low: "74" } },
-    { id: "green",   start: "22C55E", end: "14532D", stroke: "BBF7D0", pillStart: "F0FDE047", pillCenter: "F0EAB308", pillEnd: "F0CA8A04", pillStroke: "CCFEF9C3", alphas: { high: "F2", med: "BC", low: "74" } },
-    { id: "royal",   start: "3B5BDB", end: "1B266B", stroke: "C7D2FE", pillStart: "F2FDE073", pillCenter: "F2E2AF2D", pillEnd: "F2C28516", pillStroke: "CCFFF3C4", alphas: { high: "F2", med: "BC", low: "74" } },
-    { id: "coral",   start: "FB7185", end: "BE123C", stroke: "FECDD3", pillStart: "EC881337", pillCenter: "EC9F1239", pillEnd: "ECBE185D", pillStroke: "CCFFE4E6", alphas: { high: "F2", med: "BC", low: "74" } },
-    { id: "sky",     start: "EFF7FD", end: "CFE7FA", stroke: "1A5276", pillStart: "F02563EB", pillCenter: "F01D4ED8", pillEnd: "F01E3A8A", pillStroke: "BB93C5FD", alphas: { high: "F5", med: "C0", low: "78" } },
-    { id: "night",   start: "1B2C42", end: "0A121D", stroke: "E6C677", pillStart: "F0F9D977", pillCenter: "F0DDA32B", pillEnd: "F0B97C14", pillStroke: "CCFFF2C2", alphas: { high: "F2", med: "B8", low: "70" } },
-    { id: "black",   start: "1E2229", end: "060709", stroke: "9CA3AF", pillStart: "EC10B981", pillCenter: "EC059669", pillEnd: "EC047857", pillStroke: "B8A7F3D0", alphas: { high: "F5", med: "C0", low: "78" } },
-    { id: "glass",   start: "101C24", end: "0A141A", stroke: "FFFFFF", pillStart: "D810B981", pillCenter: "D80D9488", pillEnd: "D8047857", pillStroke: "B8FFFFFF", alphas: { high: "8C", med: "5C", low: "2E" } }
-  ];
-  const corners = [
-    { id: "rect", radius: "18dp" },
-    { id: "pill", radius: "30dp" },
-    { id: "soft", radius: "22dp" }
+    { id: "gold",    s: "FFC28B18", c: "FFF2CA5E", e: "FFB3770E", pAngle: 45,  ps: "FF051847", pc: "FF0E62E8", pe: "FF04143B" },
+    { id: "blue",    s: "FF2563EB", c: "FF1D4ED8", e: "FF0F172A", pAngle: 45,  ps: "FF38BDF8", pc: "FF0284C7", pe: "FF0369A1" },
+    { id: "emerald", s: "FF10B981", c: "FF065F46", e: "FF022C22", pAngle: 0,   ps: "FFFDE047", pc: "FFEAB308", pe: "FFCA8A04" },
+    { id: "royal",   s: "FF4F46E5", c: "FF312E81", e: "FF17153B", pAngle: 0,   ps: "FFFBBF24", pc: "FFF59E0B", pe: "FFD97706" },
+    { id: "orange",  s: "FFFB923C", c: "FFEA580C", e: "FF9A3412", pAngle: 0,   ps: "FF431407", pc: "FF7C2D12", pe: "FF9A3412" },
+    { id: "green",   s: "FF22C55E", c: "FF15803D", e: "FF052E16", pAngle: 0,   ps: "FFFEF08A", pc: "FFEAB308", pe: "FFCA8A04" },
+    { id: "coral",   s: "FFFB7185", c: "FFE11D48", e: "FF881337", pAngle: 0,   ps: "FF4C0519", pc: "FF881337", pe: "FF9F1239" },
+    { id: "sky",     s: "FF38BDF8", c: "FF0284C7", e: "FF0C4A6E", pAngle: 0,   ps: "FF082F49", pc: "FF0369A1", pe: "FF075985" },
+    { id: "night",   s: "FF1E293B", c: "FF0F172A", e: "FF020617", pAngle: 45,  ps: "FF38BDF8", pc: "FF2563EB", pe: "FF1D4ED8" },
+    { id: "gray",    s: "FF64748B", c: "FF334155", e: "FF1E293B", pAngle: 0,   ps: "FFFDE047", pc: "FFEAB308", pe: "FFCA8A04" },
+    { id: "black",   s: "FF18181B", c: "FF09090B", e: "FF000000", pAngle: 0,   ps: "FF10B981", pc: "FF059669", pe: "FF047857" },
+    { id: "glass",   s: "990F172A", c: "881E293B", e: "99020617", pAngle: 45,  ps: "E60EA5E9", pc: "E62563EB", pe: "E61D4ED8" }
   ];
 
   for (const t of themes) {
-    // تدرج لوني أنيق ثلاثي النقاط لخانة الصلاة القادمة
+    // خلفية الويجت بدون أي إطار خارجي (No stroke) وبزوايا ناعمة عصرية
     fs.writeFileSync(
-      path.join(drawableDir, `pill_mq_w_${t.id}.xml`),
+      path.join(drawableDir, `bg_mq_w_${t.id}.xml`),
       `<?xml version="1.0" encoding="utf-8"?>
 <shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
     <gradient
-        android:angle="0"
-        android:startColor="#${t.pillStart}"
-        android:centerColor="#${t.pillCenter}"
-        android:endColor="#${t.pillEnd}"
+        android:angle="135"
+        android:startColor="#${t.s}"
+        android:centerColor="#${t.c}"
+        android:endColor="#${t.e}"
         android:type="linear" />
-    <stroke android:width="1.2dp" android:color="#${t.pillStroke}" />
-    <corners android:radius="14dp" />
+    <corners android:radius="22dp" />
 </shape>
 `,
       "utf8"
     );
 
-    for (const c of corners) {
-      for (const [opKey, alphaHex] of Object.entries(t.alphas)) {
-        const strokeAlpha = t.id === "glass" ? "66" : "88";
-        fs.writeFileSync(
-          path.join(drawableDir, `bg_mq_w_${t.id}_${c.id}_${opKey}.xml`),
-          `<?xml version="1.0" encoding="utf-8"?>
+    // تدرّج لوني ثلاثي أنيق وجذاب لخانة الصلاة القادمة (بدون إطار ثقيل)
+    fs.writeFileSync(
+      path.join(drawableDir, `pill_mq_w_${t.id}.xml`),
+      `<?xml version="1.0" encoding="utf-8"?>
 <shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
     <gradient
-        android:angle="135"
-        android:startColor="#${alphaHex}${t.start}"
-        android:endColor="#${alphaHex}${t.end}"
+        android:angle="${t.pAngle}"
+        android:startColor="#${t.ps}"
+        android:centerColor="#${t.pc}"
+        android:endColor="#${t.pe}"
         android:type="linear" />
-    <stroke android:width="1dp" android:color="#${strokeAlpha}${t.stroke}" />
-    <corners android:radius="${c.radius}" />
+    <corners android:radius="14dp" />
 </shape>
 `,
-          "utf8"
-        );
-      }
-    }
+      "utf8"
+    );
   }
 
   const prayerSpecList = [
@@ -672,20 +671,16 @@ console.log("==> [1c/6] توليد الويجت الذكي المتأقلم ال
     { key: "isha",    label: "العشاء", sample: "19:13" }
   ];
 
-  // مولّد تخطيط الوضع العمودي / المستطيل / المربع:
-  // اسم البلدة وحدها وأمامها على اليمين صورة التطبيق + اسم الصلاة يميناً والتوقيت أقصى اليسار
-  function buildVerticalWidgetXml(isBold, isPreviewGray) {
+  // مولّد تخطيط الوضع العمودي / المربع / المستطيل:
+  // اسم البلدة وحدها وأمامها على اليمين صورة التطبيق دائماً + اسم الصلاة يميناً والتوقيت أقصى اليسار
+  // كل صلاة داخل حاوية مرنة كي تبقى خانة الصلاة القادمة أنيقة ومتناسقة حتى عند تمديد الويجت طولياً
+  function buildVerticalWidgetXml(isBold, isPreviewGold) {
     const fontFamily = isBold ? "sans-serif" : "sans-serif-light";
     const textStyle = isBold ? "bold" : "normal";
-    const rootBg = isPreviewGray ? "@drawable/bg_mq_w_gray_rect_high" : "@drawable/bg_mq_w_gold_rect_high";
-    const primaryColor = isPreviewGray ? "#FFFFFF" : "#1B1404";
-    const accentColor = isPreviewGray ? "#F9D977" : "#0A3108";
-    const dividerColor = isPreviewGray ? "#33FFFFFF" : "#2A1B1404";
-    const iconTint = isPreviewGray ? "#E5E7EB" : "#473409";
-    const activePill = isPreviewGray ? "@drawable/pill_mq_w_gray" : "@drawable/pill_mq_w_gold";
-    const activePillText = isPreviewGray ? "#1A1202" : "#FFF8DC";
+    const rootBg = "@drawable/bg_mq_w_gold";
+    const activePill = "@drawable/pill_mq_w_gold";
 
-    const smartBannerXml = isPreviewGray
+    const smartBannerXml = isPreviewGold
       ? `
     <TextView
         android:layout_width="match_parent"
@@ -693,60 +688,116 @@ console.log("==> [1c/6] توليد الويجت الذكي المتأقلم ال
         android:layout_marginTop="4dp"
         android:gravity="center"
         android:maxLines="1"
-        android:text="ويجت ذكي • قابل لتغيير الشكل واللون والخط"
-        android:textColor="#F9D977"
+        android:shadowColor="#55000000"
+        android:shadowDx="0"
+        android:shadowDy="1"
+        android:shadowRadius="2"
+        android:text="ويجت ذكي • قابل لتغيير الشكل واللون"
+        android:textColor="#FFFBEB"
         android:textSize="10.5sp"
         android:fontFamily="sans-serif"
         android:textStyle="bold" />
 `
       : "";
 
-    const rowsXml = prayerSpecList.map((p) => {
-      const isHighlight = isPreviewGray && p.key === "fajr";
-      const rowBgAttr = isHighlight ? `\n        android:background="${activePill}"` : "";
-      const rowTxtColor = isHighlight ? activePillText : primaryColor;
-      return `    <LinearLayout
-        android:id="@+id/box_${p.key}"
-        android:layout_width="match_parent"
-        android:layout_height="0dp"
-        android:layout_weight="1"
-        android:layout_marginTop="2dp"
-        android:layout_marginBottom="2dp"
-        android:gravity="center_vertical"
-        android:layoutDirection="ltr"
-        android:orientation="horizontal"
-        android:paddingStart="12dp"
-        android:paddingEnd="12dp"${rowBgAttr}>
-
-        <TextView
-            android:id="@+id/tv_${p.key}_time"
+    const countdownElXml = isPreviewGold
+      ? `        <TextView
+            android:id="@+id/tv_countdown"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
+            android:layout_marginEnd="6dp"
             android:fontFamily="${fontFamily}"
-            android:gravity="left|center_vertical"
             android:includeFontPadding="false"
             android:layoutDirection="ltr"
             android:maxLines="1"
-            android:text="${p.sample}"
-            android:textColor="${rowTxtColor}"
+            android:shadowColor="#48000000"
+            android:shadowDx="0"
+            android:shadowDy="1"
+            android:shadowRadius="2"
+            android:text="-09:30"
+            android:textColor="#FFFFFF"
             android:textDirection="ltr"
-            android:textSize="15sp"
-            android:textStyle="${textStyle}" />
-
-        <TextView
-            android:id="@+id/lbl_${p.key}"
-            android:layout_width="0dp"
+            android:textSize="13sp"
+            android:textStyle="${textStyle}" />`
+      : `        <Chronometer
+            android:id="@+id/tv_countdown"
+            android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_weight="1"
+            android:layout_marginEnd="6dp"
             android:fontFamily="${fontFamily}"
-            android:gravity="right|center_vertical"
             android:includeFontPadding="false"
+            android:layoutDirection="ltr"
             android:maxLines="1"
-            android:paddingStart="8dp"
-            android:text="${p.label}"
-            android:textColor="${rowTxtColor}"
-            android:textSize="15sp"
-            android:textStyle="${textStyle}" />
+            android:shadowColor="#48000000"
+            android:shadowDx="0"
+            android:shadowDy="1"
+            android:shadowRadius="2"
+            android:text="-09:30"
+            android:textColor="#FFFFFF"
+            android:textDirection="ltr"
+            android:textSize="13sp"
+            android:textStyle="${textStyle}" />`;
+
+    const rowsXml = prayerSpecList.map((p) => {
+      const isHighlight = isPreviewGold && p.key === "fajr";
+      const rowBgAttr = isHighlight ? `\n            android:background="${activePill}"` : "";
+      return `    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:gravity="center_vertical"
+        android:orientation="vertical">
+
+        <LinearLayout
+            android:id="@+id/box_${p.key}"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:layoutDirection="ltr"
+            android:orientation="horizontal"
+            android:paddingStart="12dp"
+            android:paddingTop="7dp"
+            android:paddingEnd="12dp"
+            android:paddingBottom="7dp"${rowBgAttr}>
+
+            <TextView
+                android:id="@+id/tv_${p.key}_time"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:fontFamily="${fontFamily}"
+                android:gravity="left|center_vertical"
+                android:includeFontPadding="false"
+                android:layoutDirection="ltr"
+                android:maxLines="1"
+                android:shadowColor="#48000000"
+                android:shadowDx="0"
+                android:shadowDy="1"
+                android:shadowRadius="2"
+                android:text="${p.sample}"
+                android:textColor="#FFFFFF"
+                android:textDirection="ltr"
+                android:textSize="15sp"
+                android:textStyle="${textStyle}" />
+
+            <TextView
+                android:id="@+id/lbl_${p.key}"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:fontFamily="${fontFamily}"
+                android:gravity="right|center_vertical"
+                android:includeFontPadding="false"
+                android:maxLines="1"
+                android:paddingStart="8dp"
+                android:shadowColor="#48000000"
+                android:shadowDx="0"
+                android:shadowDy="1"
+                android:shadowRadius="2"
+                android:text="${p.label}"
+                android:textColor="#FFFFFF"
+                android:textSize="15sp"
+                android:textStyle="${textStyle}" />
+        </LinearLayout>
     </LinearLayout>`;
     }).join("\n\n");
 
@@ -780,22 +831,9 @@ console.log("==> [1c/6] توليد الويجت الذكي المتأقلم ال
             android:padding="4dp"
             android:scaleType="fitCenter"
             android:src="@drawable/ic_mq_w_tune"
-            android:tint="${iconTint}" />
+            android:tint="#FFFFFF" />
 
-        <Chronometer
-            android:id="@+id/tv_countdown"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginEnd="6dp"
-            android:fontFamily="${fontFamily}"
-            android:includeFontPadding="false"
-            android:layoutDirection="ltr"
-            android:maxLines="1"
-            android:text="-07:18"
-            android:textColor="${accentColor}"
-            android:textDirection="ltr"
-            android:textSize="13sp"
-            android:textStyle="${textStyle}" />
+${countdownElXml}
 
         <TextView
             android:id="@+id/tv_city"
@@ -809,8 +847,12 @@ console.log("==> [1c/6] توليد الويجت الذكي المتأقلم ال
             android:maxLines="1"
             android:paddingStart="4dp"
             android:paddingEnd="7dp"
+            android:shadowColor="#48000000"
+            android:shadowDx="0"
+            android:shadowDy="1"
+            android:shadowRadius="2"
             android:text="مكة"
-            android:textColor="${primaryColor}"
+            android:textColor="#FFFFFF"
             android:textSize="14.5sp"
             android:textStyle="${textStyle}" />
 
@@ -829,7 +871,7 @@ console.log("==> [1c/6] توليد الويجت الذكي المتأقلم ال
         android:layout_height="1dp"
         android:layout_marginTop="6dp"
         android:layout_marginBottom="4dp"
-        android:background="${dividerColor}"
+        android:background="#38FFFFFF"
         android:contentDescription="@null" />
 
 ${rowsXml}
@@ -838,7 +880,7 @@ ${rowsXml}
   }
 
   // مولّد تخطيط الوضع الأفقي:
-  // اسم البلدة وحدها وأمامها على اليمين صورة التطبيق + أسماء الصلوات في الأعلى والتوقيت في الأسفل
+  // اسم البلدة وحدها وأمامها على اليمين صورة التطبيق دائماً + أسماء الصلوات في الأعلى والتوقيت في الأسفل
   function buildHorizontalWidgetXml(isBold) {
     const fontFamily = isBold ? "sans-serif" : "sans-serif-light";
     const textStyle = isBold ? "bold" : "normal";
@@ -853,9 +895,9 @@ ${rowsXml}
             android:gravity="center"
             android:orientation="vertical"
             android:paddingStart="2dp"
-            android:paddingTop="3dp"
+            android:paddingTop="4dp"
             android:paddingEnd="2dp"
-            android:paddingBottom="3dp">
+            android:paddingBottom="4dp">
 
             <TextView
                 android:id="@+id/lbl_${p.key}"
@@ -865,8 +907,12 @@ ${rowsXml}
                 android:gravity="center"
                 android:includeFontPadding="false"
                 android:maxLines="1"
+                android:shadowColor="#48000000"
+                android:shadowDx="0"
+                android:shadowDy="1"
+                android:shadowRadius="2"
                 android:text="${p.label}"
-                android:textColor="#473409"
+                android:textColor="#FFFBEB"
                 android:textSize="12sp"
                 android:textStyle="${textStyle}" />
 
@@ -880,8 +926,12 @@ ${rowsXml}
                 android:includeFontPadding="false"
                 android:layoutDirection="ltr"
                 android:maxLines="1"
+                android:shadowColor="#48000000"
+                android:shadowDx="0"
+                android:shadowDy="1"
+                android:shadowRadius="2"
                 android:text="${p.sample}"
-                android:textColor="#1B1404"
+                android:textColor="#FFFFFF"
                 android:textDirection="ltr"
                 android:textSize="13sp"
                 android:textStyle="${textStyle}" />
@@ -892,7 +942,7 @@ ${rowsXml}
     android:id="@+id/widget_root"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@drawable/bg_mq_w_gold_rect_high"
+    android:background="@drawable/bg_mq_w_gold"
     android:gravity="center_vertical"
     android:layoutDirection="ltr"
     android:orientation="vertical"
@@ -918,7 +968,7 @@ ${rowsXml}
             android:padding="3dp"
             android:scaleType="fitCenter"
             android:src="@drawable/ic_mq_w_tune"
-            android:tint="#473409" />
+            android:tint="#FFFFFF" />
 
         <Chronometer
             android:id="@+id/tv_countdown"
@@ -929,8 +979,12 @@ ${rowsXml}
             android:includeFontPadding="false"
             android:layoutDirection="ltr"
             android:maxLines="1"
-            android:text="-07:18"
-            android:textColor="#0A3108"
+            android:shadowColor="#48000000"
+            android:shadowDx="0"
+            android:shadowDy="1"
+            android:shadowRadius="2"
+            android:text="-09:30"
+            android:textColor="#FFFFFF"
             android:textDirection="ltr"
             android:textSize="12sp"
             android:textStyle="${textStyle}" />
@@ -947,8 +1001,12 @@ ${rowsXml}
             android:maxLines="1"
             android:paddingStart="4dp"
             android:paddingEnd="7dp"
+            android:shadowColor="#48000000"
+            android:shadowDx="0"
+            android:shadowDy="1"
+            android:shadowRadius="2"
             android:text="مكة"
-            android:textColor="#1B1404"
+            android:textColor="#FFFFFF"
             android:textSize="13.5sp"
             android:textStyle="${textStyle}" />
 
@@ -967,7 +1025,7 @@ ${rowsXml}
         android:layout_height="1dp"
         android:layout_marginTop="4dp"
         android:layout_marginBottom="4dp"
-        android:background="#2A1B1404"
+        android:background="#38FFFFFF"
         android:contentDescription="@null" />
 
     <LinearLayout
@@ -985,7 +1043,7 @@ ${colsXml}
 `;
   }
 
-  // كتابة ملفات التخطيط الأربعة (عمودي/مربع/مستطيل + أفقي × خط رقيق/خشن) + معاينة القائمة باللون الرمادي
+  // كتابة ملفات التخطيط الأربعة (عمودي/مربع/مستطيل + أفقي × خط رقيق/خشن) + معاينة القائمة باللون الذهبي
   fs.writeFileSync(path.join(layDir, "widget_miqat_adaptive_vertical_thin.xml"), buildVerticalWidgetXml(false, false), "utf8");
   fs.writeFileSync(path.join(layDir, "widget_miqat_adaptive_vertical_bold.xml"), buildVerticalWidgetXml(true, false), "utf8");
   fs.writeFileSync(path.join(layDir, "widget_miqat_adaptive_horizontal_thin.xml"), buildHorizontalWidgetXml(false), "utf8");
@@ -1003,7 +1061,7 @@ ${colsXml}
     if (fs.existsSync(pOld)) fs.unlinkSync(pOld);
   }
 
-  // ملف تعريف الويجت الذكي الموحّد (مع وصف واضح ومعاينة رمادية في قائمة الويجت)
+  // ملف تعريف الويجت الذكي الموحّد (مع معاينة ذهبية أنيقة في قائمة الويجت)
   fs.writeFileSync(
     path.join(xDir, "widget_info_adaptive.xml"),
     `<?xml version="1.0" encoding="utf-8"?>
@@ -1058,14 +1116,14 @@ public class MiqatAdaptiveWidgetProvider extends AppWidgetProvider {
     public void onUpdate(Context context, AppWidgetManager appWidgetManager, int[] appWidgetIds) {
         if (appWidgetIds == null) return;
         for (int id : appWidgetIds) {
-            updateSingleWidget(context, appWidgetManager, id);
+            updateSingleWidget(context, appWidgetManager, id, null);
         }
     }
 
     @Override
     public void onAppWidgetOptionsChanged(Context context, AppWidgetManager appWidgetManager, int appWidgetId, Bundle newOptions) {
         super.onAppWidgetOptionsChanged(context, appWidgetManager, appWidgetId, newOptions);
-        updateSingleWidget(context, appWidgetManager, appWidgetId);
+        updateSingleWidget(context, appWidgetManager, appWidgetId, newOptions);
     }
 
     @Override
@@ -1075,10 +1133,7 @@ public class MiqatAdaptiveWidgetProvider extends AppWidgetProvider {
         SharedPreferences.Editor ed = context.getSharedPreferences(PREFS_CFG, Context.MODE_PRIVATE).edit();
         for (int id : appWidgetIds) {
             ed.remove("theme_" + id);
-            ed.remove("shape_" + id);
-            ed.remove("opacity_" + id);
             ed.remove("font_" + id);
-            ed.remove("logo_" + id);
         }
         ed.apply();
     }
@@ -1090,19 +1145,16 @@ public class MiqatAdaptiveWidgetProvider extends AppWidgetProvider {
             int[] ids = mgr.getAppWidgetIds(cn);
             if (ids != null) {
                 for (int id : ids) {
-                    updateSingleWidget(context, mgr, id);
+                    updateSingleWidget(context, mgr, id, null);
                 }
             }
         } catch (Exception ignored) {}
     }
 
-    public static void saveWidgetConfig(Context context, int appWidgetId, String theme, String shape, String opacity, String fontWeight, boolean showLogo) {
+    public static void saveWidgetConfig(Context context, int appWidgetId, String theme, String fontWeight) {
         context.getSharedPreferences(PREFS_CFG, Context.MODE_PRIVATE).edit()
                 .putString("theme_" + appWidgetId, theme)
-                .putString("shape_" + appWidgetId, shape)
-                .putString("opacity_" + appWidgetId, opacity)
                 .putString("font_" + appWidgetId, fontWeight)
-                .putBoolean("logo_" + appWidgetId, showLogo)
                 .apply();
     }
 
@@ -1110,20 +1162,8 @@ public class MiqatAdaptiveWidgetProvider extends AppWidgetProvider {
         return ctx.getSharedPreferences(PREFS_CFG, Context.MODE_PRIVATE).getString("theme_" + id, "gold");
     }
 
-    public static String getShape(Context ctx, int id) {
-        return ctx.getSharedPreferences(PREFS_CFG, Context.MODE_PRIVATE).getString("shape_" + id, "auto");
-    }
-
-    public static String getOpacity(Context ctx, int id) {
-        return ctx.getSharedPreferences(PREFS_CFG, Context.MODE_PRIVATE).getString("opacity_" + id, "high");
-    }
-
     public static String getFontWeight(Context ctx, int id) {
         return ctx.getSharedPreferences(PREFS_CFG, Context.MODE_PRIVATE).getString("font_" + id, "thin");
-    }
-
-    public static boolean getShowLogo(Context ctx, int id) {
-        return ctx.getSharedPreferences(PREFS_CFG, Context.MODE_PRIVATE).getBoolean("logo_" + id, true);
     }
 
     // استخراج اسم البلدة وحدها دون أي تفاصيل إضافية (مثل: مكة، منصورة)
@@ -1181,23 +1221,14 @@ public class MiqatAdaptiveWidgetProvider extends AppWidgetProvider {
         return Math.max(minVal, Math.min(maxVal, val));
     }
 
-    private static boolean resolveIsHorizontal(String shape, int effW, int effH) {
-        if ("horizontal".equals(shape)) return true;
-        if ("vertical".equals(shape) || "rect".equals(shape) || "square".equals(shape)) return false;
-
-        int w = effW > 0 ? effW : 220;
-        int h = effH > 0 ? effH : 210;
-        if ("pill".equals(shape)) {
-            return (h < 150) || (((float) w / (float) h) >= 1.65f);
-        }
-        if (h < 140 && w >= 190) return true;
-        return ((float) w / (float) h) >= 1.85f;
-    }
-
-    private static String resolveCornerKey(String shape) {
-        if ("pill".equals(shape)) return "pill";
-        if ("square".equals(shape)) return "soft";
-        return "rect";
+    // تحديد وضع الشكل تلقائياً بالكامل حسب أبعاد التشكيل التي يسحبها المستخدم:
+    // أفقي (شريط عريض منخفض الارتفاع أو نسبة عرض/ارتفاع عالية) مقابل عمودي / مربع / مستطيل
+    private static boolean resolveAutoIsHorizontal(int effW, int effH) {
+        int w = effW > 0 ? effW : 240;
+        int h = effH > 0 ? effH : 220;
+        float ratio = (float) w / (float) h;
+        if (h <= 145 && w >= 185) return true;
+        return ratio >= 1.78f;
     }
 
     private static int parseMinutes(String hhmm) {
@@ -1216,40 +1247,32 @@ public class MiqatAdaptiveWidgetProvider extends AppWidgetProvider {
         return Math.round(TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v, ctx.getResources().getDisplayMetrics()));
     }
 
-    // ألوان النصوص والفاصل ونص خانة الصلاة القادمة المتدرجة لكل ثيم (12 لوناً)
+    // ألوان النصوص والفاصل ونص خانة الصلاة القادمة المتدرجة لكل ثيم عصري (12 لوناً)
     // الترتيب: [primaryTxt, mutedTxt, accentTxt, dividerColor, pillTxt]
     public static int[] resolveThemePalette(String theme) {
-        if ("sky".equals(theme)) {
-            return new int[] {
-                Color.parseColor("#122B40"),
-                Color.parseColor("#4B6D87"),
-                Color.parseColor("#1A5276"),
-                Color.parseColor("#241A5276"),
-                Color.parseColor("#FFFFFF")
-            };
-        } else if ("gray".equals(theme)) {
+        if ("blue".equals(theme)) {
             return new int[] {
                 Color.parseColor("#FFFFFF"),
-                Color.parseColor("#D1D5DB"),
-                Color.parseColor("#F9D977"),
+                Color.parseColor("#DBEAFE"),
+                Color.parseColor("#7DD3FC"),
                 Color.parseColor("#33FFFFFF"),
-                Color.parseColor("#1A1202")
+                Color.parseColor("#FFFFFF")
             };
         } else if ("emerald".equals(theme)) {
             return new int[] {
                 Color.parseColor("#FFFFFF"),
-                Color.parseColor("#B2D6C9"),
-                Color.parseColor("#F5C842"),
-                Color.parseColor("#28FFFFFF"),
-                Color.parseColor("#062418")
+                Color.parseColor("#D1FAE5"),
+                Color.parseColor("#FDE047"),
+                Color.parseColor("#33FFFFFF"),
+                Color.parseColor("#052E16")
             };
-        } else if ("blue".equals(theme)) {
+        } else if ("royal".equals(theme)) {
             return new int[] {
                 Color.parseColor("#FFFFFF"),
-                Color.parseColor("#DBEAFE"),
-                Color.parseColor("#FEF08A"),
-                Color.parseColor("#2EFFFFFF"),
-                Color.parseColor("#FFFFFF")
+                Color.parseColor("#E0E7FF"),
+                Color.parseColor("#FDE68A"),
+                Color.parseColor("#33FFFFFF"),
+                Color.parseColor("#1E1B4B")
             };
         } else if ("orange".equals(theme)) {
             return new int[] {
@@ -1264,16 +1287,8 @@ public class MiqatAdaptiveWidgetProvider extends AppWidgetProvider {
                 Color.parseColor("#FFFFFF"),
                 Color.parseColor("#DCFCE7"),
                 Color.parseColor("#FEF08A"),
-                Color.parseColor("#2EFFFFFF"),
-                Color.parseColor("#0B2915")
-            };
-        } else if ("royal".equals(theme)) {
-            return new int[] {
-                Color.parseColor("#FFFFFF"),
-                Color.parseColor("#E0E7FF"),
-                Color.parseColor("#FDE073"),
-                Color.parseColor("#2EFFFFFF"),
-                Color.parseColor("#131B4D")
+                Color.parseColor("#33FFFFFF"),
+                Color.parseColor("#052E16")
             };
         } else if ("coral".equals(theme)) {
             return new int[] {
@@ -1283,43 +1298,63 @@ public class MiqatAdaptiveWidgetProvider extends AppWidgetProvider {
                 Color.parseColor("#33FFFFFF"),
                 Color.parseColor("#FFF1F2")
             };
-        } else if ("night".equals(theme)) {
+        } else if ("sky".equals(theme)) {
             return new int[] {
-                Color.parseColor("#F0F4F8"),
-                Color.parseColor("#97A9BC"),
-                Color.parseColor("#F5C842"),
-                Color.parseColor("#26FFFFFF"),
-                Color.parseColor("#0B131E")
+                Color.parseColor("#FFFFFF"),
+                Color.parseColor("#E0F2FE"),
+                Color.parseColor("#FEF08A"),
+                Color.parseColor("#33FFFFFF"),
+                Color.parseColor("#FFFFFF")
             };
-        } else if ("black".equals(theme)) {
+        } else if ("night".equals(theme)) {
             return new int[] {
                 Color.parseColor("#F8FAFC"),
                 Color.parseColor("#94A3B8"),
-                Color.parseColor("#34D399"),
+                Color.parseColor("#38BDF8"),
                 Color.parseColor("#2AFFFFFF"),
+                Color.parseColor("#FFFFFF")
+            };
+        } else if ("gray".equals(theme)) {
+            return new int[] {
+                Color.parseColor("#FFFFFF"),
+                Color.parseColor("#E2E8F0"),
+                Color.parseColor("#FDE047"),
+                Color.parseColor("#30FFFFFF"),
+                Color.parseColor("#0F172A")
+            };
+        } else if ("black".equals(theme)) {
+            return new int[] {
+                Color.parseColor("#FFFFFF"),
+                Color.parseColor("#A1A1AA"),
+                Color.parseColor("#34D399"),
+                Color.parseColor("#28FFFFFF"),
                 Color.parseColor("#FFFFFF")
             };
         } else if ("glass".equals(theme)) {
             return new int[] {
                 Color.parseColor("#FFFFFF"),
                 Color.parseColor("#E2E8F0"),
-                Color.parseColor("#F9D977"),
+                Color.parseColor("#7DD3FC"),
                 Color.parseColor("#36FFFFFF"),
                 Color.parseColor("#FFFFFF")
             };
         } else {
-            // gold (الافتراضي)
+            // gold (الافتراضي — ذهبي معدني مع نص أبيض واضح وخانة صلاة قادمة زرقاء ملكية)
             return new int[] {
-                Color.parseColor("#1B1404"),
-                Color.parseColor("#473409"),
-                Color.parseColor("#0A3108"),
-                Color.parseColor("#2A1B1404"),
-                Color.parseColor("#FFF8DC")
+                Color.parseColor("#FFFFFF"),
+                Color.parseColor("#FFFBEB"),
+                Color.parseColor("#FFFFFF"),
+                Color.parseColor("#38FFFFFF"),
+                Color.parseColor("#FFFFFF")
             };
         }
     }
 
     public static void updateSingleWidget(Context context, AppWidgetManager mgr, int appWidgetId) {
+        updateSingleWidget(context, mgr, appWidgetId, null);
+    }
+
+    public static void updateSingleWidget(Context context, AppWidgetManager mgr, int appWidgetId, Bundle passedOpts) {
         try {
             SharedPreferences data = context.getSharedPreferences(PREFS_DATA, Context.MODE_PRIVATE);
             String[] times = new String[] {
@@ -1358,14 +1393,11 @@ public class MiqatAdaptiveWidgetProvider extends AppWidgetProvider {
             }
 
             String theme = getTheme(context, appWidgetId);
-            String shape = getShape(context, appWidgetId);
-            String opacity = getOpacity(context, appWidgetId);
             String fontWeight = getFontWeight(context, appWidgetId);
             boolean isBold = "bold".equals(fontWeight);
-            boolean showLogo = getShowLogo(context, appWidgetId);
 
-            // قراءة الأبعاد الفعلية للويجت بدقة حسب اتجاه الشاشة (Portrait / Landscape)
-            Bundle opts = mgr.getAppWidgetOptions(appWidgetId);
+            // قراءة الأبعاد الفعلية للويجت فورياً عند كل تغيير حجم (عمودي / مربع / مستطيل / أفقي)
+            Bundle opts = passedOpts != null ? passedOpts : mgr.getAppWidgetOptions(appWidgetId);
             int minW = opts != null ? opts.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 0) : 0;
             int maxW = opts != null ? opts.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH, 0) : 0;
             int minH = opts != null ? opts.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 0) : 0;
@@ -1377,8 +1409,7 @@ public class MiqatAdaptiveWidgetProvider extends AppWidgetProvider {
             if (effW <= 0) effW = 240;
             if (effH <= 0) effH = 220;
 
-            boolean isHorizontal = resolveIsHorizontal(shape, effW, effH);
-            String cornerKey = resolveCornerKey(shape);
+            boolean isHorizontal = resolveAutoIsHorizontal(effW, effH);
 
             int layoutId;
             if (isHorizontal) {
@@ -1393,21 +1424,23 @@ public class MiqatAdaptiveWidgetProvider extends AppWidgetProvider {
 
             RemoteViews rv = new RemoteViews(context.getPackageName(), layoutId);
 
-            String bgName = "bg_mq_w_" + theme + "_" + cornerKey + "_" + opacity;
+            String bgName = "bg_mq_w_" + theme;
             int bgResId = context.getResources().getIdentifier(bgName, "drawable", context.getPackageName());
-            if (bgResId == 0) bgResId = R.drawable.bg_mq_w_gold_rect_high;
+            if (bgResId == 0) bgResId = R.drawable.bg_mq_w_gold;
             rv.setInt(R.id.widget_root, "setBackgroundResource", bgResId);
 
-            // حساب حجم الخط والهوامش تلقائياً وتدريجياً كلما كبر أو صغر الويجت بشكل متناسق وأنيق
+            // ضبط حجم الخط والهوامش تلقائياً حسب الشكل الحالي (عمودي / مربع / مستطيل / أفقي)
             float citySp;
             float countSp;
             float lblSp;
             float timeSp;
             int padH;
             int padV;
+            int rowPadH = 11;
+            int rowPadV = 6;
 
             if (isHorizontal) {
-                float colW = Math.max(36f, (effW - 24f) / 5f);
+                float colW = Math.max(36f, (effW - 22f) / 5f);
                 float spByColW = colW / 3.55f;
                 float spByH = Math.max(10f, (effH - 36f) / 2.85f);
                 timeSp = clamp(Math.min(spByColW, spByH), 10.5f, 20.5f);
@@ -1416,22 +1449,34 @@ public class MiqatAdaptiveWidgetProvider extends AppWidgetProvider {
                 countSp = clamp(citySp * 0.88f, 10.5f, 16.5f);
 
                 padH = Math.round(clamp(effW * 0.036f, 9f, 18f));
-                padV = Math.round(clamp(effH * 0.06f, 4f, 12f));
-                if ("pill".equals(cornerKey)) padH = Math.max(padH, 16);
+                padV = Math.round(clamp(effH * 0.06f, 5f, 12f));
             } else {
-                float rowH = Math.max(16f, (effH - 46f) / 5f);
-                float spByH = rowH * 0.48f;
-                float spByW = Math.max(11f, (effW - 34f) / 6.6f);
-                float prayerSp = clamp(Math.min(spByH, spByW), 11.5f, 26.0f);
+                float rowH = Math.max(18f, (effH - 48f) / 5f);
+                float spByH = rowH * 0.46f;
+                float spByW = Math.max(11f, (effW - 34f) / 6.5f);
+                float prayerSp = clamp(Math.min(spByH, spByW), 11.5f, 25.5f);
 
                 lblSp = prayerSp;
                 timeSp = prayerSp;
-                citySp = clamp(prayerSp * 0.95f, 12.0f, 23.0f);
-                countSp = clamp(prayerSp * 0.82f, 10.5f, 19.0f);
+                citySp = clamp(prayerSp * 0.94f, 12.0f, 22.5f);
+                countSp = clamp(prayerSp * 0.82f, 10.5f, 18.5f);
 
-                padH = Math.round(clamp(effW * 0.045f, 9f, 18f));
-                padV = Math.round(clamp(effH * 0.035f, 7f, 16f));
-                if ("pill".equals(cornerKey)) padH = Math.max(padH, 16);
+                float aspect = (float) effW / (float) effH;
+                if (aspect > 1.20f) {
+                    // مستطيل عريض
+                    padH = Math.round(clamp(effW * 0.052f, 12f, 20f));
+                    padV = Math.round(clamp(effH * 0.036f, 7f, 14f));
+                } else if (aspect < 0.82f) {
+                    // عمودي طويل
+                    padH = Math.round(clamp(effW * 0.048f, 9f, 16f));
+                    padV = Math.round(clamp(effH * 0.034f, 9f, 18f));
+                } else {
+                    // مربع متوازن
+                    padH = Math.round(clamp(effW * 0.046f, 10f, 17f));
+                    padV = Math.round(clamp(effH * 0.038f, 8f, 15f));
+                }
+                rowPadH = Math.round(clamp(effW * 0.042f, 8f, 16f));
+                rowPadV = Math.round(clamp(rowH * 0.17f, 4f, 11f));
             }
 
             rv.setViewPadding(R.id.widget_root, dp(context, padH), dp(context, padV), dp(context, padH), dp(context, padV));
@@ -1443,7 +1488,8 @@ public class MiqatAdaptiveWidgetProvider extends AppWidgetProvider {
             int dividerColor = pal[3];
             int pillTxt = pal[4];
 
-            rv.setViewVisibility(R.id.iv_logo, showLogo ? View.VISIBLE : View.GONE);
+            // صورة التطبيق ظاهرة افتراضياً دائماً
+            rv.setViewVisibility(R.id.iv_logo, View.VISIBLE);
             rv.setInt(R.id.btn_config, "setColorFilter", mutedTxt);
 
             rv.setTextViewText(R.id.tv_city, city);
@@ -1479,6 +1525,9 @@ public class MiqatAdaptiveWidgetProvider extends AppWidgetProvider {
                 rv.setTextColor(lblIds[i], isNext ? pillTxt : (isHorizontal ? mutedTxt : primaryTxt));
                 rv.setTextColor(timeIds[i], isNext ? pillTxt : primaryTxt);
                 rv.setInt(boxIds[i], "setBackgroundResource", isNext ? pillResId : android.R.color.transparent);
+                if (!isHorizontal) {
+                    rv.setViewPadding(boxIds[i], dp(context, rowPadH), dp(context, rowPadV), dp(context, rowPadH), dp(context, rowPadV));
+                }
             }
 
             Intent openIntent = new Intent(context, MainActivity.class);
@@ -1511,7 +1560,9 @@ public class MiqatAdaptiveWidgetProvider extends AppWidgetProvider {
     "utf8"
   );
 
-  // شاشة تخصيص الويجت: 12 لوناً مصغراً وملوناً كلٌّ حسب لونه (تشمل الألوان القديمة) + خط رقيق/خشن + معاينة حيّة بخانة متدرجة
+  // شاشة تخصيص الويجت النظيفة والعصرية:
+  // 12 لوناً عصرياً مصغّراً وملوّناً + اختيار سُمك الخط (رقيق/خشن) + معاينة حيّة بدون إطار خارجي
+  // (تم حذف أزرار الشفافية واختيار إظهار الشعار والشكل اليدوي ليصبح التحوّل تلقائياً 100%)
   fs.writeFileSync(
     path.join(JAVA_PKG_DIR, "MiqatWidgetConfigActivity.java"),
     `package com.miqat.app;
@@ -1534,16 +1585,12 @@ import android.widget.Button;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
-import android.widget.Switch;
 import android.widget.TextView;
 
 public class MiqatWidgetConfigActivity extends Activity {
     private int appWidgetId = AppWidgetManager.INVALID_APPWIDGET_ID;
     private String selTheme = "gold";
-    private String selShape = "auto";
-    private String selOpacity = "high";
     private String selFont = "thin";
-    private boolean selShowLogo = true;
     private String lang = "ar";
 
     private LinearLayout previewCard;
@@ -1551,8 +1598,6 @@ public class MiqatWidgetConfigActivity extends Activity {
     private LinearLayout themeRow2;
     private LinearLayout themeRow3;
     private LinearLayout fontRow;
-    private LinearLayout shapeRow;
-    private LinearLayout opacityRow;
 
     private int dp(int v) {
         return Math.round(TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v, getResources().getDisplayMetrics()));
@@ -1570,79 +1615,80 @@ public class MiqatWidgetConfigActivity extends Activity {
                 : Typeface.create("sans-serif-light", Typeface.NORMAL);
     }
 
-    // ألوان التدرج لكل ثيم: [bgStart, bgEnd, border, pillStart, pillCenter, pillEnd, pillStroke, chipText]
+    // تدرجات الألوان العصرية لكل ثيم: [bgStart, bgCenter, bgEnd, pillStart, pillCenter, pillEnd, chipText]
     private int[] getThemeVisuals(String id) {
-        if ("gray".equals(id)) {
+        if ("blue".equals(id)) {
             return new int[] {
-                Color.parseColor("#6B7280"), Color.parseColor("#374151"), Color.parseColor("#D1D5DB"),
-                Color.parseColor("#F0FBD868"), Color.parseColor("#F0E6B432"), Color.parseColor("#F0C68A18"), Color.parseColor("#CCFFF3C4"),
+                Color.parseColor("#FF2563EB"), Color.parseColor("#FF1D4ED8"), Color.parseColor("#FF0F172A"),
+                Color.parseColor("#FF38BDF8"), Color.parseColor("#FF0284C7"), Color.parseColor("#FF0369A1"),
                 Color.parseColor("#FFFFFF")
             };
         } else if ("emerald".equals(id)) {
             return new int[] {
-                Color.parseColor("#0E5A3E"), Color.parseColor("#05261A"), Color.parseColor("#E6C677"),
-                Color.parseColor("#F2FCE080"), Color.parseColor("#F2E5B73B"), Color.parseColor("#F2C48A1C"), Color.parseColor("#CCFFF4CC"),
-                Color.parseColor("#FFFFFF")
-            };
-        } else if ("blue".equals(id)) {
-            return new int[] {
-                Color.parseColor("#2196F3"), Color.parseColor("#0D47A1"), Color.parseColor("#BAE6FD"),
-                Color.parseColor("#EE38BDF8"), Color.parseColor("#EE0284C7"), Color.parseColor("#EE075985"), Color.parseColor("#CCE0F2FE"),
-                Color.parseColor("#FFFFFF")
-            };
-        } else if ("orange".equals(id)) {
-            return new int[] {
-                Color.parseColor("#FB923C"), Color.parseColor("#C2410C"), Color.parseColor("#FED7AA"),
-                Color.parseColor("#EC7C2D12"), Color.parseColor("#EC9A3412"), Color.parseColor("#ECB45309"), Color.parseColor("#CCFDE68A"),
-                Color.parseColor("#FFFFFF")
-            };
-        } else if ("green".equals(id)) {
-            return new int[] {
-                Color.parseColor("#22C55E"), Color.parseColor("#14532D"), Color.parseColor("#BBF7D0"),
-                Color.parseColor("#F0FDE047"), Color.parseColor("#F0EAB308"), Color.parseColor("#F0CA8A04"), Color.parseColor("#CCFEF9C3"),
+                Color.parseColor("#FF10B981"), Color.parseColor("#FF065F46"), Color.parseColor("#FF022C22"),
+                Color.parseColor("#FFFDE047"), Color.parseColor("#FFEAB308"), Color.parseColor("#FFCA8A04"),
                 Color.parseColor("#FFFFFF")
             };
         } else if ("royal".equals(id)) {
             return new int[] {
-                Color.parseColor("#3B5BDB"), Color.parseColor("#1B266B"), Color.parseColor("#C7D2FE"),
-                Color.parseColor("#F2FDE073"), Color.parseColor("#F2E2AF2D"), Color.parseColor("#F2C28516"), Color.parseColor("#CCFFF3C4"),
+                Color.parseColor("#FF4F46E5"), Color.parseColor("#FF312E81"), Color.parseColor("#FF17153B"),
+                Color.parseColor("#FFFBBF24"), Color.parseColor("#FFF59E0B"), Color.parseColor("#FFD97706"),
+                Color.parseColor("#FFFFFF")
+            };
+        } else if ("orange".equals(id)) {
+            return new int[] {
+                Color.parseColor("#FFFB923C"), Color.parseColor("#FFEA580C"), Color.parseColor("#FF9A3412"),
+                Color.parseColor("#FF431407"), Color.parseColor("#FF7C2D12"), Color.parseColor("#FF9A3412"),
+                Color.parseColor("#FFFFFF")
+            };
+        } else if ("green".equals(id)) {
+            return new int[] {
+                Color.parseColor("#FF22C55E"), Color.parseColor("#FF15803D"), Color.parseColor("#FF052E16"),
+                Color.parseColor("#FFFEF08A"), Color.parseColor("#FFEAB308"), Color.parseColor("#FFCA8A04"),
                 Color.parseColor("#FFFFFF")
             };
         } else if ("coral".equals(id)) {
             return new int[] {
-                Color.parseColor("#FB7185"), Color.parseColor("#BE123C"), Color.parseColor("#FECDD3"),
-                Color.parseColor("#EC881337"), Color.parseColor("#EC9F1239"), Color.parseColor("#ECBE185D"), Color.parseColor("#CCFFE4E6"),
+                Color.parseColor("#FFFB7185"), Color.parseColor("#FFE11D48"), Color.parseColor("#FF881337"),
+                Color.parseColor("#FF4C0519"), Color.parseColor("#FF881337"), Color.parseColor("#FF9F1239"),
                 Color.parseColor("#FFFFFF")
             };
         } else if ("sky".equals(id)) {
             return new int[] {
-                Color.parseColor("#EFF7FD"), Color.parseColor("#CFE7FA"), Color.parseColor("#1A5276"),
-                Color.parseColor("#F02563EB"), Color.parseColor("#F01D4ED8"), Color.parseColor("#F01E3A8A"), Color.parseColor("#BB93C5FD"),
-                Color.parseColor("#122B40")
+                Color.parseColor("#FF38BDF8"), Color.parseColor("#FF0284C7"), Color.parseColor("#FF0C4A6E"),
+                Color.parseColor("#FF082F49"), Color.parseColor("#FF0369A1"), Color.parseColor("#FF075985"),
+                Color.parseColor("#FFFFFF")
             };
         } else if ("night".equals(id)) {
             return new int[] {
-                Color.parseColor("#1B2C42"), Color.parseColor("#0A121D"), Color.parseColor("#E6C677"),
-                Color.parseColor("#F0F9D977"), Color.parseColor("#F0DDA32B"), Color.parseColor("#F0B97C14"), Color.parseColor("#CCFFF2C2"),
-                Color.parseColor("#F0F4F8")
+                Color.parseColor("#FF1E293B"), Color.parseColor("#FF0F172A"), Color.parseColor("#FF020617"),
+                Color.parseColor("#FF38BDF8"), Color.parseColor("#FF2563EB"), Color.parseColor("#FF1D4ED8"),
+                Color.parseColor("#F8FAFC")
+            };
+        } else if ("gray".equals(id)) {
+            return new int[] {
+                Color.parseColor("#FF64748B"), Color.parseColor("#FF334155"), Color.parseColor("#FF1E293B"),
+                Color.parseColor("#FFFDE047"), Color.parseColor("#FFEAB308"), Color.parseColor("#FFCA8A04"),
+                Color.parseColor("#FFFFFF")
             };
         } else if ("black".equals(id)) {
             return new int[] {
-                Color.parseColor("#1E2229"), Color.parseColor("#060709"), Color.parseColor("#9CA3AF"),
-                Color.parseColor("#EC10B981"), Color.parseColor("#EC059669"), Color.parseColor("#EC047857"), Color.parseColor("#B8A7F3D0"),
+                Color.parseColor("#FF18181B"), Color.parseColor("#FF09090B"), Color.parseColor("#FF000000"),
+                Color.parseColor("#FF10B981"), Color.parseColor("#FF059669"), Color.parseColor("#FF047857"),
                 Color.parseColor("#FFFFFF")
             };
         } else if ("glass".equals(id)) {
             return new int[] {
-                Color.parseColor("#101C24"), Color.parseColor("#0A141A"), Color.parseColor("#FFFFFF"),
-                Color.parseColor("#D810B981"), Color.parseColor("#D80D9488"), Color.parseColor("#D8047857"), Color.parseColor("#B8FFFFFF"),
+                Color.parseColor("#990F172A"), Color.parseColor("#881E293B"), Color.parseColor("#99020617"),
+                Color.parseColor("#E60EA5E9"), Color.parseColor("#E62563EB"), Color.parseColor("#E61D4ED8"),
                 Color.parseColor("#FFFFFF")
             };
         } else {
+            // gold (الافتراضي مطابق للصورة: ذهبي معدني مائل + خانة زرقاء ملكية مضيئة)
             return new int[] {
-                Color.parseColor("#F9D977"), Color.parseColor("#D4A024"), Color.parseColor("#FFF2C2"),
-                Color.parseColor("#E8146C43"), Color.parseColor("#E80B462B"), Color.parseColor("#E8062B1A"), Color.parseColor("#CCFFE89E"),
-                Color.parseColor("#1B1404")
+                Color.parseColor("#FFC28B18"), Color.parseColor("#FFF2CA5E"), Color.parseColor("#FFB3770E"),
+                Color.parseColor("#FF051847"), Color.parseColor("#FF0E62E8"), Color.parseColor("#FF04143B"),
+                Color.parseColor("#FFFFFF")
             };
         }
     }
@@ -1672,10 +1718,7 @@ public class MiqatWidgetConfigActivity extends Activity {
         lang = data.getString("lang", "ar");
 
         selTheme = MiqatAdaptiveWidgetProvider.getTheme(this, appWidgetId);
-        selShape = MiqatAdaptiveWidgetProvider.getShape(this, appWidgetId);
-        selOpacity = MiqatAdaptiveWidgetProvider.getOpacity(this, appWidgetId);
         selFont = MiqatAdaptiveWidgetProvider.getFontWeight(this, appWidgetId);
-        selShowLogo = MiqatAdaptiveWidgetProvider.getShowLogo(this, appWidgetId);
 
         ScrollView scroll = new ScrollView(this);
         scroll.setFillViewport(true);
@@ -1730,110 +1773,65 @@ public class MiqatWidgetConfigActivity extends Activity {
 
         TextView smartNotice = new TextView(this);
         smartNotice.setText(tr(
-                "✨ ويجت ذكي متأقلم: يمكنك تغيير لونه وسُمك خطه من هنا، وسحب حوافه على الشاشة الرئيسية لتشكيله وتكبير الكتابة تلقائياً.",
-                "✨ Widget intelligent : personnalisez sa couleur et sa police ici, et redimensionnez-le sur l'écran d'accueil pour adapter la taille du texte automatiquement.",
-                "✨ Smart Adaptive Widget: customize color and font here, and resize it on your home screen to auto-scale text smoothly."
+                "✨ ويجت ذكي متأقلم: اسحب حوافه على الشاشة الرئيسية ليتحوّل تلقائياً بين العمودي والمربع والمستطيل والأفقي وتكبر الكتابة تلقائياً.",
+                "✨ Widget intelligent : redimensionnez-le sur l'écran d'accueil pour basculer automatiquement entre vertical, carré, rectangle et horizontal.",
+                "✨ Smart Adaptive Widget: resize it on your home screen to switch automatically between vertical, square, rectangle, and horizontal layouts."
         ));
         smartNotice.setTextColor(Color.parseColor("#FDE68A"));
         smartNotice.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.8f);
         smartNotice.setLineSpacing(dp(2), 1.15f);
-        smartNotice.setPadding(dp(11), dp(8), dp(11), dp(8));
+        smartNotice.setPadding(dp(11), dp(9), dp(11), dp(9));
         GradientDrawable noticeBg = new GradientDrawable();
         noticeBg.setColor(Color.parseColor("#1EF9D977"));
         noticeBg.setCornerRadius(dp(12));
-        noticeBg.setStroke(dp(1), Color.parseColor("#55F9D977"));
         smartNotice.setBackground(noticeBg);
         LinearLayout.LayoutParams noticeLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        noticeLp.bottomMargin = dp(12);
+        noticeLp.bottomMargin = dp(13);
         root.addView(smartNotice, noticeLp);
 
         root.addView(makeSectionLabel(tr("معاينة حيّة للويجت", "Aperçu en direct", "Live Preview")));
 
         LinearLayout previewStage = new LinearLayout(this);
         previewStage.setGravity(Gravity.CENTER);
-        previewStage.setPadding(dp(11), dp(11), dp(11), dp(11));
+        previewStage.setPadding(dp(12), dp(12), dp(12), dp(12));
         GradientDrawable stageBg = new GradientDrawable();
-        stageBg.setColor(Color.parseColor("#16FFFFFF"));
-        stageBg.setCornerRadius(dp(18));
-        stageBg.setStroke(dp(1), Color.parseColor("#28FFFFFF"));
+        stageBg.setColor(Color.parseColor("#14FFFFFF"));
+        stageBg.setCornerRadius(dp(20));
         previewStage.setBackground(stageBg);
         LinearLayout.LayoutParams stageLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        stageLp.bottomMargin = dp(13);
+        stageLp.bottomMargin = dp(15);
         root.addView(previewStage, stageLp);
 
         previewCard = new LinearLayout(this);
         previewCard.setOrientation(LinearLayout.VERTICAL);
         previewStage.addView(previewCard, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
-        root.addView(makeSectionLabel(tr("لون الويجت (12 لوناً — الافتراضي: ذهبي)", "Couleur du widget (12 thèmes — Défaut : Or)", "Widget Color (12 Themes — Default: Gold)")));
+        root.addView(makeSectionLabel(tr("لون الويجت (12 لوناً عصرياً)", "Couleur du widget (12 thèmes modernes)", "Widget Color (12 Modern Themes)")));
 
         themeRow1 = new LinearLayout(this);
         themeRow1.setOrientation(LinearLayout.HORIZONTAL);
         LinearLayout.LayoutParams tRow1Lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        tRow1Lp.bottomMargin = dp(6);
+        tRow1Lp.bottomMargin = dp(7);
         root.addView(themeRow1, tRow1Lp);
 
         themeRow2 = new LinearLayout(this);
         themeRow2.setOrientation(LinearLayout.HORIZONTAL);
         LinearLayout.LayoutParams tRow2Lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        tRow2Lp.bottomMargin = dp(6);
+        tRow2Lp.bottomMargin = dp(7);
         root.addView(themeRow2, tRow2Lp);
 
         themeRow3 = new LinearLayout(this);
         themeRow3.setOrientation(LinearLayout.HORIZONTAL);
         LinearLayout.LayoutParams tRow3Lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        tRow3Lp.bottomMargin = dp(13);
+        tRow3Lp.bottomMargin = dp(16);
         root.addView(themeRow3, tRow3Lp);
 
         root.addView(makeSectionLabel(tr("سُمك الخط (رقيق / خشن)", "Épaisseur de police (Fin / Gras)", "Font Weight (Thin / Bold)")));
         fontRow = new LinearLayout(this);
         fontRow.setOrientation(LinearLayout.HORIZONTAL);
         LinearLayout.LayoutParams fontLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        fontLp.bottomMargin = dp(13);
+        fontLp.bottomMargin = dp(20);
         root.addView(fontRow, fontLp);
-
-        root.addView(makeSectionLabel(tr("شكل الويجت وتأقلم الخانات", "Forme et orientation", "Shape & Orientation")));
-        shapeRow = new LinearLayout(this);
-        shapeRow.setOrientation(LinearLayout.HORIZONTAL);
-        LinearLayout.LayoutParams rowLp2 = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        rowLp2.bottomMargin = dp(13);
-        root.addView(shapeRow, rowLp2);
-
-        root.addView(makeSectionLabel(tr("درجة الشفافية", "Transparence", "Transparency")));
-        opacityRow = new LinearLayout(this);
-        opacityRow.setOrientation(LinearLayout.HORIZONTAL);
-        LinearLayout.LayoutParams rowLp3 = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        rowLp3.bottomMargin = dp(13);
-        root.addView(opacityRow, rowLp3);
-
-        LinearLayout logoCard = new LinearLayout(this);
-        logoCard.setOrientation(LinearLayout.HORIZONTAL);
-        logoCard.setGravity(Gravity.CENTER_VERTICAL);
-        logoCard.setPadding(dp(13), dp(10), dp(13), dp(10));
-        GradientDrawable cardBg = new GradientDrawable();
-        cardBg.setColor(Color.parseColor("#1AFFFFFF"));
-        cardBg.setCornerRadius(dp(14));
-        cardBg.setStroke(dp(1), Color.parseColor("#2AFFFFFF"));
-        logoCard.setBackground(cardBg);
-
-        TextView logoLbl = new TextView(this);
-        logoLbl.setText(tr("إظهار صورة التطبيق بجانب اسم البلدة", "Afficher l'icône à côté de la ville", "Show App Icon beside Town Name"));
-        logoLbl.setTextColor(Color.WHITE);
-        logoLbl.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f);
-        logoLbl.setTypeface(null, Typeface.BOLD);
-        logoCard.addView(logoLbl, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-
-        Switch logoSwitch = new Switch(this);
-        logoSwitch.setChecked(selShowLogo);
-        logoSwitch.setOnCheckedChangeListener((buttonView, isChecked) -> {
-            selShowLogo = isChecked;
-            refreshPreview();
-        });
-        logoCard.addView(logoSwitch);
-
-        LinearLayout.LayoutParams logoLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        logoLp.bottomMargin = dp(16);
-        root.addView(logoCard, logoLp);
 
         Button saveBtn = new Button(this);
         saveBtn.setText(tr("حفظ وتطبيق الويجت", "Enregistrer et appliquer", "Save & Apply Widget"));
@@ -1848,9 +1846,9 @@ public class MiqatWidgetConfigActivity extends Activity {
         saveBg.setCornerRadius(dp(14));
         saveBtn.setBackground(saveBg);
         saveBtn.setOnClickListener(v -> {
-            MiqatAdaptiveWidgetProvider.saveWidgetConfig(this, appWidgetId, selTheme, selShape, selOpacity, selFont, selShowLogo);
+            MiqatAdaptiveWidgetProvider.saveWidgetConfig(this, appWidgetId, selTheme, selFont);
             AppWidgetManager mgr = AppWidgetManager.getInstance(this);
-            MiqatAdaptiveWidgetProvider.updateSingleWidget(this, mgr, appWidgetId);
+            MiqatAdaptiveWidgetProvider.updateSingleWidget(this, mgr, appWidgetId, null);
             Intent resultValue = new Intent();
             resultValue.putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId);
             setResult(RESULT_OK, resultValue);
@@ -1869,16 +1867,17 @@ public class MiqatWidgetConfigActivity extends Activity {
         tv.setTextColor(Color.parseColor("#B2D6C9"));
         tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.2f);
         tv.setTypeface(null, Typeface.BOLD);
-        tv.setPadding(dp(2), 0, dp(2), dp(6));
+        tv.setPadding(dp(2), 0, dp(2), dp(7));
         return tv;
     }
 
-    // خانة لون مصغّرة في العرض وملوّنة بلون الثيم الفعلي الخاص بها مع إطار بارز وعلامة صح عند الاختيار
+    // خانة لون مصغّرة في العرض وملوّنة بالتدرج العصري الفعلي الخاص بها
     private void addColorChip(LinearLayout parent, String themeId, String label, boolean active, View.OnClickListener clickListener) {
         int[] vis = getThemeVisuals(themeId);
         int bgStart = vis[0];
-        int bgEnd = vis[1];
-        int chipTxtColor = vis[7];
+        int bgCenter = vis[1];
+        int bgEnd = vis[2];
+        int chipTxtColor = vis[6];
 
         TextView chip = new TextView(this);
         chip.setText(active ? ("✓ " + label) : label);
@@ -1886,25 +1885,17 @@ public class MiqatWidgetConfigActivity extends Activity {
         chip.setMaxLines(1);
         chip.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.0f);
         chip.setTypeface(null, Typeface.BOLD);
-        chip.setPadding(dp(3), dp(8), dp(3), dp(8));
+        chip.setShadowLayer(2f, 0f, 1f, Color.parseColor("#55000000"));
+        chip.setPadding(dp(3), dp(9), dp(3), dp(9));
         chip.setTextColor(chipTxtColor);
-
-        int fillStart = "glass".equals(themeId)
-                ? Color.argb(125, Color.red(bgStart), Color.green(bgStart), Color.blue(bgStart))
-                : bgStart;
-        int fillEnd = "glass".equals(themeId)
-                ? Color.argb(125, Color.red(bgEnd), Color.green(bgEnd), Color.blue(bgEnd))
-                : bgEnd;
 
         GradientDrawable gd = new GradientDrawable(
                 GradientDrawable.Orientation.TL_BR,
-                new int[] { fillStart, fillEnd }
+                new int[] { bgStart, bgCenter, bgEnd }
         );
-        gd.setCornerRadius(dp(11));
+        gd.setCornerRadius(dp(12));
         if (active) {
             gd.setStroke(dp(2), Color.parseColor("#FFFFFF"));
-        } else {
-            gd.setStroke(dp(1), Color.argb(115, 255, 255, 255));
         }
         chip.setBackground(gd);
         chip.setOnClickListener(clickListener);
@@ -1919,25 +1910,23 @@ public class MiqatWidgetConfigActivity extends Activity {
         chip.setText(label);
         chip.setGravity(Gravity.CENTER);
         chip.setMaxLines(1);
-        chip.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f);
+        chip.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.0f);
         chip.setTypeface(null, Typeface.BOLD);
-        chip.setPadding(dp(4), dp(8), dp(4), dp(8));
+        chip.setPadding(dp(4), dp(10), dp(4), dp(10));
         chip.setTextColor(active ? Color.parseColor("#1B1404") : Color.WHITE);
 
         GradientDrawable gd = new GradientDrawable();
-        gd.setCornerRadius(dp(11));
+        gd.setCornerRadius(dp(12));
         if (active) {
             gd.setColor(Color.parseColor("#F5C842"));
-            gd.setStroke(dp(1), Color.parseColor("#FFF2C2"));
         } else {
-            gd.setColor(Color.parseColor("#1AFFFFFF"));
-            gd.setStroke(dp(1), Color.parseColor("#33FFFFFF"));
+            gd.setColor(Color.parseColor("#1CFFFFFF"));
         }
         chip.setBackground(gd);
         chip.setOnClickListener(clickListener);
 
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
-        lp.setMargins(dp(3), 0, dp(3), 0);
+        lp.setMargins(dp(4), 0, dp(4), 0);
         parent.addView(chip, lp);
     }
 
@@ -1946,22 +1935,21 @@ public class MiqatWidgetConfigActivity extends Activity {
         themeRow2.removeAllViews();
         themeRow3.removeAllViews();
 
-        // 12 لوناً موزعة على 3 صفوف × 4 خانات صغيرة العرض وملوّنة كلٌّ حسب لونها
         String[][] row1 = new String[][] {
             { "gold",    tr("ذهبي", "Or", "Gold") },
-            { "gray",    tr("رمادي", "Gris", "Gray") },
+            { "blue",    tr("أزرق", "Bleu", "Blue") },
             { "emerald", tr("زمردي", "Émeraude", "Emerald") },
-            { "blue",    tr("أزرق", "Bleu", "Blue") }
+            { "royal",   tr("ملكي", "Royal", "Royal") }
         };
         String[][] row2 = new String[][] {
             { "orange",  tr("برتقالي", "Orange", "Orange") },
             { "green",   tr("أخضر", "Vert", "Green") },
-            { "royal",   tr("ملكي", "Royal", "Royal") },
-            { "coral",   tr("مرجاني", "Corail", "Coral") }
+            { "coral",   tr("مرجاني", "Corail", "Coral") },
+            { "sky",     tr("سماوي", "Ciel", "Sky") }
         };
         String[][] row3 = new String[][] {
-            { "sky",     tr("سماوي", "Ciel", "Sky") },
             { "night",   tr("ليلي", "Nuit", "Night") },
+            { "gray",    tr("رمادي", "Gris", "Gray") },
             { "black",   tr("أسود", "Noir", "Black") },
             { "glass",   tr("شفاف", "Verre", "Glass") }
         };
@@ -2000,49 +1988,18 @@ public class MiqatWidgetConfigActivity extends Activity {
                 refreshPreview();
             });
         }
-
-        shapeRow.removeAllViews();
-        String[][] shapes = new String[][] {
-            { "auto",       tr("تلقائي", "Auto", "Auto") },
-            { "vertical",   tr("عمودي", "Vertical", "Vertical") },
-            { "square",     tr("مربع", "Carré", "Square") },
-            { "horizontal", tr("أفقي", "Horizontal", "Horizontal") },
-            { "pill",       tr("كبسولي", "Pilule", "Pill") }
-        };
-        for (final String[] s : shapes) {
-            addChip(shapeRow, s[1], s[0].equals(selShape), v -> {
-                selShape = s[0];
-                rebuildChips();
-                refreshPreview();
-            });
-        }
-
-        opacityRow.removeAllViews();
-        String[][] ops = new String[][] {
-            { "high", tr("واضح 100%", "Opaque", "Solid") },
-            { "med",  tr("متوسط 75%", "Moyen", "Medium") },
-            { "low",  tr("خفيف 45%", "Léger", "Light") }
-        };
-        for (final String[] o : ops) {
-            addChip(opacityRow, o[1], o[0].equals(selOpacity), v -> {
-                selOpacity = o[0];
-                rebuildChips();
-                refreshPreview();
-            });
-        }
     }
 
     private void refreshPreview() {
         previewCard.removeAllViews();
 
         int[] vis = getThemeVisuals(selTheme);
-        int sColor = vis[0];
-        int eColor = vis[1];
-        int bColor = vis[2];
+        int bgStart = vis[0];
+        int bgCenter = vis[1];
+        int bgEnd = vis[2];
         int pillStart = vis[3];
         int pillCenter = vis[4];
         int pillEnd = vis[5];
-        int pillStroke = vis[6];
 
         int[] pal = MiqatAdaptiveWidgetProvider.resolveThemePalette(selTheme);
         int primaryTxt = pal[0];
@@ -2051,28 +2008,20 @@ public class MiqatWidgetConfigActivity extends Activity {
         int dividerCol = pal[3];
         int pillTxt = pal[4];
 
-        int alphaVal = "glass".equals(selTheme)
-                ? ("high".equals(selOpacity) ? 140 : ("med".equals(selOpacity) ? 92 : 48))
-                : ("high".equals(selOpacity) ? 245 : ("med".equals(selOpacity) ? 185 : 115));
-
-        int sWithA = Color.argb(alphaVal, Color.red(sColor), Color.green(sColor), Color.blue(sColor));
-        int eWithA = Color.argb(alphaVal, Color.red(eColor), Color.green(eColor), Color.blue(eColor));
-        float rad = "pill".equals(selShape) ? dp(28) : ("square".equals(selShape) ? dp(22) : dp(18));
-
-        GradientDrawable cardBg = new GradientDrawable(GradientDrawable.Orientation.TL_BR, new int[] { sWithA, eWithA });
-        cardBg.setCornerRadius(rad);
-        cardBg.setStroke(dp(1), Color.argb(140, Color.red(bColor), Color.green(bColor), Color.blue(bColor)));
+        // خلفية معاينة عصرية متدرجة بدون أي إطار محيط بالويجت
+        GradientDrawable cardBg = new GradientDrawable(
+                GradientDrawable.Orientation.TL_BR,
+                new int[] { bgStart, bgCenter, bgEnd }
+        );
+        cardBg.setCornerRadius(dp(22));
         previewCard.setBackground(cardBg);
 
-        int hPad = "pill".equals(selShape) ? dp(16) : dp(12);
-        previewCard.setPadding(hPad, dp(10), hPad, dp(10));
+        previewCard.setPadding(dp(12), dp(10), dp(12), dp(10));
         previewCard.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);
-
-        LinearLayout.LayoutParams cardLp = new LinearLayout.LayoutParams(
-                "square".equals(selShape) ? dp(200) : ViewGroup.LayoutParams.MATCH_PARENT,
+        previewCard.setLayoutParams(new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT
-        );
-        previewCard.setLayoutParams(cardLp);
+        ));
 
         SharedPreferences data = getSharedPreferences(MiqatAdaptiveWidgetProvider.PREFS_DATA, Context.MODE_PRIVATE);
         String city = MiqatAdaptiveWidgetProvider.extractShortTownName(data.getString("city", "مكة"), lang);
@@ -2093,67 +2042,36 @@ public class MiqatWidgetConfigActivity extends Activity {
         div.setBackgroundColor(dividerCol);
         LinearLayout.LayoutParams divLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(1));
         divLp.topMargin = dp(6);
-        divLp.bottomMargin = dp(5);
+        divLp.bottomMargin = dp(6);
         previewCard.addView(div, divLp);
 
-        boolean previewHorizontal = "horizontal".equals(selShape) || "pill".equals(selShape);
-        if (previewHorizontal) {
-            LinearLayout grid = new LinearLayout(this);
-            grid.setOrientation(LinearLayout.HORIZONTAL);
-            grid.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
-            grid.setPadding(0, dp(3), 0, dp(2));
-            for (int i = 0; i < 5; i++) {
-                LinearLayout cell = new LinearLayout(this);
-                cell.setOrientation(LinearLayout.VERTICAL);
-                cell.setGravity(Gravity.CENTER);
-                cell.setPadding(dp(2), dp(5), dp(2), dp(5));
-                boolean act = (i == 0);
-                if (act) {
-                    GradientDrawable pBg = new GradientDrawable(
-                            GradientDrawable.Orientation.LEFT_RIGHT,
-                            new int[] { pillStart, pillCenter, pillEnd }
-                    );
-                    pBg.setCornerRadius(dp(12));
-                    pBg.setStroke(dp(1), pillStroke);
-                    cell.setBackground(pBg);
-                }
-                cell.addView(makeTv(labels[i], act ? pillTxt : mutedTxt, 11f));
-                TextView tTv = makeTv(times[i], act ? pillTxt : primaryTxt, 12f);
-                tTv.setPadding(0, dp(2), 0, 0);
-                cell.addView(tTv);
-                grid.addView(cell, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        for (int i = 0; i < 5; i++) {
+            LinearLayout row = new LinearLayout(this);
+            row.setOrientation(LinearLayout.HORIZONTAL);
+            row.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);
+            row.setGravity(Gravity.CENTER_VERTICAL);
+            row.setPadding(dp(12), dp(6), dp(12), dp(6));
+            boolean act = (i == 0);
+            if (act) {
+                GradientDrawable pBg = new GradientDrawable(
+                        GradientDrawable.Orientation.BL_TR,
+                        new int[] { pillStart, pillCenter, pillEnd }
+                );
+                pBg.setCornerRadius(dp(14));
+                row.setBackground(pBg);
             }
-            previewCard.addView(grid);
-        } else {
-            for (int i = 0; i < 5; i++) {
-                LinearLayout row = new LinearLayout(this);
-                row.setOrientation(LinearLayout.HORIZONTAL);
-                row.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);
-                row.setGravity(Gravity.CENTER_VERTICAL);
-                row.setPadding(dp(10), dp(5), dp(10), dp(5));
-                boolean act = (i == 0);
-                if (act) {
-                    GradientDrawable pBg = new GradientDrawable(
-                            GradientDrawable.Orientation.LEFT_RIGHT,
-                            new int[] { pillStart, pillCenter, pillEnd }
-                    );
-                    pBg.setCornerRadius(dp(13));
-                    pBg.setStroke(dp(1), pillStroke);
-                    row.setBackground(pBg);
-                }
-                TextView tTv = makeTv(times[i], act ? pillTxt : primaryTxt, 13.5f);
-                tTv.setGravity(Gravity.LEFT | Gravity.CENTER_VERTICAL);
-                row.addView(tTv, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+            TextView tTv = makeTv(times[i], act ? pillTxt : primaryTxt, 14f);
+            tTv.setGravity(Gravity.LEFT | Gravity.CENTER_VERTICAL);
+            row.addView(tTv, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
-                TextView lTv = makeTv(labels[i], act ? pillTxt : primaryTxt, 13.5f);
-                lTv.setGravity(Gravity.RIGHT | Gravity.CENTER_VERTICAL);
-                row.addView(lTv, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+            TextView lTv = makeTv(labels[i], act ? pillTxt : primaryTxt, 14f);
+            lTv.setGravity(Gravity.RIGHT | Gravity.CENTER_VERTICAL);
+            row.addView(lTv, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
-                LinearLayout.LayoutParams rLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-                rLp.topMargin = dp(2);
-                rLp.bottomMargin = dp(2);
-                previewCard.addView(row, rLp);
-            }
+            LinearLayout.LayoutParams rLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            rLp.topMargin = dp(2);
+            rLp.bottomMargin = dp(2);
+            previewCard.addView(row, rLp);
         }
     }
 
@@ -2167,16 +2085,14 @@ public class MiqatWidgetConfigActivity extends Activity {
         gearTv.setPadding(0, 0, dp(6), 0);
         hdr.addView(gearTv);
 
-        hdr.addView(makeTv("-07:18", accentTxt, 12f));
+        hdr.addView(makeTv("-09:30", accentTxt, 12.5f));
 
-        TextView cTv = makeTv(city, primaryTxt, 13.5f);
+        TextView cTv = makeTv(city, primaryTxt, 14f);
         cTv.setGravity(Gravity.RIGHT | Gravity.CENTER_VERTICAL);
-        cTv.setPadding(dp(6), 0, selShowLogo ? dp(7) : 0, 0);
+        cTv.setPadding(dp(6), 0, dp(7), 0);
         hdr.addView(cTv, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
-        if (selShowLogo) {
-            hdr.addView(makePreviewLogo(dp(25)));
-        }
+        hdr.addView(makePreviewLogo(dp(25)));
         return hdr;
     }
 
@@ -2195,6 +2111,7 @@ public class MiqatWidgetConfigActivity extends Activity {
         tv.setTextColor(color);
         tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, sp);
         tv.setTypeface(getActiveTypeface());
+        tv.setShadowLayer(2f, 0f, 1f, Color.parseColor("#48000000"));
         tv.setMaxLines(1);
         return tv;
     }
@@ -2255,7 +2172,7 @@ public class MiqatAdaptiveWidgetPlugin extends Plugin {
     }
   }
 
-  console.log("✔ تم توليد الويجت الذكي الموحّد (12 لوناً + خانة صلاة قادمة متدرجة + تكبير تلقائي للخط + رقيق/خشن).");
+  console.log("✔ تم توليد الويجت الذكي الموحّد (ذهبي افتراضي بدون إطار + تحوّل تلقائي كامل + 12 لوناً عصرياً).");
 })();
 
 // تحويل PrayerWidgetProvider القديم ليحدّث الـ 5 Widgets + الويجت الذكي المتأقلم
