@@ -8,10 +8,14 @@
  */
 import fs from "fs";
 import path from "path";
+import crypto from "crypto";
 import { execFileSync } from "child_process";
 
 const SUPPORT_EMAIL = "saiddeux100@gmail.com";
 const PRIVACY_POLICY_URL = "https://saiddeux100-svg.github.io/prayer-times/privacy-policy.html";
+// كلمة مرور اختصار المطور (5 نقرات على شارة PRO) — تُحوَّل تلقائياً إلى بصمة SHA-256 داخل التطبيق
+const WIDGET_DEV_PASSWORD = "toufik341971";
+const WIDGET_DEV_PASSWORD_HASH = crypto.createHash("sha256").update(WIDGET_DEV_PASSWORD, "utf8").digest("hex");
 const SRC = path.resolve("miqat_v3");
 const ANDROID_MAIN = path.resolve("android/app/src/main");
 const MANIFEST = path.join(ANDROID_MAIN, "AndroidManifest.xml");
@@ -695,6 +699,7 @@ console.log("==> [1c/6] توليد الويجت الذكي المتأقلم ال
 
   const prayerSpecList = [
     { key: "fajr",    label: "الفجر",  sample: "05:31" },
+    { key: "sunrise", label: "الشروق", sample: "07:02" },
     { key: "dhuhr",   label: "الظهر",  sample: "12:18" },
     { key: "asr",     label: "العصر",  sample: "15:22" },
     { key: "maghrib", label: "المغرب", sample: "17:43" },
@@ -931,8 +936,8 @@ ${rowsXml}
             android:layout_weight="1"
             android:gravity="center"
             android:orientation="vertical"
-            android:paddingStart="2dp"
-            android:paddingEnd="2dp">
+            android:paddingStart="1dp"
+            android:paddingEnd="1dp">
 
             <LinearLayout
                 android:id="@+id/box_${p.key}"
@@ -940,9 +945,9 @@ ${rowsXml}
                 android:layout_height="wrap_content"
                 android:gravity="center"
                 android:orientation="vertical"
-                android:paddingStart="2dp"
+                android:paddingStart="1dp"
                 android:paddingTop="4dp"
-                android:paddingEnd="2dp"
+                android:paddingEnd="1dp"
                 android:paddingBottom="4dp">
 
                 <TextView
@@ -976,8 +981,8 @@ ${rowsXml}
 
                 <ImageView
                     android:id="@+id/iv_${p.key}_time_blur"
-                    android:layout_width="44dp"
-                    android:layout_height="15dp"
+                    android:layout_width="38dp"
+                    android:layout_height="14dp"
                     android:layout_marginTop="2dp"
                     android:contentDescription="@null"
                     android:scaleType="fitCenter"
@@ -1171,6 +1176,8 @@ import android.os.SystemClock;
 import android.util.TypedValue;
 import android.view.View;
 import android.widget.RemoteViews;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
 import java.util.Calendar;
 import java.util.Locale;
 
@@ -1178,6 +1185,8 @@ public class MiqatAdaptiveWidgetProvider extends AppWidgetProvider {
     public static final String PREFS_DATA = "miqat_adaptive_widget_data";
     public static final String PREFS_CFG = "miqat_adaptive_widget_prefs";
     public static final int DEFAULT_TRIAL_DAYS = 60;
+    public static final int DEFAULT_STAGE2_DAYS = 60;
+    public static final String DEFAULT_DEV_PASS_HASH = "${WIDGET_DEV_PASSWORD_HASH}";
 
     @Override
     public void onUpdate(Context context, AppWidgetManager appWidgetManager, int[] appWidgetIds) {
@@ -1254,22 +1263,110 @@ public class MiqatAdaptiveWidgetProvider extends AppWidgetProvider {
         return Math.max(0, Math.min(365, d));
     }
 
+    public static int getStage2DaysTotal(Context ctx) {
+        int d = ctx.getSharedPreferences(PREFS_DATA, Context.MODE_PRIVATE).getInt("pro_stage2_days", DEFAULT_STAGE2_DAYS);
+        return Math.max(0, Math.min(365, d));
+    }
+
     public static boolean isProLockEnabled(Context ctx) {
         return ctx.getSharedPreferences(PREFS_DATA, Context.MODE_PRIVATE).getBoolean("pro_lock_enabled", false);
+    }
+
+    public static boolean isFullLockEnabled(Context ctx) {
+        return ctx.getSharedPreferences(PREFS_DATA, Context.MODE_PRIVATE).getBoolean("pro_full_lock_enabled", false);
     }
 
     public static boolean isProSubscriber(Context ctx) {
         return ctx.getSharedPreferences(PREFS_DATA, Context.MODE_PRIVATE).getBoolean("is_pro_user", false);
     }
 
+    // وضع الاختبار المحلي (5 نقرات على PRO): 0 = طبيعي، 1 = المرحلة 2 (الصلاة القادمة واضحة)، 2 = المرحلة 3 (قفل كامل للتوقيت مع بقاء الخانة ملونة)
+    public static int getTestLockStage(Context ctx) {
+        SharedPreferences sp = ctx.getSharedPreferences(PREFS_CFG, Context.MODE_PRIVATE);
+        int st = sp.getInt("test_lock_stage", -1);
+        if (st >= 0) return st;
+        return sp.getBoolean("test_force_free_lock", false) ? 1 : 0;
+    }
+
+    public static void setTestLockStage(Context ctx, int stage) {
+        int safe = Math.max(0, Math.min(2, stage));
+        ctx.getSharedPreferences(PREFS_CFG, Context.MODE_PRIVATE).edit()
+                .putInt("test_lock_stage", safe)
+                .putBoolean("test_force_free_lock", safe >= 1)
+                .apply();
+    }
+
     public static boolean isTestForceFreeLock(Context ctx) {
-        return ctx.getSharedPreferences(PREFS_CFG, Context.MODE_PRIVATE).getBoolean("test_force_free_lock", false);
+        return getTestLockStage(ctx) >= 1;
     }
 
     public static void setTestForceFreeLock(Context ctx, boolean enabled) {
+        setTestLockStage(ctx, enabled ? 1 : 0);
+    }
+
+    // حماية وضع المطور (5 نقرات على PRO) ببصمة SHA-256 مع إمكانية التغيير محلياً أو عن بُعد عبر ads.json
+    public static String sha256Hex(String input) {
+        if (input == null) return "";
+        try {
+            MessageDigest md = MessageDigest.getInstance("SHA-256");
+            byte[] digest = md.digest(input.getBytes(StandardCharsets.UTF_8));
+            StringBuilder sb = new StringBuilder(digest.length * 2);
+            for (byte b : digest) {
+                sb.append(String.format(Locale.US, "%02x", b & 0xff));
+            }
+            return sb.toString();
+        } catch (Exception e) {
+            return "";
+        }
+    }
+
+    public static String getActiveDevPasswordHash(Context ctx) {
+        String saved = ctx.getSharedPreferences(PREFS_CFG, Context.MODE_PRIVATE).getString("dev_pass_hash", "");
+        if (saved != null && saved.length() == 64) {
+            return saved.toLowerCase(Locale.US);
+        }
+        return DEFAULT_DEV_PASS_HASH;
+    }
+
+    public static boolean verifyDevPassword(Context ctx, String plainPassword) {
+        if (plainPassword == null || plainPassword.isEmpty()) return false;
+        String candidate = sha256Hex(plainPassword);
+        String expected = getActiveDevPasswordHash(ctx);
+        return !candidate.isEmpty() && candidate.equalsIgnoreCase(expected);
+    }
+
+    public static void saveLocalDevPassword(Context ctx, String newPlainPassword) {
+        if (newPlainPassword == null || newPlainPassword.trim().length() < 4) return;
+        String hash = sha256Hex(newPlainPassword.trim());
+        if (hash.length() == 64) {
+            ctx.getSharedPreferences(PREFS_CFG, Context.MODE_PRIVATE).edit()
+                    .putString("dev_pass_hash", hash)
+                    .apply();
+        }
+    }
+
+    public static void resetLocalDevPassword(Context ctx) {
         ctx.getSharedPreferences(PREFS_CFG, Context.MODE_PRIVATE).edit()
-                .putBoolean("test_force_free_lock", enabled)
+                .remove("dev_pass_hash")
                 .apply();
+    }
+
+    public static void applyRemoteDevPassword(Context ctx, String remotePlain, String remoteHash) {
+        String nextHash = "";
+        if (remoteHash != null && remoteHash.trim().length() == 64) {
+            nextHash = remoteHash.trim().toLowerCase(Locale.US);
+        } else if (remotePlain != null && remotePlain.trim().length() >= 4) {
+            nextHash = sha256Hex(remotePlain.trim());
+        }
+        if (nextHash.length() != 64) return;
+        SharedPreferences sp = ctx.getSharedPreferences(PREFS_CFG, Context.MODE_PRIVATE);
+        String lastRemote = sp.getString("last_remote_dev_pass_hash", "");
+        if (!nextHash.equalsIgnoreCase(lastRemote)) {
+            sp.edit()
+              .putString("last_remote_dev_pass_hash", nextHash)
+              .putString("dev_pass_hash", nextHash)
+              .apply();
+        }
     }
 
     public static int getRemainingTrialDays(Context ctx) {
@@ -1282,13 +1379,35 @@ public class MiqatAdaptiveWidgetProvider extends AppWidgetProvider {
         return (int) Math.ceil((double) (totalMs - elapsed) / (24.0 * 3600.0 * 1000.0));
     }
 
-    // يصبح الويجت في الوضع المجاني (رمادي + تضبيب الوقت المتبقي وبقية المواقيت مع إبقاء الصلاة القادمة تعمل طبيعياً)
-    // عند تفعيل وضع الاختبار المحلي (5 نقرات على PRO) أو تفعيل القفل عن بُعد وانتهاء التجربة دون اشتراك PRO
+    // الأيام المتبقية في الفترة التجريبية الثانية (لتوقيت الصلاة القادمة قبل قفله بالكامل)
+    public static int getRemainingStage2Days(Context ctx) {
+        int stage2Days = getStage2DaysTotal(ctx);
+        if (stage2Days <= 0) return 0;
+        long start = getFirstInstallAt(ctx);
+        long stage1Ms = (long) getTrialDaysTotal(ctx) * 24L * 3600L * 1000L;
+        long stage2Ms = (long) stage2Days * 24L * 3600L * 1000L;
+        long elapsed = Math.max(0L, System.currentTimeMillis() - start);
+        if (elapsed <= stage1Ms) return stage2Days;
+        long totalBothMs = stage1Ms + stage2Ms;
+        if (elapsed >= totalBothMs) return 0;
+        return (int) Math.ceil((double) (totalBothMs - elapsed) / (24.0 * 3600.0 * 1000.0));
+    }
+
+    // 0 = PRO / الفترة التجريبية الأولى (مفتوح بالكامل)
+    // 1 = الفترة التجريبية الثانية (رمادي + تضبيب العداد وبقية المواقيت مع إبقاء توقيت الصلاة القادمة واضحاً)
+    // 2 = القفل الكامل للتوقيت (رمادي + تضبيب حتى توقيت الصلاة القادمة مع إبقاء خانتها ملونة وباسم الصلاة)
+    public static int getWidgetLockStage(Context ctx) {
+        int testStage = getTestLockStage(ctx);
+        if (testStage == 1 || testStage == 2) return testStage;
+        if (isProSubscriber(ctx)) return 0;
+        if (!isProLockEnabled(ctx)) return 0;
+        if (getRemainingTrialDays(ctx) > 0) return 0;
+        if (isFullLockEnabled(ctx) && getRemainingStage2Days(ctx) <= 0) return 2;
+        return 1;
+    }
+
     public static boolean isFreeLockedMode(Context ctx) {
-        if (isTestForceFreeLock(ctx)) return true;
-        if (isProSubscriber(ctx)) return false;
-        if (!isProLockEnabled(ctx)) return false;
-        return getRemainingTrialDays(ctx) <= 0;
+        return getWidgetLockStage(ctx) >= 1;
     }
 
     // توليد صورة نص مضبّب بشكل احترافي وواقعي يعمل على جميع إصدارات أندرويد وسامسونج
@@ -1518,6 +1637,7 @@ public class MiqatAdaptiveWidgetProvider extends AppWidgetProvider {
             SharedPreferences data = context.getSharedPreferences(PREFS_DATA, Context.MODE_PRIVATE);
             String[] times = new String[] {
                 data.getString("fajr", "05:31"),
+                data.getString("sunrise", "07:02"),
                 data.getString("dhuhr", "12:18"),
                 data.getString("asr", "15:22"),
                 data.getString("maghrib", "17:43"),
@@ -1527,15 +1647,17 @@ public class MiqatAdaptiveWidgetProvider extends AppWidgetProvider {
             String city = extractShortTownName(data.getString("city", "مكة"), lang);
 
             String[] labels = "ar".equals(lang)
-                    ? new String[] { "الفجر", "الظهر", "العصر", "المغرب", "العشاء" }
-                    : new String[] { "Fajr", "Dhuhr", "Asr", "Maghrib", "Isha" };
+                    ? new String[] { "الفجر", "الشروق", "الظهر", "العصر", "المغرب", "العشاء" }
+                    : ("fr".equals(lang)
+                        ? new String[] { "Fajr", "Chorouq", "Dhuhr", "Asr", "Maghrib", "Isha" }
+                        : new String[] { "Fajr", "Sunrise", "Dhuhr", "Asr", "Maghrib", "Isha" });
 
             Calendar now = Calendar.getInstance();
             int nowSec = now.get(Calendar.HOUR_OF_DAY) * 3600 + now.get(Calendar.MINUTE) * 60 + now.get(Calendar.SECOND);
             int nextIdx = 0;
             long remSec = 0;
             boolean foundToday = false;
-            for (int i = 0; i < 5; i++) {
+            for (int i = 0; i < 6; i++) {
                 int m = parseMinutes(times[i]);
                 if (m >= 0 && m * 60 > nowSec) {
                     nextIdx = i;
@@ -1551,8 +1673,10 @@ public class MiqatAdaptiveWidgetProvider extends AppWidgetProvider {
                 remSec = (24L * 3600L - nowSec) + fajrSec;
             }
 
-            boolean freeLocked = isFreeLockedMode(context);
-            // في الوضع المجاني (بعد انتهاء التجربة) يكون اللون رمادياً والخط رقيقاً افتراضياً
+            int lockStage = getWidgetLockStage(context);
+            boolean freeLocked = lockStage >= 1;
+            boolean fullTimeLocked = lockStage >= 2;
+            // في الوضع المجاني (بعد انتهاء التجربة الأولى) يكون اللون رمادياً والخط رقيقاً افتراضياً
             String theme = freeLocked ? "gray" : getTheme(context, appWidgetId);
             String fontWeight = freeLocked ? "thin" : getFontWeight(context, appWidgetId);
             boolean isBold = "bold".equals(fontWeight);
@@ -1600,43 +1724,43 @@ public class MiqatAdaptiveWidgetProvider extends AppWidgetProvider {
             int rowPadV = 6;
 
             if (isHorizontal) {
-                float colW = Math.max(36f, (effW - 22f) / 5f);
-                float spByColW = colW / 3.55f;
-                float spByH = Math.max(10f, (effH - 42f) / 2.95f);
-                timeSp = clamp(Math.min(spByColW, spByH), 10.5f, 20.0f);
-                lblSp = clamp(timeSp * 0.90f, 10.0f, 18.0f);
-                citySp = clamp(Math.min(effW / 14.5f, (effH - 18f) / 3.9f), 12.0f, 19.5f);
-                countSp = clamp(citySp * 0.86f, 10.5f, 16.5f);
+                float colW = Math.max(32f, (effW - 18f) / 6f);
+                float spByColW = colW / 3.45f;
+                float spByH = Math.max(9.5f, (effH - 40f) / 3.0f);
+                timeSp = clamp(Math.min(spByColW, spByH), 9.5f, 18.0f);
+                lblSp = clamp(timeSp * 0.88f, 9.0f, 16.0f);
+                citySp = clamp(Math.min(effW / 14.5f, (effH - 18f) / 3.9f), 11.5f, 19.0f);
+                countSp = clamp(citySp * 0.86f, 10.0f, 16.0f);
 
-                padH = Math.round(clamp(effW * 0.036f, 9f, 18f));
-                padV = Math.round(clamp(effH * 0.055f, 5f, 11f));
-                // مسافة رأسية قليلة وأنيقة لخانة الصلاة القادمة في الوضع الأفقي
-                rowPadH = 3;
-                rowPadV = Math.round(clamp(effH * 0.042f, 3f, 6f));
+                padH = Math.round(clamp(effW * 0.030f, 7f, 15f));
+                padV = Math.round(clamp(effH * 0.050f, 5f, 10f));
+                // مسافة رأسية قليلة وأنيقة لخانة الصلاة القادمة في الوضع الأفقي (6 أعمدة مع الشروق)
+                rowPadH = 2;
+                rowPadV = Math.round(clamp(effH * 0.040f, 3f, 6f));
             } else {
-                float rowH = Math.max(18f, (effH - 54f) / 5f);
-                float spByH = rowH * 0.46f;
+                float rowH = Math.max(16f, (effH - 54f) / 6f);
+                float spByH = rowH * 0.47f;
                 float spByW = Math.max(11f, (effW - 34f) / 6.5f);
-                float prayerSp = clamp(Math.min(spByH, spByW), 11.5f, 25.5f);
+                float prayerSp = clamp(Math.min(spByH, spByW), 10.5f, 23.0f);
 
                 lblSp = prayerSp;
                 timeSp = prayerSp;
-                citySp = clamp(prayerSp * 0.95f, 12.5f, 23.0f);
-                countSp = clamp(prayerSp * 0.82f, 10.5f, 18.5f);
+                citySp = clamp(prayerSp * 0.96f, 12.0f, 22.0f);
+                countSp = clamp(prayerSp * 0.84f, 10.0f, 18.0f);
 
                 float aspect = (float) effW / (float) effH;
                 if (aspect > 1.20f) {
-                    padH = Math.round(clamp(effW * 0.052f, 12f, 20f));
-                    padV = Math.round(clamp(effH * 0.036f, 7f, 14f));
+                    padH = Math.round(clamp(effW * 0.050f, 11f, 19f));
+                    padV = Math.round(clamp(effH * 0.032f, 6f, 13f));
                 } else if (aspect < 0.82f) {
-                    padH = Math.round(clamp(effW * 0.048f, 9f, 16f));
-                    padV = Math.round(clamp(effH * 0.034f, 9f, 18f));
+                    padH = Math.round(clamp(effW * 0.046f, 9f, 16f));
+                    padV = Math.round(clamp(effH * 0.030f, 8f, 16f));
                 } else {
-                    padH = Math.round(clamp(effW * 0.046f, 10f, 17f));
-                    padV = Math.round(clamp(effH * 0.038f, 8f, 15f));
+                    padH = Math.round(clamp(effW * 0.044f, 10f, 16f));
+                    padV = Math.round(clamp(effH * 0.034f, 7f, 14f));
                 }
-                rowPadH = Math.round(clamp(effW * 0.042f, 8f, 16f));
-                rowPadV = Math.round(clamp(rowH * 0.16f, 4f, 10f));
+                rowPadH = Math.round(clamp(effW * 0.040f, 8f, 15f));
+                rowPadV = Math.round(clamp(rowH * 0.14f, 3f, 8f));
             }
 
             rv.setViewPadding(R.id.widget_root, dp(context, padH), dp(context, padV), dp(context, padH), dp(context, padV));
@@ -1692,16 +1816,19 @@ public class MiqatAdaptiveWidgetProvider extends AppWidgetProvider {
             int pillResId = context.getResources().getIdentifier("pill_mq_w_" + theme, "drawable", context.getPackageName());
             if (pillResId == 0) pillResId = R.drawable.pill_mq_w_gold;
 
-            int[] boxIds = new int[] { R.id.box_fajr, R.id.box_dhuhr, R.id.box_asr, R.id.box_maghrib, R.id.box_isha };
-            int[] lblIds = new int[] { R.id.lbl_fajr, R.id.lbl_dhuhr, R.id.lbl_asr, R.id.lbl_maghrib, R.id.lbl_isha };
-            int[] timeIds = new int[] { R.id.tv_fajr_time, R.id.tv_dhuhr_time, R.id.tv_asr_time, R.id.tv_maghrib_time, R.id.tv_isha_time };
-            int[] blurTimeIds = new int[] { R.id.iv_fajr_time_blur, R.id.iv_dhuhr_time_blur, R.id.iv_asr_time_blur, R.id.iv_maghrib_time_blur, R.id.iv_isha_time_blur };
+            int[] boxIds = new int[] { R.id.box_fajr, R.id.box_sunrise, R.id.box_dhuhr, R.id.box_asr, R.id.box_maghrib, R.id.box_isha };
+            int[] lblIds = new int[] { R.id.lbl_fajr, R.id.lbl_sunrise, R.id.lbl_dhuhr, R.id.lbl_asr, R.id.lbl_maghrib, R.id.lbl_isha };
+            int[] timeIds = new int[] { R.id.tv_fajr_time, R.id.tv_sunrise_time, R.id.tv_dhuhr_time, R.id.tv_asr_time, R.id.tv_maghrib_time, R.id.tv_isha_time };
+            int[] blurTimeIds = new int[] { R.id.iv_fajr_time_blur, R.id.iv_sunrise_time_blur, R.id.iv_dhuhr_time_blur, R.id.iv_asr_time_blur, R.id.iv_maghrib_time_blur, R.id.iv_isha_time_blur };
 
             Bitmap sharedBlurTime = freeLocked
                     ? createBlurredTextBitmap("05:30", 110, 34, Color.parseColor("#CBD5E1"))
                     : null;
+            Bitmap sharedBlurOnPill = fullTimeLocked
+                    ? createBlurredTextBitmap("05:30", 110, 34, Color.parseColor("#1E293B"))
+                    : null;
 
-            for (int i = 0; i < 5; i++) {
+            for (int i = 0; i < 6; i++) {
                 boolean isNext = (i == nextIdx);
                 rv.setTextViewText(lblIds[i], labels[i]);
                 rv.setTextViewTextSize(lblIds[i], TypedValue.COMPLEX_UNIT_SP, lblSp);
@@ -1709,11 +1836,12 @@ public class MiqatAdaptiveWidgetProvider extends AppWidgetProvider {
                 rv.setInt(boxIds[i], "setBackgroundResource", isNext ? pillResId : android.R.color.transparent);
                 rv.setViewPadding(boxIds[i], dp(context, rowPadH), dp(context, rowPadV), dp(context, rowPadH), dp(context, rowPadV));
 
-                if (freeLocked && !isNext) {
-                    // بقية المواقيت مضبّبة في الوضع المجاني مع إبقاء خانة الصلاة القادمة واضحة وتعمل بشكل طبيعي
+                boolean shouldBlurTime = (freeLocked && !isNext) || (fullTimeLocked && isNext);
+                if (shouldBlurTime) {
+                    // المرحلة 2: تضبيب بقية المواقيت | المرحلة 3: تضبيب حتى توقيت الصلاة القادمة مع إبقاء الخانة ملونة
                     rv.setViewVisibility(timeIds[i], View.GONE);
                     rv.setViewVisibility(blurTimeIds[i], View.VISIBLE);
-                    rv.setImageViewBitmap(blurTimeIds[i], sharedBlurTime);
+                    rv.setImageViewBitmap(blurTimeIds[i], isNext ? sharedBlurOnPill : sharedBlurTime);
                 } else {
                     rv.setViewVisibility(timeIds[i], View.VISIBLE);
                     rv.setViewVisibility(blurTimeIds[i], View.GONE);
@@ -1749,6 +1877,9 @@ public class MiqatAdaptiveWidgetProvider extends AppWidgetProvider {
             for (int blurId : blurTimeIds) {
                 rv.setOnClickPendingIntent(blurId, cfgPi);
             }
+            if (fullTimeLocked) {
+                rv.setOnClickPendingIntent(boxIds[nextIdx], cfgPi);
+            }
 
             mgr.updateAppWidget(appWidgetId, rv);
         } catch (Exception ignored) {}
@@ -1764,6 +1895,7 @@ public class MiqatAdaptiveWidgetProvider extends AppWidgetProvider {
     `package com.miqat.app;
 
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.appwidget.AppWidgetManager;
 import android.content.Context;
 import android.content.Intent;
@@ -1774,11 +1906,13 @@ import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Build;
 import android.os.Bundle;
+import android.text.InputType;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.Button;
+import android.widget.EditText;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
@@ -1790,9 +1924,10 @@ public class MiqatWidgetConfigActivity extends Activity {
     private String selTheme = "gold";
     private String selFont = "thin";
     private String lang = "ar";
+    private int lockStage = 0;
     private boolean freeLocked = false;
-    private boolean previewAsFree = false;
-    private boolean previewHorizontal = false;
+    // 0 = عمودي PRO، 1 = أفقي PRO، 2 = المرحلة 2 (الصلاة القادمة واضحة)، 3 = المرحلة 3 (قفل التوقيت مع خانة ملونة)
+    private int previewMode = 0;
     private int proBadgeTapCount = 0;
     private long lastProTapAt = 0L;
 
@@ -1813,8 +1948,16 @@ public class MiqatWidgetConfigActivity extends Activity {
         return ar;
     }
 
+    private boolean isPreviewFree() {
+        return previewMode == 2 || previewMode == 3;
+    }
+
+    private boolean isPreviewFullLocked() {
+        return previewMode == 3;
+    }
+
     private Typeface getActiveTypeface() {
-        return ("bold".equals(selFont) && !previewAsFree)
+        return ("bold".equals(selFont) && !isPreviewFree())
                 ? Typeface.create("sans-serif", Typeface.BOLD)
                 : Typeface.create("sans-serif-light", Typeface.NORMAL);
     }
@@ -1921,10 +2064,11 @@ public class MiqatWidgetConfigActivity extends Activity {
         SharedPreferences data = getSharedPreferences(MiqatAdaptiveWidgetProvider.PREFS_DATA, Context.MODE_PRIVATE);
         lang = data.getString("lang", "ar");
 
-        freeLocked = MiqatAdaptiveWidgetProvider.isFreeLockedMode(this);
-        previewAsFree = freeLocked;
-        selTheme = freeLocked ? "gray" : MiqatAdaptiveWidgetProvider.getTheme(this, appWidgetId);
-        selFont = freeLocked ? "thin" : MiqatAdaptiveWidgetProvider.getFontWeight(this, appWidgetId);
+        lockStage = MiqatAdaptiveWidgetProvider.getWidgetLockStage(this);
+        freeLocked = lockStage >= 1;
+        previewMode = (lockStage == 2) ? 3 : ((lockStage == 1) ? 2 : 0);
+        selTheme = MiqatAdaptiveWidgetProvider.getTheme(this, appWidgetId);
+        selFont = MiqatAdaptiveWidgetProvider.getFontWeight(this, appWidgetId);
 
         ScrollView scroll = new ScrollView(this);
         scroll.setFillViewport(true);
@@ -1963,7 +2107,7 @@ public class MiqatWidgetConfigActivity extends Activity {
         titleTv.setTypeface(null, Typeface.BOLD);
         topBar.addView(titleTv, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
-        // شارة PRO ذهبية أنيقة في الترويسة (5 نقرات سريعة لتجربة انتهاء الفترة المجانية على الشاشة الرئيسية مباشرة)
+        // شارة PRO ذهبية أنيقة في الترويسة (5 نقرات سريعة محمية بكلمة مرور لفتح لوحة اختبار المطور وتغيير كلمة المرور)
         TextView headerProBadge = makeProBadge("PRO");
         headerProBadge.setOnClickListener(v -> {
             long nowMs = System.currentTimeMillis();
@@ -1974,17 +2118,7 @@ public class MiqatWidgetConfigActivity extends Activity {
             proBadgeTapCount++;
             if (proBadgeTapCount >= 5) {
                 proBadgeTapCount = 0;
-                boolean nextTestLock = !MiqatAdaptiveWidgetProvider.isTestForceFreeLock(this);
-                MiqatAdaptiveWidgetProvider.setTestForceFreeLock(this, nextTestLock);
-                MiqatAdaptiveWidgetProvider.updateAllWidgets(this);
-                Toast.makeText(
-                        this,
-                        nextTestLock
-                                ? tr("🧪 تم تفعيل وضع اختبار ما بعد الفترة المجانية على الشاشة الرئيسية", "🧪 Mode test fin d'essai activé sur l'écran d'accueil", "🧪 Expired-trial test mode ON (Home screen widget updated)")
-                                : tr("✅ تم إيقاف وضع الاختبار والعودة للوضع الطبيعي", "✅ Mode test désactivé", "✅ Test mode OFF (Restored normal widget)"),
-                        Toast.LENGTH_LONG
-                ).show();
-                recreate();
+                showDevPasswordDialog();
             }
         });
         topBar.addView(headerProBadge);
@@ -2005,10 +2139,13 @@ public class MiqatWidgetConfigActivity extends Activity {
         topBar.addView(closeBtn, closeLp);
         root.addView(topBar);
 
-        // بطاقة توضيحية لحالة الفترة التجريبية / PRO
+        // بطاقة توضيحية لحالة الفترتين التجريبيتين / PRO
         int remDays = MiqatAdaptiveWidgetProvider.getRemainingTrialDays(this);
         int totalDays = MiqatAdaptiveWidgetProvider.getTrialDaysTotal(this);
+        int remStage2 = MiqatAdaptiveWidgetProvider.getRemainingStage2Days(this);
+        int totalStage2 = MiqatAdaptiveWidgetProvider.getStage2DaysTotal(this);
         boolean isSub = MiqatAdaptiveWidgetProvider.isProSubscriber(this);
+        boolean fullLockCfg = MiqatAdaptiveWidgetProvider.isFullLockEnabled(this);
         String statusMsg;
         if (isSub) {
             statusMsg = tr(
@@ -2016,12 +2153,26 @@ public class MiqatWidgetConfigActivity extends Activity {
                     "👑 Abonnement PRO actif — tous les thèmes, polices et le compte à rebours sont débloqués.",
                     "👑 PRO Active — all 12 themes, fonts, and live countdown are unlocked."
             );
-        } else if (freeLocked) {
+        } else if (lockStage == 2) {
             statusMsg = tr(
-                    "🔒 انتهت الفترة التجريبية لـ PRO. يعمل الويجت حالياً بالوضع المجاني الرمادي (الصلاة القادمة واضحة وبقية الأوقات مضبّبة). اشترك في PRO لفتح جميع المزايا.",
-                    "🔒 Essai PRO terminé. Mode gratuit gris actif (prochaine prière visible, reste flouté). Passez à PRO pour tout débloquer.",
-                    "🔒 PRO trial ended. Free gray mode active (next prayer clear, rest blurred). Upgrade to PRO to unlock all features."
+                    "🔒 انتهت الفترتان التجريبيتان لـ PRO. تم قفل جميع المواقيت مع إبقاء خانة الصلاة القادمة ملونة. يمكنك معاينة جميع الألوان أدناه والترقية إلى PRO لفتح الويجت بالكامل.",
+                    "🔒 Les deux essais PRO sont terminés. Toutes les heures sont floutées avec la case prochaine prière colorée. Passez à PRO pour tout débloquer.",
+                    "🔒 Both PRO trials ended. All times are blurred while keeping the next prayer box colored. Preview themes below and upgrade to PRO."
             );
+        } else if (lockStage == 1) {
+            if (fullLockCfg && remStage2 > 0) {
+                statusMsg = tr(
+                        "🔒 انتهت الفترة الأولى لـ PRO. توقيت الصلاة القادمة متاح مؤقتاً لمدة " + remStage2 + " يوماً من أصل " + totalStage2 + " يوماً قبل قفل جميع التوقيتات. يمكنك معاينة ألوان PRO أدناه.",
+                        "🔒 1er essai PRO terminé. L'heure de la prochaine prière reste visible encore " + remStage2 + " jours sur " + totalStage2 + ". Prévisualisez les thèmes PRO ci-dessous.",
+                        "🔒 1st PRO trial ended. Next prayer time stays visible for " + remStage2 + " more days (of " + totalStage2 + "). Preview PRO themes below."
+                );
+            } else {
+                statusMsg = tr(
+                        "🔒 انتهت الفترة التجريبية لـ PRO. يعمل الويجت حالياً بالوضع المجاني الرمادي (الصلاة القادمة واضحة وبقية الأوقات مضبّبة). يمكنك معاينة جميع الألوان والترقية إلى PRO.",
+                        "🔒 Essai PRO terminé. Mode gratuit gris actif (prochaine prière visible, reste flouté). Prévisualisez tous les thèmes et passez à PRO.",
+                        "🔒 PRO trial ended. Free gray mode active (next prayer clear, rest blurred). Preview all themes below and upgrade to PRO."
+                );
+            }
         } else if (MiqatAdaptiveWidgetProvider.isProLockEnabled(this)) {
             statusMsg = tr(
                     "✨ ميزات PRO — مجانية خلال الفترة التجريبية (باقي " + remDays + " يوماً من أصل " + totalDays + " يوماً). اسحب حواف الويجت لتشكيله تلقائياً.",
@@ -2195,7 +2346,7 @@ public class MiqatWidgetConfigActivity extends Activity {
         chip.setTypeface(null, Typeface.BOLD);
         chip.setPadding(dp(3), dp(9), dp(3), dp(9));
         chip.setTextColor(chipTxtColor);
-        if (lockedTheme) chip.setAlpha(0.65f);
+        if (lockedTheme) chip.setAlpha(active ? 1.0f : 0.85f);
 
         GradientDrawable gd = new GradientDrawable(
                 GradientDrawable.Orientation.TL_BR,
@@ -2240,20 +2391,33 @@ public class MiqatWidgetConfigActivity extends Activity {
 
     private void rebuildChips() {
         previewModeRow.removeAllViews();
-        addChip(previewModeRow, tr("عمودي PRO", "Vertical PRO", "Vertical PRO"), !previewHorizontal && !previewAsFree, v -> {
-            previewHorizontal = false;
-            previewAsFree = false;
+        addChip(
+                previewModeRow,
+                freeLocked ? tr("🔒 عمودي", "🔒 Vertical", "🔒 Vertical") : tr("عمودي PRO", "Vertical PRO", "Vertical PRO"),
+                previewMode == 0,
+                v -> {
+                    previewMode = 0;
+                    rebuildChips();
+                    refreshPreview();
+                }
+        );
+        addChip(
+                previewModeRow,
+                freeLocked ? tr("🔒 أفقي", "🔒 Horiz.", "🔒 Horiz.") : tr("أفقي PRO", "Horiz. PRO", "Horiz. PRO"),
+                previewMode == 1,
+                v -> {
+                    previewMode = 1;
+                    rebuildChips();
+                    refreshPreview();
+                }
+        );
+        addChip(previewModeRow, tr("مجاني 🔒", "Gratuit 🔒", "Free 🔒"), previewMode == 2, v -> {
+            previewMode = 2;
             rebuildChips();
             refreshPreview();
         });
-        addChip(previewModeRow, tr("أفقي PRO", "Horizontal PRO", "Horizontal PRO"), previewHorizontal && !previewAsFree, v -> {
-            previewHorizontal = true;
-            previewAsFree = false;
-            rebuildChips();
-            refreshPreview();
-        });
-        addChip(previewModeRow, tr("المجاني 🔒", "Gratuit 🔒", "Free 🔒"), previewAsFree, v -> {
-            previewAsFree = true;
+        addChip(previewModeRow, tr("قفل كلي 🔒", "Verrou 🔒", "Full 🔒"), previewMode == 3, v -> {
+            previewMode = 3;
             rebuildChips();
             refreshPreview();
         });
@@ -2281,29 +2445,27 @@ public class MiqatWidgetConfigActivity extends Activity {
             { "glass",   tr("شفاف", "Verre", "Glass") }
         };
 
+        String shownTheme = isPreviewFree() ? "gray" : selTheme;
         for (final String[] t : row1) {
-            addColorChip(themeRow1, t[0], t[1], t[0].equals(selTheme), v -> onThemeClick(t[0]));
+            addColorChip(themeRow1, t[0], t[1], t[0].equals(shownTheme), v -> onThemeClick(t[0]));
         }
         for (final String[] t : row2) {
-            addColorChip(themeRow2, t[0], t[1], t[0].equals(selTheme), v -> onThemeClick(t[0]));
+            addColorChip(themeRow2, t[0], t[1], t[0].equals(shownTheme), v -> onThemeClick(t[0]));
         }
         for (final String[] t : row3) {
-            addColorChip(themeRow3, t[0], t[1], t[0].equals(selTheme), v -> onThemeClick(t[0]));
+            addColorChip(themeRow3, t[0], t[1], t[0].equals(shownTheme), v -> onThemeClick(t[0]));
         }
 
         fontRow.removeAllViews();
+        String shownFont = isPreviewFree() ? "thin" : selFont;
         String[][] fonts = new String[][] {
             { "thin", tr("خط رقيق", "Police fine", "Thin Font") },
             { "bold", freeLocked ? tr("🔒 خط خشن", "🔒 Gras", "🔒 Bold") : tr("خط خشن", "Police grasse", "Bold Font") }
         };
         for (final String[] f : fonts) {
-            addChip(fontRow, f[1], f[0].equals(selFont), v -> {
-                if (freeLocked && "bold".equals(f[0])) {
-                    Toast.makeText(this, tr("ميزة PRO — متوفرة للمشتركين", "Fonction PRO", "PRO feature"), Toast.LENGTH_SHORT).show();
-                    return;
-                }
+            addChip(fontRow, f[1], f[0].equals(shownFont), v -> {
                 selFont = f[0];
-                previewAsFree = false;
+                if (isPreviewFree()) previewMode = 0;
                 rebuildChips();
                 refreshPreview();
             });
@@ -2311,12 +2473,8 @@ public class MiqatWidgetConfigActivity extends Activity {
     }
 
     private void onThemeClick(String themeId) {
-        if (freeLocked && !"gray".equals(themeId)) {
-            Toast.makeText(this, tr("هذا اللون من ميزات PRO", "Couleur réservée à PRO", "PRO color theme"), Toast.LENGTH_SHORT).show();
-            return;
-        }
         selTheme = themeId;
-        previewAsFree = false;
+        if (isPreviewFree()) previewMode = 0;
         rebuildChips();
         refreshPreview();
     }
@@ -2324,7 +2482,10 @@ public class MiqatWidgetConfigActivity extends Activity {
     private void refreshPreview() {
         previewCard.removeAllViews();
 
-        String activeTheme = previewAsFree ? "gray" : selTheme;
+        boolean pFree = isPreviewFree();
+        boolean pFullLock = isPreviewFullLocked();
+        boolean pHoriz = (previewMode == 1);
+        String activeTheme = pFree ? "gray" : selTheme;
         int[] vis = getThemeVisuals(activeTheme);
         int bgStart = vis[0];
         int bgCenter = vis[1];
@@ -2358,14 +2519,17 @@ public class MiqatWidgetConfigActivity extends Activity {
         String city = MiqatAdaptiveWidgetProvider.extractShortTownName(data.getString("city", "مكة"), lang);
         String[] times = new String[] {
             data.getString("fajr", "05:31"),
+            data.getString("sunrise", "07:02"),
             data.getString("dhuhr", "12:18"),
             data.getString("asr", "15:22"),
             data.getString("maghrib", "17:43"),
             data.getString("isha", "19:13")
         };
         String[] labels = "ar".equals(lang)
-                ? new String[] { "الفجر", "الظهر", "العصر", "المغرب", "العشاء" }
-                : new String[] { "Fajr", "Dhuhr", "Asr", "Maghrib", "Isha" };
+                ? new String[] { "الفجر", "الشروق", "الظهر", "العصر", "المغرب", "العشاء" }
+                : ("fr".equals(lang)
+                    ? new String[] { "Fajr", "Chorouq", "Dhuhr", "Asr", "Maghrib", "Isha" }
+                    : new String[] { "Fajr", "Sunrise", "Dhuhr", "Asr", "Maghrib", "Isha" });
 
         previewCard.addView(makeHeaderPreview(city, activeTheme, primaryTxt, mutedTxt, accentTxt));
 
@@ -2376,45 +2540,49 @@ public class MiqatWidgetConfigActivity extends Activity {
         divLp.bottomMargin = dp(6);
         previewCard.addView(div, divLp);
 
-        Bitmap blurTimeBmp = previewAsFree
+        Bitmap blurTimeBmp = pFree
                 ? MiqatAdaptiveWidgetProvider.createBlurredTextBitmap("05:30", 110, 34, Color.parseColor("#CBD5E1"))
                 : null;
+        Bitmap blurOnPillBmp = pFullLock
+                ? MiqatAdaptiveWidgetProvider.createBlurredTextBitmap("05:30", 110, 34, Color.parseColor("#1E293B"))
+                : null;
 
-        if (previewHorizontal) {
+        if (pHoriz) {
             LinearLayout grid = new LinearLayout(this);
             grid.setOrientation(LinearLayout.HORIZONTAL);
             grid.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
             grid.setGravity(Gravity.CENTER_VERTICAL);
             grid.setPadding(0, dp(3), 0, dp(3));
-            for (int i = 0; i < 5; i++) {
+            for (int i = 0; i < 6; i++) {
                 LinearLayout outerCol = new LinearLayout(this);
                 outerCol.setOrientation(LinearLayout.VERTICAL);
                 outerCol.setGravity(Gravity.CENTER);
-                outerCol.setPadding(dp(2), 0, dp(2), 0);
+                outerCol.setPadding(dp(1), 0, dp(1), 0);
 
                 LinearLayout cell = new LinearLayout(this);
                 cell.setOrientation(LinearLayout.VERTICAL);
                 cell.setGravity(Gravity.CENTER);
-                cell.setPadding(dp(2), dp(4), dp(2), dp(4));
+                cell.setPadding(dp(1), dp(4), dp(1), dp(4));
                 boolean act = (i == 0);
                 if (act) {
                     GradientDrawable pBg = new GradientDrawable(
                             GradientDrawable.Orientation.BL_TR,
                             new int[] { pillStart, pillCenter, pillEnd }
                     );
-                    pBg.setCornerRadius(dp(12));
+                    pBg.setCornerRadius(dp(11));
                     cell.setBackground(pBg);
                 }
-                cell.addView(makeTv(labels[i], act ? pillTxt : mutedTxt, 11.5f));
-                if (previewAsFree && !act) {
+                cell.addView(makeTv(labels[i], act ? pillTxt : mutedTxt, 10.3f));
+                boolean blurHere = (pFree && !act) || (pFullLock && act);
+                if (blurHere) {
                     ImageView bIv = new ImageView(this);
-                    bIv.setImageBitmap(blurTimeBmp);
+                    bIv.setImageBitmap(act ? blurOnPillBmp : blurTimeBmp);
                     bIv.setScaleType(ImageView.ScaleType.FIT_CENTER);
-                    LinearLayout.LayoutParams bLp = new LinearLayout.LayoutParams(dp(42), dp(15));
+                    LinearLayout.LayoutParams bLp = new LinearLayout.LayoutParams(dp(36), dp(14));
                     bLp.topMargin = dp(2);
                     cell.addView(bIv, bLp);
                 } else {
-                    TextView tTv = makeTv(times[i], act ? pillTxt : primaryTxt, 12.5f);
+                    TextView tTv = makeTv(times[i], act ? pillTxt : primaryTxt, 11.2f);
                     tTv.setPadding(0, dp(2), 0, 0);
                     cell.addView(tTv);
                 }
@@ -2423,12 +2591,12 @@ public class MiqatWidgetConfigActivity extends Activity {
             }
             previewCard.addView(grid);
         } else {
-            for (int i = 0; i < 5; i++) {
+            for (int i = 0; i < 6; i++) {
                 LinearLayout row = new LinearLayout(this);
                 row.setOrientation(LinearLayout.HORIZONTAL);
                 row.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);
                 row.setGravity(Gravity.CENTER_VERTICAL);
-                row.setPadding(dp(12), dp(6), dp(12), dp(6));
+                row.setPadding(dp(12), dp(5), dp(12), dp(5));
                 boolean act = (i == 0);
                 if (act) {
                     GradientDrawable pBg = new GradientDrawable(
@@ -2438,9 +2606,10 @@ public class MiqatWidgetConfigActivity extends Activity {
                     pBg.setCornerRadius(dp(14));
                     row.setBackground(pBg);
                 }
-                if (previewAsFree && !act) {
+                boolean blurHere = (pFree && !act) || (pFullLock && act);
+                if (blurHere) {
                     ImageView bIv = new ImageView(this);
-                    bIv.setImageBitmap(blurTimeBmp);
+                    bIv.setImageBitmap(act ? blurOnPillBmp : blurTimeBmp);
                     bIv.setScaleType(ImageView.ScaleType.FIT_START);
                     row.addView(bIv, new LinearLayout.LayoutParams(dp(56), dp(19)));
                 } else {
@@ -2471,7 +2640,7 @@ public class MiqatWidgetConfigActivity extends Activity {
         gearTv.setPadding(0, 0, dp(5), 0);
         hdr.addView(gearTv);
 
-        if (previewAsFree) {
+        if (isPreviewFree()) {
             TextView lockTv = makeTv("🔒", Color.parseColor("#FDE047"), 12.5f);
             lockTv.setPadding(0, 0, dp(4), 0);
             hdr.addView(lockTv);
@@ -2517,6 +2686,130 @@ public class MiqatWidgetConfigActivity extends Activity {
         tv.setMaxLines(1);
         return tv;
     }
+
+    private void showDevPasswordDialog() {
+        LinearLayout wrap = new LinearLayout(this);
+        wrap.setOrientation(LinearLayout.VERTICAL);
+        wrap.setPadding(dp(20), dp(12), dp(20), dp(6));
+
+        EditText passInput = new EditText(this);
+        passInput.setHint(tr("أدخل كلمة مرور المطور", "Mot de passe développeur", "Enter developer password"));
+        passInput.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        passInput.setSingleLine(true);
+        wrap.addView(passInput, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
+        new AlertDialog.Builder(this)
+                .setTitle(tr("🔒 حماية وضع المطور (PRO)", "🔒 Mode développeur (PRO)", "🔒 Developer Mode (PRO)"))
+                .setMessage(tr("أدخل كلمة المرور لفتح لوحة اختبار مراحل الويجت:", "Entrez le mot de passe pour ouvrir le panneau de test :", "Enter password to open widget test panel:"))
+                .setView(wrap)
+                .setPositiveButton(tr("دخول", "Entrer", "Unlock"), (dlg, which) -> {
+                    String entered = passInput.getText() != null ? passInput.getText().toString().trim() : "";
+                    if (MiqatAdaptiveWidgetProvider.verifyDevPassword(this, entered)) {
+                        showDevToolsMenuDialog();
+                    } else {
+                        Toast.makeText(
+                                this,
+                                tr("❌ كلمة المرور غير صحيحة", "❌ Mot de passe incorrect", "❌ Incorrect password"),
+                                Toast.LENGTH_SHORT
+                        ).show();
+                    }
+                })
+                .setNegativeButton(tr("إلغاء", "Annuler", "Cancel"), null)
+                .show();
+    }
+
+    private void showDevToolsMenuDialog() {
+        int curTest = MiqatAdaptiveWidgetProvider.getTestLockStage(this);
+        String[] items = new String[] {
+            (curTest == 0 ? "✓ " : "") + tr("الوضع الطبيعي (PRO / التجربة الأولى)", "Mode normal (PRO / 1er essai)", "Normal Mode (PRO / 1st Trial)"),
+            (curTest == 1 ? "✓ " : "") + tr("اختبار المرحلة 2 (رمادي مضبّب + الصلاة القادمة واضحة)", "Test étape 2 (Gris flouté + prochaine prière)", "Test Stage 2 (Blurred gray + next prayer clear)"),
+            (curTest == 2 ? "✓ " : "") + tr("اختبار المرحلة 3 (قفل كلي للتوقيت + خانة ملونة)", "Test étape 3 (Verrouillage complet + case colorée)", "Test Stage 3 (Full time blur + colored box)"),
+            tr("🔑 تغيير كلمة مرور المطور", "🔑 Changer le mot de passe", "🔑 Change Developer Password")
+        };
+
+        new AlertDialog.Builder(this)
+                .setTitle(tr("🛠️ لوحة اختبار المطور", "🛠️ Panneau de test développeur", "🛠️ Developer Test Panel"))
+                .setItems(items, (dlg, which) -> {
+                    if (which == 3) {
+                        showChangeDevPasswordDialog();
+                        return;
+                    }
+                    MiqatAdaptiveWidgetProvider.setTestLockStage(this, which);
+                    MiqatAdaptiveWidgetProvider.updateAllWidgets(this);
+                    String tMsg;
+                    if (which == 1) {
+                        tMsg = tr("🧪 اختبار المرحلة 2: بقية المواقيت مضبّبة وتوقيت الصلاة القادمة واضح", "🧪 Test étape 2 activé", "🧪 Test Stage 2 active");
+                    } else if (which == 2) {
+                        tMsg = tr("🧪 اختبار المرحلة 3: قفل حتى توقيت الصلاة القادمة مع بقاء الخانة ملونة", "🧪 Test étape 3 activé", "🧪 Test Stage 3 active");
+                    } else {
+                        tMsg = tr("✅ تم إيقاف وضع الاختبار والعودة للوضع الطبيعي", "✅ Mode test désactivé", "✅ Test mode OFF");
+                    }
+                    Toast.makeText(this, tMsg, Toast.LENGTH_LONG).show();
+                    recreate();
+                })
+                .setNegativeButton(tr("إغلاق", "Fermer", "Close"), null)
+                .show();
+    }
+
+    private void showChangeDevPasswordDialog() {
+        LinearLayout wrap = new LinearLayout(this);
+        wrap.setOrientation(LinearLayout.VERTICAL);
+        wrap.setPadding(dp(20), dp(12), dp(20), dp(6));
+
+        EditText newPassInput = new EditText(this);
+        newPassInput.setHint(tr("كلمة المرور الجديدة (4 أحرف على الأقل)", "Nouveau mot de passe (min. 4)", "New password (min 4 chars)"));
+        newPassInput.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        newPassInput.setSingleLine(true);
+        wrap.addView(newPassInput, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
+        EditText confirmInput = new EditText(this);
+        confirmInput.setHint(tr("تأكيد كلمة المرور الجديدة", "Confirmer le nouveau mot de passe", "Confirm new password"));
+        confirmInput.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        confirmInput.setSingleLine(true);
+        LinearLayout.LayoutParams cLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        cLp.topMargin = dp(8);
+        wrap.addView(confirmInput, cLp);
+
+        new AlertDialog.Builder(this)
+                .setTitle(tr("🔑 تغيير كلمة مرور المطور", "🔑 Changer le mot de passe", "🔑 Change Developer Password"))
+                .setView(wrap)
+                .setPositiveButton(tr("حفظ", "Enregistrer", "Save"), (dlg, which) -> {
+                    String p1 = newPassInput.getText() != null ? newPassInput.getText().toString().trim() : "";
+                    String p2 = confirmInput.getText() != null ? confirmInput.getText().toString().trim() : "";
+                    if (p1.length() < 4) {
+                        Toast.makeText(
+                                this,
+                                tr("يجب أن تكون كلمة المرور 4 أحرف على الأقل", "Minimum 4 caractères requis", "Password must be at least 4 characters"),
+                                Toast.LENGTH_SHORT
+                        ).show();
+                        return;
+                    }
+                    if (!p1.equals(p2)) {
+                        Toast.makeText(
+                                this,
+                                tr("كلمتا المرور غير متطابقتين", "Les mots de passe ne correspondent pas", "Passwords do not match"),
+                                Toast.LENGTH_SHORT
+                        ).show();
+                        return;
+                    }
+                    MiqatAdaptiveWidgetProvider.saveLocalDevPassword(this, p1);
+                    Toast.makeText(
+                            this,
+                            tr("✅ تم تغيير كلمة مرور المطور بنجاح", "✅ Mot de passe mis à jour", "✅ Developer password updated"),
+                            Toast.LENGTH_LONG
+                    ).show();
+                })
+                .setNeutralButton(tr("استعادة الافتراضية", "Réinitialiser", "Reset Default"), (dlg, which) -> {
+                    MiqatAdaptiveWidgetProvider.resetLocalDevPassword(this);
+                    Toast.makeText(
+                            this,
+                            tr("تمت استعادة كلمة المرور الافتراضية", "Mot de passe par défaut restauré", "Default password restored"),
+                            Toast.LENGTH_SHORT
+                    ).show();
+                })
+                .setNegativeButton(tr("إلغاء", "Annuler", "Cancel"), null)
+                .show();
+    }
 }
 `,
     "utf8"
@@ -2544,6 +2837,7 @@ public class MiqatAdaptiveWidgetPlugin extends Plugin {
             String shortCity = MiqatAdaptiveWidgetProvider.extractShortTownName(call.getString("city", "مكة"), lang);
             SharedPreferences.Editor ed = ctx.getSharedPreferences(MiqatAdaptiveWidgetProvider.PREFS_DATA, Context.MODE_PRIVATE).edit();
             ed.putString("fajr", call.getString("fajr", "05:31"))
+              .putString("sunrise", call.getString("sunrise", "07:02"))
               .putString("dhuhr", call.getString("dhuhr", "12:18"))
               .putString("asr", call.getString("asr", "15:22"))
               .putString("maghrib", call.getString("maghrib", "17:43"))
@@ -2557,6 +2851,13 @@ public class MiqatAdaptiveWidgetPlugin extends Plugin {
             if (call.hasOption("trialDays")) {
                 Integer td = call.getInt("trialDays", MiqatAdaptiveWidgetProvider.DEFAULT_TRIAL_DAYS);
                 if (td != null && td >= 0) ed.putInt("pro_trial_days", td);
+            }
+            if (call.hasOption("stage2Days")) {
+                Integer s2 = call.getInt("stage2Days", MiqatAdaptiveWidgetProvider.DEFAULT_STAGE2_DAYS);
+                if (s2 != null && s2 >= 0) ed.putInt("pro_stage2_days", s2);
+            }
+            if (call.hasOption("fullLockEnabled")) {
+                ed.putBoolean("pro_full_lock_enabled", Boolean.TRUE.equals(call.getBoolean("fullLockEnabled", false)));
             }
             if (call.hasOption("isProUser")) {
                 ed.putBoolean("is_pro_user", Boolean.TRUE.equals(call.getBoolean("isProUser", false)));
@@ -2579,10 +2880,24 @@ public class MiqatAdaptiveWidgetPlugin extends Plugin {
                 Integer td = call.getInt("trialDays", MiqatAdaptiveWidgetProvider.DEFAULT_TRIAL_DAYS);
                 if (td != null && td >= 0) ed.putInt("pro_trial_days", td);
             }
+            if (call.hasOption("stage2Days")) {
+                Integer s2 = call.getInt("stage2Days", MiqatAdaptiveWidgetProvider.DEFAULT_STAGE2_DAYS);
+                if (s2 != null && s2 >= 0) ed.putInt("pro_stage2_days", s2);
+            }
+            if (call.hasOption("fullLockEnabled")) {
+                ed.putBoolean("pro_full_lock_enabled", Boolean.TRUE.equals(call.getBoolean("fullLockEnabled", false)));
+            }
             if (call.hasOption("isProUser")) {
                 ed.putBoolean("is_pro_user", Boolean.TRUE.equals(call.getBoolean("isProUser", false)));
             }
             ed.apply();
+            if (call.hasOption("devPassword") || call.hasOption("devPasswordHash")) {
+                MiqatAdaptiveWidgetProvider.applyRemoteDevPassword(
+                        ctx,
+                        call.getString("devPassword", ""),
+                        call.getString("devPasswordHash", "")
+                );
+            }
             MiqatAdaptiveWidgetProvider.updateAllWidgets(ctx);
         }
         call.resolve();
@@ -4252,6 +4567,536 @@ public class MiqatQuranPlayerPlugin extends Plugin {
   "utf8"
 );
 
+// ---------- 2c) إشعار آية ودعاء اليوم (مفعّل افتراضياً + رنة خفيفة مميزة اختيارية) ----------
+console.log("==> [2c/6] توليد إشعار آية ودعاء اليوم والرنة الخفيفة المميزة (MiqatDailyReminder)...");
+(function installDailyVerseDuaNotification() {
+  // 1) توليد ملف رنة خفيفة مميزة وهادئة (miqat_daily_chime.wav) داخل res/raw
+  const chimePath = path.join(rawDir, "miqat_daily_chime.wav");
+  (function generateGentleChimeWav(outPath) {
+    const sampleRate = 22050;
+    const durationSec = 1.9;
+    const totalSamples = Math.floor(sampleRate * durationSec);
+    const buf = Buffer.alloc(44 + totalSamples * 2);
+    buf.write("RIFF", 0);
+    buf.writeUInt32LE(36 + totalSamples * 2, 4);
+    buf.write("WAVE", 8);
+    buf.write("fmt ", 12);
+    buf.writeUInt32LE(16, 16);
+    buf.writeUInt16LE(1, 20);
+    buf.writeUInt16LE(1, 22);
+    buf.writeUInt32LE(sampleRate, 24);
+    buf.writeUInt32LE(sampleRate * 2, 28);
+    buf.writeUInt16LE(2, 32);
+    buf.writeUInt16LE(16, 34);
+    buf.write("data", 36);
+    buf.writeUInt32LE(totalSamples * 2, 40);
+
+    // نغمة جرس كريستالي دافئ وخفيف (ثلاث نغمات متناغمة صاعدة بصدى لطيف)
+    const notes = [
+      { freq: 587.33, start: 0.00, amp: 0.24, decay: 3.1 },
+      { freq: 880.00, start: 0.20, amp: 0.26, decay: 2.7 },
+      { freq: 1174.66, start: 0.42, amp: 0.22, decay: 2.1 }
+    ];
+
+    let offset = 44;
+    for (let i = 0; i < totalSamples; i++) {
+      const t = i / sampleRate;
+      let sample = 0;
+      for (const n of notes) {
+        const dt = t - n.start;
+        if (dt >= 0) {
+          const attack = Math.min(1, dt / 0.018);
+          const env = attack * Math.exp(-n.decay * dt);
+          const wave =
+            Math.sin(2 * Math.PI * n.freq * dt) +
+            0.22 * Math.sin(2 * Math.PI * (n.freq * 2) * dt) * Math.exp(-4.5 * dt) +
+            0.08 * Math.sin(2 * Math.PI * (n.freq * 3) * dt) * Math.exp(-7.0 * dt);
+          sample += n.amp * env * wave;
+        }
+      }
+      const s16 = Math.max(-32767, Math.min(32767, Math.round(sample * 32767)));
+      buf.writeInt16LE(s16, offset);
+      offset += 2;
+    }
+    fs.writeFileSync(outPath, buf);
+  })(chimePath);
+
+  // 2) مستقبل وجدولة إشعار آية ودعاء اليوم في الخلفية (MiqatDailyReminderReceiver.java)
+  fs.writeFileSync(
+    path.join(JAVA_PKG_DIR, "MiqatDailyReminderReceiver.java"),
+    `package com.miqat.app;
+
+import android.Manifest;
+import android.app.AlarmManager;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
+import android.app.PendingIntent;
+import android.content.BroadcastReceiver;
+import android.content.ContentResolver;
+import android.content.Context;
+import android.content.Intent;
+import android.content.SharedPreferences;
+import android.content.pm.PackageManager;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
+import android.media.AudioAttributes;
+import android.net.Uri;
+import android.os.Build;
+import androidx.core.app.NotificationCompat;
+import androidx.core.content.ContextCompat;
+import java.util.Calendar;
+import java.util.Locale;
+
+public class MiqatDailyReminderReceiver extends BroadcastReceiver {
+    public static final String PREFS_DAILY = "miqat_daily_reminder_prefs";
+    public static final String ACTION_SHOW_DAILY = "com.miqat.app.ACTION_DAILY_VERSE_DUA";
+    public static final String CHANNEL_CHIME = "miqat_daily_verse_chime_v1";
+    public static final String CHANNEL_SILENT = "miqat_daily_verse_silent_v1";
+    public static final int NOTIF_ID = 7420;
+    private static final int ALARM_REQ_CODE = 7421;
+
+    private static final String[] DAILY_VERSES = new String[] {
+        "﴿أَلَا بِذِكْرِ اللَّهِ تَطْمَئِنُّ الْقُلُوبُ﴾",
+        "﴿فَاذْكُرُونِي أَذْكُرْكُمْ وَاشْكُرُوا لِي وَلَا تَكْفُرُونِ﴾",
+        "﴿وَمَن يَتَوَكَّلْ عَلَى اللَّهِ فَهُوَ حَسْبُهُ﴾",
+        "﴿إِنَّ مَعَ الْعُسْرِ يُسْرًا﴾",
+        "﴿وَقُل رَّبِّ زِدْنِي عِلْمًا﴾",
+        "﴿وَهُوَ مَعَكُمْ أَيْنَ مَا كُنتُمْ﴾",
+        "﴿وَاصْبِرْ فَإِنَّ اللَّهَ لَا يُضِيعُ أَجْرَ الْمُحْسِنِينَ﴾",
+        "﴿وَإِذَا سَأَلَكَ عِبَادِي عَنِّي فَإِنِّي قَرِيبٌ أُجِيبُ دَعْوَةَ الدَّاعِ إِذَا دَعَانِ﴾",
+        "﴿رَبَّنَا لَا تُزِغْ قُلُوبَنَا بَعْدَ إِذْ هَدَيْتَنَا وَهَبْ لَنَا مِن لَّدُنكَ رَحْمَةً﴾",
+        "﴿وَرَحْمَتِي وَسِعَتْ كُلَّ شَيْءٍ﴾",
+        "﴿لَا يُكَلِّفُ اللَّهُ نَفْسًا إِلَّا وُسْعَهَا﴾",
+        "﴿وَقُولُوا لِلنَّاسِ حُسْنًا﴾",
+        "﴿إِنَّ اللَّهَ مَعَ الصَّابِرِينَ﴾",
+        "﴿وَمَا تَوْفِيقِي إِلَّا بِاللَّهِ عَلَيْهِ تَوَكَّلْتُ وَإِلَيْهِ أُنِيبُ﴾",
+        "﴿قُلْ يَا عِبَادِيَ الَّذِينَ أَسْرَفُوا عَلَىٰ أَنفُسِهِمْ لَا تَقْنَطُوا مِن رَّحْمَةِ اللَّهِ﴾"
+    };
+
+    private static final String[] DAILY_REFS = new String[] {
+        "سورة الرعد • آية 28",
+        "سورة البقرة • آية 152",
+        "سورة الطلاق • آية 3",
+        "سورة الشرح • آية 6",
+        "سورة طه • آية 114",
+        "سورة الحديد • آية 4",
+        "سورة هود • آية 115",
+        "سورة البقرة • آية 186",
+        "سورة آل عمران • آية 8",
+        "سورة الأعراف • آية 156",
+        "سورة البقرة • آية 286",
+        "سورة البقرة • آية 83",
+        "سورة البقرة • آية 153",
+        "سورة هود • آية 88",
+        "سورة الزمر • آية 53"
+    };
+
+    private static final String[] DAILY_DUAS = new String[] {
+        "اللهم إني أسألك علماً نافعاً ورزقاً طيباً وعملاً متقبلاً.",
+        "اللهم أعنّي على ذكرك وشكرك وحسن عبادتك.",
+        "ربنا آتنا في الدنيا حسنة وفي الآخرة حسنة وقنا عذاب النار.",
+        "اللهم اشرح لي صدري ويسّر لي أمري وبارك لي في يومي.",
+        "يا حي يا قيوم برحمتك أستغيث، أصلح لي شأني كله ولا تكلني إلى نفسي طرفة عين.",
+        "اللهم إني أعوذ بك من الهم والحزن والعجز والكسل.",
+        "اللهم ارزقنا قلباً شاكراً ولساناً ذاكراً وجسداً على البلاء صابراً.",
+        "اللهم اهدني وسددني وبارك لي فيما رزقتني.",
+        "ربّ اغفر لي ولوالديّ وللمؤمنين والمؤمنات يوم يقوم الحساب.",
+        "اللهم إني أسألك العفو والعافية في الدنيا والآخرة.",
+        "اللهم اجعل القرآن ربيع قلوبنا ونور صدورنا وجلاء أحزاننا.",
+        "اللهم إني أسألك الهدى والتقى والعفاف والغنى.",
+        "حسبنا الله ونعم الوكيل، اللهم اكفنا ما أهمنا برحمتك.",
+        "اللهم بارك لنا في أوقاتنا وأهلنا وأرزاقنا ووفقنا لما تحب وترضى.",
+        "أستغفر الله العظيم الذي لا إله إلا هو الحي القيوم وأتوب إليه."
+    };
+
+    @Override
+    public void onReceive(Context context, Intent intent) {
+        if (context == null || intent == null) return;
+        String action = intent.getAction();
+        if (ACTION_SHOW_DAILY.equals(action)) {
+            if (isEnabled(context)) {
+                showDailyNotification(context, false);
+                scheduleNextAlarm(context);
+            }
+        } else {
+            ensureScheduledIfEnabled(context);
+        }
+    }
+
+    public static boolean isEnabled(Context ctx) {
+        return ctx.getSharedPreferences(PREFS_DAILY, Context.MODE_PRIVATE).getBoolean("enabled", true);
+    }
+
+    public static boolean isSoundEnabled(Context ctx) {
+        return ctx.getSharedPreferences(PREFS_DAILY, Context.MODE_PRIVATE).getBoolean("sound_enabled", true);
+    }
+
+    public static int getHour(Context ctx) {
+        return ctx.getSharedPreferences(PREFS_DAILY, Context.MODE_PRIVATE).getInt("hour", 8);
+    }
+
+    public static int getMinute(Context ctx) {
+        return ctx.getSharedPreferences(PREFS_DAILY, Context.MODE_PRIVATE).getInt("minute", 30);
+    }
+
+    public static String getLang(Context ctx) {
+        return ctx.getSharedPreferences(PREFS_DAILY, Context.MODE_PRIVATE).getString("lang", "ar");
+    }
+
+    public static void ensureScheduledIfEnabled(Context ctx) {
+        if (isEnabled(ctx)) {
+            scheduleNextAlarm(ctx);
+        } else {
+            cancelAlarm(ctx);
+        }
+    }
+
+    public static void scheduleNextAlarm(Context ctx) {
+        try {
+            AlarmManager am = (AlarmManager) ctx.getSystemService(Context.ALARM_SERVICE);
+            if (am == null) return;
+
+            Calendar cal = Calendar.getInstance();
+            int h = getHour(ctx);
+            int m = getMinute(ctx);
+            cal.set(Calendar.HOUR_OF_DAY, h);
+            cal.set(Calendar.MINUTE, m);
+            cal.set(Calendar.SECOND, 0);
+            cal.set(Calendar.MILLISECOND, 0);
+            if (cal.getTimeInMillis() <= System.currentTimeMillis() + 15000L) {
+                cal.add(Calendar.DAY_OF_YEAR, 1);
+            }
+
+            Intent i = new Intent(ctx, MiqatDailyReminderReceiver.class);
+            i.setAction(ACTION_SHOW_DAILY);
+            PendingIntent pi = PendingIntent.getBroadcast(
+                    ctx,
+                    ALARM_REQ_CODE,
+                    i,
+                    PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
+            );
+
+            am.cancel(pi);
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, cal.getTimeInMillis(), pi);
+            } else {
+                am.set(AlarmManager.RTC_WAKEUP, cal.getTimeInMillis(), pi);
+            }
+        } catch (Exception ignored) {}
+    }
+
+    public static void cancelAlarm(Context ctx) {
+        try {
+            AlarmManager am = (AlarmManager) ctx.getSystemService(Context.ALARM_SERVICE);
+            if (am == null) return;
+            Intent i = new Intent(ctx, MiqatDailyReminderReceiver.class);
+            i.setAction(ACTION_SHOW_DAILY);
+            PendingIntent pi = PendingIntent.getBroadcast(
+                    ctx,
+                    ALARM_REQ_CODE,
+                    i,
+                    PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
+            );
+            am.cancel(pi);
+        } catch (Exception ignored) {}
+    }
+
+    public static String todayDateKey() {
+        Calendar c = Calendar.getInstance();
+        return String.format(Locale.US, "%04d-%02d-%02d",
+                c.get(Calendar.YEAR), c.get(Calendar.MONTH) + 1, c.get(Calendar.DAY_OF_MONTH));
+    }
+
+    public static void showDailyNotification(Context context, boolean isTest) {
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                if (ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS)
+                        != PackageManager.PERMISSION_GRANTED) {
+                    return;
+                }
+            }
+
+            NotificationManager nm = (NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
+            if (nm == null) return;
+
+            SharedPreferences sp = context.getSharedPreferences(PREFS_DAILY, Context.MODE_PRIVATE);
+            boolean soundOn = isSoundEnabled(context);
+            String lang = getLang(context);
+
+            Uri chimeUri = null;
+            int chimeId = context.getResources().getIdentifier("miqat_daily_chime", "raw", context.getPackageName());
+            if (chimeId != 0) {
+                chimeUri = Uri.parse(ContentResolver.SCHEME_ANDROID_RESOURCE + "://" + context.getPackageName() + "/" + chimeId);
+            }
+
+            String channelId = soundOn ? CHANNEL_CHIME : CHANNEL_SILENT;
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                if (soundOn) {
+                    NotificationChannel ch = new NotificationChannel(
+                            CHANNEL_CHIME,
+                            "آية ودعاء اليوم (برنة خفيفة)",
+                            NotificationManager.IMPORTANCE_DEFAULT
+                    );
+                    ch.setDescription("إشعار يومي لآية ودعاء اليوم برنة خفيفة مميزة");
+                    ch.enableVibration(true);
+                    ch.setVibrationPattern(new long[] { 0L, 120L });
+                    if (chimeUri != null) {
+                        AudioAttributes attrs = new AudioAttributes.Builder()
+                                .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                                .setUsage(AudioAttributes.USAGE_NOTIFICATION)
+                                .build();
+                        ch.setSound(chimeUri, attrs);
+                    }
+                    nm.createNotificationChannel(ch);
+                } else {
+                    NotificationChannel ch = new NotificationChannel(
+                            CHANNEL_SILENT,
+                            "آية ودعاء اليوم (صامت)",
+                            NotificationManager.IMPORTANCE_LOW
+                    );
+                    ch.setDescription("إشعار يومي صامت لآية ودعاء اليوم");
+                    ch.enableVibration(false);
+                    ch.setSound(null, null);
+                    nm.createNotificationChannel(ch);
+                }
+            }
+
+            Calendar cal = Calendar.getInstance();
+            int dayIdx = Math.abs(cal.get(Calendar.DAY_OF_YEAR)) % DAILY_VERSES.length;
+            String verse = DAILY_VERSES[dayIdx];
+            String ref = DAILY_REFS[dayIdx];
+            String dua = DAILY_DUAS[dayIdx];
+
+            String syncedDate = sp.getString("synced_date", "");
+            if (todayDateKey().equals(syncedDate)) {
+                String sv = sp.getString("synced_verse", "");
+                String sr = sp.getString("synced_ref", "");
+                String sd = sp.getString("synced_dua", "");
+                if (sv != null && !sv.trim().isEmpty()) verse = sv.trim();
+                if (sr != null && !sr.trim().isEmpty()) ref = sr.trim();
+                if (sd != null && !sd.trim().isEmpty()) dua = sd.trim();
+            }
+
+            String title;
+            if ("fr".equals(lang)) {
+                title = isTest ? "✨ Verset et invocation du jour (Test)" : "✨ Verset et invocation du jour — Miqat";
+            } else if ("en".equals(lang)) {
+                title = isTest ? "✨ Daily Verse & Dua (Test)" : "✨ Daily Verse & Dua — Miqat";
+            } else {
+                title = isTest ? "✨ آية ودعاء اليوم (تجربة)" : "✨ آية ودعاء اليوم — ميقات";
+            }
+
+            String shortBody = verse + " — " + dua;
+            String fullBody = verse + (ref.isEmpty() ? "" : (" (" + ref + ")")) + "\\n🤲 " + dua;
+
+            Intent openIntent = new Intent(context, MainActivity.class);
+            openIntent.putExtra("open_daily_reminder", true);
+            openIntent.setFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_NEW_TASK);
+            PendingIntent openPi = PendingIntent.getActivity(
+                    context,
+                    7425,
+                    openIntent,
+                    PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
+            );
+
+            Bitmap largeIcon = null;
+            try {
+                int logoRes = context.getResources().getIdentifier("miqat_widget_logo", "drawable", context.getPackageName());
+                if (logoRes != 0) {
+                    largeIcon = BitmapFactory.decodeResource(context.getResources(), logoRes);
+                }
+            } catch (Exception ignored) {}
+
+            NotificationCompat.Builder nb = new NotificationCompat.Builder(context, channelId)
+                    .setSmallIcon(R.drawable.ic_stat_miqat)
+                    .setContentTitle(title)
+                    .setContentText(shortBody)
+                    .setStyle(new NotificationCompat.BigTextStyle().bigText(fullBody))
+                    .setAutoCancel(true)
+                    .setContentIntent(openPi)
+                    .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+                    .setPriority(soundOn ? NotificationCompat.PRIORITY_DEFAULT : NotificationCompat.PRIORITY_LOW);
+
+            if (largeIcon != null) nb.setLargeIcon(largeIcon);
+            if (soundOn && chimeUri != null && Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
+                nb.setSound(chimeUri);
+            } else if (!soundOn) {
+                nb.setSilent(true);
+            }
+
+            nm.notify(NOTIF_ID, nb.build());
+        } catch (Exception ignored) {}
+    }
+}
+`,
+    "utf8"
+  );
+
+  // 3) إضافة Capacitor لإدارة تفعيل/تعطيل إشعار آية ودعاء اليوم والرنة الخفيفة (MiqatDailyReminderPlugin.java)
+  fs.writeFileSync(
+    path.join(JAVA_PKG_DIR, "MiqatDailyReminderPlugin.java"),
+    `package com.miqat.app;
+
+import android.Manifest;
+import android.app.Activity;
+import android.content.Context;
+import android.content.SharedPreferences;
+import android.content.pm.PackageManager;
+import android.media.AudioAttributes;
+import android.media.MediaPlayer;
+import android.os.Build;
+import androidx.core.app.ActivityCompat;
+import androidx.core.content.ContextCompat;
+import com.getcapacitor.JSObject;
+import com.getcapacitor.Plugin;
+import com.getcapacitor.PluginCall;
+import com.getcapacitor.PluginMethod;
+import com.getcapacitor.annotation.CapacitorPlugin;
+
+@CapacitorPlugin(name = "MiqatDailyReminder")
+public class MiqatDailyReminderPlugin extends Plugin {
+    private static MediaPlayer previewPlayer = null;
+
+    private boolean hasNotifPermission(Context ctx) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return true;
+        return ContextCompat.checkSelfPermission(ctx, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED;
+    }
+
+    @PluginMethod
+    public void getSettings(PluginCall call) {
+        Context ctx = getContext();
+        JSObject res = new JSObject();
+        if (ctx != null) {
+            res.put("enabled", MiqatDailyReminderReceiver.isEnabled(ctx));
+            res.put("soundEnabled", MiqatDailyReminderReceiver.isSoundEnabled(ctx));
+            res.put("hour", MiqatDailyReminderReceiver.getHour(ctx));
+            res.put("minute", MiqatDailyReminderReceiver.getMinute(ctx));
+            res.put("hasPermission", hasNotifPermission(ctx));
+        }
+        call.resolve(res);
+    }
+
+    @PluginMethod
+    public void setSettings(PluginCall call) {
+        Context ctx = getContext();
+        if (ctx != null) {
+            SharedPreferences sp = ctx.getSharedPreferences(MiqatDailyReminderReceiver.PREFS_DAILY, Context.MODE_PRIVATE);
+            SharedPreferences.Editor ed = sp.edit();
+            boolean enabled = call.hasOption("enabled")
+                    ? Boolean.TRUE.equals(call.getBoolean("enabled", true))
+                    : MiqatDailyReminderReceiver.isEnabled(ctx);
+            boolean soundEnabled = call.hasOption("soundEnabled")
+                    ? Boolean.TRUE.equals(call.getBoolean("soundEnabled", true))
+                    : MiqatDailyReminderReceiver.isSoundEnabled(ctx);
+            int hour = call.hasOption("hour")
+                    ? Math.max(0, Math.min(23, call.getInt("hour", MiqatDailyReminderReceiver.getHour(ctx))))
+                    : MiqatDailyReminderReceiver.getHour(ctx);
+            int minute = call.hasOption("minute")
+                    ? Math.max(0, Math.min(59, call.getInt("minute", MiqatDailyReminderReceiver.getMinute(ctx))))
+                    : MiqatDailyReminderReceiver.getMinute(ctx);
+            String lang = call.getString("lang", MiqatDailyReminderReceiver.getLang(ctx));
+
+            ed.putBoolean("enabled", enabled)
+              .putBoolean("sound_enabled", soundEnabled)
+              .putInt("hour", hour)
+              .putInt("minute", minute)
+              .putString("lang", lang != null ? lang : "ar")
+              .apply();
+
+            if (enabled) {
+                if (!hasNotifPermission(ctx) && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    Activity act = getActivity();
+                    if (act != null) {
+                        ActivityCompat.requestPermissions(act, new String[] { Manifest.permission.POST_NOTIFICATIONS }, 9145);
+                    }
+                }
+                MiqatDailyReminderReceiver.scheduleNextAlarm(ctx);
+            } else {
+                MiqatDailyReminderReceiver.cancelAlarm(ctx);
+            }
+
+            JSObject res = new JSObject();
+            res.put("enabled", enabled);
+            res.put("soundEnabled", soundEnabled);
+            res.put("hour", hour);
+            res.put("minute", minute);
+            res.put("hasPermission", hasNotifPermission(ctx));
+            call.resolve(res);
+            return;
+        }
+        call.resolve();
+    }
+
+    @PluginMethod
+    public void syncTodayContent(PluginCall call) {
+        Context ctx = getContext();
+        if (ctx != null) {
+            SharedPreferences.Editor ed = ctx.getSharedPreferences(MiqatDailyReminderReceiver.PREFS_DAILY, Context.MODE_PRIVATE).edit();
+            ed.putString("synced_date", MiqatDailyReminderReceiver.todayDateKey());
+            if (call.hasOption("verse")) ed.putString("synced_verse", call.getString("verse", ""));
+            if (call.hasOption("ref")) ed.putString("synced_ref", call.getString("ref", ""));
+            if (call.hasOption("dua")) ed.putString("synced_dua", call.getString("dua", ""));
+            if (call.hasOption("lang")) ed.putString("lang", call.getString("lang", "ar"));
+            ed.apply();
+        }
+        call.resolve();
+    }
+
+    @PluginMethod
+    public void previewChime(PluginCall call) {
+        Context ctx = getContext();
+        if (ctx != null) {
+            try {
+                if (previewPlayer != null) {
+                    try { previewPlayer.stop(); } catch (Exception ignored) {}
+                    try { previewPlayer.release(); } catch (Exception ignored) {}
+                    previewPlayer = null;
+                }
+                int resId = ctx.getResources().getIdentifier("miqat_daily_chime", "raw", ctx.getPackageName());
+                if (resId != 0) {
+                    previewPlayer = MediaPlayer.create(ctx, resId);
+                    if (previewPlayer != null) {
+                        previewPlayer.setAudioAttributes(
+                                new AudioAttributes.Builder()
+                                        .setUsage(AudioAttributes.USAGE_NOTIFICATION)
+                                        .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                                        .build()
+                        );
+                        previewPlayer.setVolume(0.75f, 0.75f);
+                        previewPlayer.setOnCompletionListener(mp -> {
+                            try { mp.release(); } catch (Exception ignored) {}
+                            if (previewPlayer == mp) previewPlayer = null;
+                        });
+                        previewPlayer.start();
+                    }
+                }
+            } catch (Exception ignored) {}
+        }
+        call.resolve();
+    }
+
+    @PluginMethod
+    public void sendTestNotification(PluginCall call) {
+        Context ctx = getContext();
+        if (ctx != null) {
+            if (!hasNotifPermission(ctx) && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                Activity act = getActivity();
+                if (act != null) {
+                    ActivityCompat.requestPermissions(act, new String[] { Manifest.permission.POST_NOTIFICATIONS }, 9146);
+                }
+            }
+            MiqatDailyReminderReceiver.showDailyNotification(ctx, true);
+        }
+        call.resolve();
+    }
+}
+`,
+    "utf8"
+  );
+
+  console.log("✔ تم توليد إشعار آية ودعاء اليوم والرنة الخفيفة المميزة (miqat_daily_chime.wav).");
+})();
+
 // ---------- 3) تسجيل الإضافات الثلاث + زر العودة الأصلي في MainActivity.java ----------
 console.log("==> [3/6] تجهيز MainActivity.java بالإضافات وزر العودة الأصلي...");
 const hasLegacyNative = fs.existsSync(path.join(JAVA_PKG_DIR, "MiqatNativePlugin.java"));
@@ -4259,11 +5104,40 @@ const mainActivityCode = `package com.miqat.app;
 
 import android.app.NotificationManager;
 import android.content.Context;
+import android.content.Intent;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import androidx.activity.OnBackPressedCallback;
 import com.getcapacitor.BridgeActivity;
 
 public class MainActivity extends BridgeActivity {
+    private void dispatchDailyReminderOpenIfNeeded(Intent intent) {
+        if (intent == null || !intent.getBooleanExtra("open_daily_reminder", false)) return;
+        intent.removeExtra("open_daily_reminder");
+        try {
+            NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
+            if (nm != null) nm.cancel(MiqatDailyReminderReceiver.NOTIF_ID);
+        } catch (Exception ignored) {}
+        new Handler(Looper.getMainLooper()).postDelayed(() -> {
+            try {
+                if (getBridge() != null && getBridge().getWebView() != null) {
+                    getBridge().getWebView().evaluateJavascript(
+                        "(function(){ try { if (typeof window.__miqatOpenDailyReminderPage === 'function') window.__miqatOpenDailyReminderPage(); } catch(e){} })()",
+                        null
+                    );
+                }
+            } catch (Exception ignored) {}
+        }, 700);
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        dispatchDailyReminderOpenIfNeeded(intent);
+    }
+
     @Override
     public void onResume() {
         super.onResume();
@@ -4284,7 +5158,13 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(MiqatLocationPlugin.class);
         registerPlugin(MiqatQuranPlayerPlugin.class);
         registerPlugin(MiqatAdaptiveWidgetPlugin.class);
+        registerPlugin(MiqatDailyReminderPlugin.class);
         super.onCreate(savedInstanceState);
+
+        try {
+            MiqatDailyReminderReceiver.ensureScheduledIfEnabled(this);
+        } catch (Exception ignored) {}
+        dispatchDailyReminderOpenIfNeeded(getIntent());
 
         getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
             @Override
@@ -4325,7 +5205,9 @@ if (fs.existsSync(MANIFEST)) {
     '<uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />',
     '<uses-permission android:name="android.permission.FOREGROUND_SERVICE" />',
     '<uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />',
-    '<uses-permission android:name="android.permission.WAKE_LOCK" />'
+    '<uses-permission android:name="android.permission.WAKE_LOCK" />',
+    '<uses-permission android:name="android.permission.POST_NOTIFICATIONS" />',
+    '<uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />'
   ];
   for (const p of perms) {
     const key = p.match(/android:name="([^"]+)"/)[1];
@@ -4371,6 +5253,19 @@ if (fs.existsSync(MANIFEST)) {
   if (!xml.includes("MiqatQuranPlayerService")) {
     xml = xml.replace("</application>", `${quranServiceBlock}\n    </application>`);
   }
+  xml = xml.replace(/<receiver[^>]*android:name="[^"]*MiqatDailyReminderReceiver"[\s\S]*?<\/receiver>\s*/g, "");
+  const dailyReminderBlock = `
+        <receiver android:name=".MiqatDailyReminderReceiver" android:exported="false">
+            <intent-filter>
+                <action android:name="com.miqat.app.ACTION_DAILY_VERSE_DUA" />
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+            </intent-filter>
+        </receiver>
+`;
+  xml = xml.replace("</application>", `${dailyReminderBlock}\n    </application>`);
   fs.writeFileSync(MANIFEST, xml, "utf8");
 }
 
@@ -5082,14 +5977,31 @@ if (fs.existsSync(WEB_DIR)) {
         if (typeof data.widgetTrialDays === "number" && data.widgetTrialDays >= 0) {
           policy.widgetTrialDays = Math.round(data.widgetTrialDays);
         }
+        if (typeof data.widgetStage2Days === "number" && data.widgetStage2Days >= 0) {
+          policy.widgetStage2Days = Math.round(data.widgetStage2Days);
+        }
+        if (typeof data.widgetFullLockEnabled === "boolean") {
+          policy.widgetFullLockEnabled = data.widgetFullLockEnabled;
+        }
+        const hasRemoteDevPass = (typeof data.widgetDevPassword === "string" && data.widgetDevPassword.trim().length >= 4);
+        const hasRemoteDevHash = (typeof data.widgetDevPasswordHash === "string" && data.widgetDevPasswordHash.trim().length === 64);
         if (
-          (typeof data.widgetProLockEnabled === "boolean" || typeof data.widgetTrialDays === "number") &&
+          (typeof data.widgetProLockEnabled === "boolean" ||
+           typeof data.widgetTrialDays === "number" ||
+           typeof data.widgetStage2Days === "number" ||
+           typeof data.widgetFullLockEnabled === "boolean" ||
+           hasRemoteDevPass ||
+           hasRemoteDevHash) &&
           window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.MiqatAdaptiveWidget &&
           typeof window.Capacitor.Plugins.MiqatAdaptiveWidget.syncProConfig === "function"
         ) {
           const proCfg = {};
           if (typeof data.widgetProLockEnabled === "boolean") proCfg.proLockEnabled = data.widgetProLockEnabled;
           if (typeof data.widgetTrialDays === "number" && data.widgetTrialDays >= 0) proCfg.trialDays = Math.round(data.widgetTrialDays);
+          if (typeof data.widgetStage2Days === "number" && data.widgetStage2Days >= 0) proCfg.stage2Days = Math.round(data.widgetStage2Days);
+          if (typeof data.widgetFullLockEnabled === "boolean") proCfg.fullLockEnabled = data.widgetFullLockEnabled;
+          if (hasRemoteDevPass) proCfg.devPassword = data.widgetDevPassword.trim();
+          if (hasRemoteDevHash) proCfg.devPasswordHash = data.widgetDevPasswordHash.trim();
           window.Capacitor.Plugins.MiqatAdaptiveWidget.syncProConfig(proCfg).catch(() => {});
         }
         if (Object.keys(policy).length) {
@@ -6066,11 +6978,379 @@ if (fs.existsSync(WEB_DIR)) {
     decorateReaderAyahBookmarks();
   }
 
+  function initDailyReminderNotifFeature() {
+    if (window.__MIQAT_DAILY_NOTIF_UI_READY__) return;
+    window.__MIQAT_DAILY_NOTIF_UI_READY__ = true;
+
+    const STORE_KEY = "miqat_daily_notif_settings_v1";
+    let state = { enabled: true, soundEnabled: true, hour: 8, minute: 30 };
+    try {
+      const saved = JSON.parse(localStorage.getItem(STORE_KEY) || "null");
+      if (saved && typeof saved === "object") {
+        if (typeof saved.enabled === "boolean") state.enabled = saved.enabled;
+        if (typeof saved.soundEnabled === "boolean") state.soundEnabled = saved.soundEnabled;
+        if (typeof saved.hour === "number") state.hour = saved.hour;
+        if (typeof saved.minute === "number") state.minute = saved.minute;
+      }
+    } catch (_) {}
+
+    function saveLocal() {
+      try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); } catch (_) {}
+    }
+
+    function getPlugin() {
+      return (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.MiqatDailyReminder)
+        ? window.Capacitor.Plugins.MiqatDailyReminder
+        : null;
+    }
+
+    function getDailyStrings() {
+      const l = (typeof lang !== "undefined" && lang) ? lang : "ar";
+      const hh = String(state.hour).padStart(2, "0");
+      const mm = String(state.minute).padStart(2, "0");
+      const tStr = hh + ":" + mm;
+      if (l === "fr") {
+        return {
+          title: "Notification quotidienne (Verset & Dua)",
+          subOn: "Activée — notification téléphone chaque jour à " + tStr,
+          subOff: "Désactivée — aucune notification quotidienne",
+          chimeOn: "🎵 Sonnerie douce : Activée",
+          chimeOff: "🔇 Notification silencieuse",
+          testBtn: "Tester",
+          testToast: "Notification envoyée dans la barre du téléphone"
+        };
+      }
+      if (l === "en") {
+        return {
+          title: "Daily Verse & Dua Notification",
+          subOn: "Enabled — daily phone notification at " + tStr,
+          subOff: "Disabled — no daily notifications",
+          chimeOn: "🎵 Soft Chime: On",
+          chimeOff: "🔇 Silent Notification",
+          testBtn: "Test",
+          testToast: "Test notification sent to your phone"
+        };
+      }
+      return {
+        title: "إشعار آية ودعاء اليوم",
+        subOn: "مفعّل — يصلك يومياً في إشعارات الهاتف (" + tStr + ")",
+        subOff: "معطّل — لن تصلك إشعارات يومية",
+        chimeOn: "🎵 رنة خفيفة مميزة: مفعّلة",
+        chimeOff: "🔇 إشعار صامت (بدون رنة)",
+        testBtn: "تجربة الإشعار",
+        testToast: "تم إرسال إشعار تجريبي إلى إشعارات الهاتف"
+      };
+    }
+
+    function playWebSoftChimeFallback() {
+      try {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (!AC) return;
+        const ctx = new AC();
+        const freqs = [587.33, 880, 1174.66];
+        freqs.forEach((f, idx) => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = "sine";
+          osc.frequency.value = f;
+          const t0 = ctx.currentTime + idx * 0.18;
+          gain.gain.setValueAtTime(0.0001, t0);
+          gain.gain.exponentialRampToValueAtTime(0.14, t0 + 0.02);
+          gain.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.85);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(t0);
+          osc.stop(t0 + 0.9);
+        });
+      } catch (_) {}
+    }
+
+    function syncNativeSettings() {
+      saveLocal();
+      const plug = getPlugin();
+      if (plug && typeof plug.setSettings === "function") {
+        plug.setSettings({
+          enabled: state.enabled,
+          soundEnabled: state.soundEnabled,
+          hour: state.hour,
+          minute: state.minute,
+          lang: (typeof lang !== "undefined" && lang) ? lang : "ar"
+        }).catch(() => {});
+      }
+    }
+
+    function injectDailyNotifCss() {
+      if (document.getElementById("mqDailyNotifCss")) return;
+      const st = document.createElement("style");
+      st.id = "mqDailyNotifCss";
+      st.textContent = [
+        ".mq-daily-notif-card { margin: 8px 0 12px; padding: 11px 12px; border-radius: 15px; background: rgba(15, 138, 95, 0.14); border: 1.2px solid rgba(245, 200, 66, 0.45); display: flex; flex-direction: column; gap: 9px; box-shadow: 0 4px 14px rgba(0,0,0,0.16); }",
+        "body.theme-blue .mq-daily-notif-card { background: rgba(15, 138, 95, 0.09); border-color: rgba(15, 138, 95, 0.38); }",
+        ".mq-dn-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }",
+        ".mq-dn-info { display: flex; align-items: center; gap: 9px; min-width: 0; flex: 1; }",
+        ".mq-dn-ico { width: 34px; height: 34px; border-radius: 10px; background: rgba(245, 200, 66, 0.18); border: 1px solid rgba(245, 200, 66, 0.42); display: inline-flex; align-items: center; justify-content: center; font-size: 1.05rem; flex-shrink: 0; }",
+        ".mq-dn-txt { min-width: 0; flex: 1; display: flex; flex-direction: column; gap: 2px; }",
+        ".mq-dn-title { font-size: 0.86rem; font-weight: 800; color: var(--txt, #ffffff); line-height: 1.25; }",
+        ".mq-dn-sub { font-size: 0.72rem; font-weight: 500; color: var(--mut, #cbd5e1); line-height: 1.35; }",
+        ".mq-dn-switch { position: relative; display: inline-block; width: 46px; height: 26px; flex-shrink: 0; cursor: pointer; }",
+        ".mq-dn-switch input { opacity: 0; width: 0; height: 0; position: absolute; }",
+        ".mq-dn-slider { position: absolute; inset: 0; border-radius: 999px; background: rgba(148, 163, 184, 0.38); border: 1px solid rgba(255,255,255,0.2); transition: background 0.2s ease; }",
+        ".mq-dn-slider::before { content: ''; position: absolute; width: 20px; height: 20px; left: 2px; top: 2px; border-radius: 50%; background: #ffffff; box-shadow: 0 2px 5px rgba(0,0,0,0.3); transition: transform 0.2s ease; }",
+        ".mq-dn-switch input:checked + .mq-dn-slider { background: #10b981; border-color: #34d399; }",
+        ".mq-dn-switch input:checked + .mq-dn-slider::before { transform: translateX(20px); }",
+        ".mq-dn-actions { display: flex; align-items: center; gap: 7px; padding-top: 7px; border-top: 1px solid rgba(255,255,255,0.12); }",
+        "body.theme-blue .mq-dn-actions { border-top-color: rgba(15, 23, 42, 0.12); }",
+        ".mq-dn-actions.hidden { display: none; }",
+        ".mq-dn-pill { flex: 1; min-width: 0; border-radius: 10px; padding: 7px 9px; font-size: 0.74rem; font-weight: 700; cursor: pointer; border: 1px solid rgba(255,255,255,0.18); background: rgba(255,255,255,0.08); color: var(--txt, #ffffff); text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; transition: transform 0.12s ease, background 0.16s ease; }",
+        ".mq-dn-pill:active { transform: scale(0.96); }",
+        ".mq-dn-pill.active { background: rgba(245, 200, 66, 0.22); border-color: rgba(245, 200, 66, 0.6); color: #fde68a; }",
+        "body.theme-blue .mq-dn-pill { background: rgba(15, 23, 42, 0.06); border-color: rgba(15, 23, 42, 0.18); color: #0f172a; }",
+        "body.theme-blue .mq-dn-pill.active { background: rgba(15, 138, 95, 0.14); border-color: #0f8a5f; color: #065f46; }",
+        ".mq-dn-pill.test { flex: 0 0 auto; padding: 7px 11px; background: rgba(16, 185, 129, 0.22); border-color: rgba(52, 211, 153, 0.55); color: #ecfdf5; }",
+        "body.theme-blue .mq-dn-pill.test { background: #0f8a5f; border-color: #0f8a5f; color: #ffffff; }"
+      ].join(" ");
+      document.head.appendChild(st);
+    }
+
+    function updateDailyNotifBarUI() {
+      const card = document.getElementById("mqDailyNotifTopBar");
+      if (!card) return;
+      const s = getDailyStrings();
+      const titleEl = card.querySelector(".mq-dn-title");
+      const subEl = card.querySelector(".mq-dn-sub");
+      const chk = card.querySelector("#mqDailyNotifToggle");
+      const acts = card.querySelector(".mq-dn-actions");
+      const chimeBtn = card.querySelector("#mqDailyChimeToggle");
+      const testBtn = card.querySelector("#mqDailyTestNotifBtn");
+      if (titleEl) titleEl.textContent = s.title;
+      if (subEl) subEl.textContent = state.enabled ? s.subOn : s.subOff;
+      if (chk) chk.checked = Boolean(state.enabled);
+      if (acts) acts.classList.toggle("hidden", !state.enabled);
+      if (chimeBtn) {
+        chimeBtn.textContent = state.soundEnabled ? s.chimeOn : s.chimeOff;
+        chimeBtn.classList.toggle("active", Boolean(state.soundEnabled));
+      }
+      if (testBtn) testBtn.textContent = s.testBtn;
+    }
+
+    function buildDailyNotifCard() {
+      const card = document.createElement("div");
+      card.id = "mqDailyNotifTopBar";
+      card.className = "mq-daily-notif-card";
+      card.innerHTML =
+        '<div class="mq-dn-top">' +
+          '<div class="mq-dn-info">' +
+            '<span class="mq-dn-ico">🔔</span>' +
+            '<div class="mq-dn-txt">' +
+              '<span class="mq-dn-title"></span>' +
+              '<span class="mq-dn-sub"></span>' +
+            '</div>' +
+          '</div>' +
+          '<label class="mq-dn-switch">' +
+            '<input type="checkbox" id="mqDailyNotifToggle" />' +
+            '<span class="mq-dn-slider"></span>' +
+          '</label>' +
+        '</div>' +
+        '<div class="mq-dn-actions">' +
+          '<button type="button" class="mq-dn-pill" id="mqDailyChimeToggle"></button>' +
+          '<button type="button" class="mq-dn-pill test" id="mqDailyTestNotifBtn"></button>' +
+        '</div>';
+
+      const chk = card.querySelector("#mqDailyNotifToggle");
+      chk.addEventListener("change", () => {
+        state.enabled = Boolean(chk.checked);
+        updateDailyNotifBarUI();
+        syncNativeSettings();
+      });
+
+      const chimeBtn = card.querySelector("#mqDailyChimeToggle");
+      chimeBtn.addEventListener("click", (ev) => {
+        ev.stopPropagation();
+        state.soundEnabled = !state.soundEnabled;
+        updateDailyNotifBarUI();
+        syncNativeSettings();
+        if (state.soundEnabled) {
+          const plug = getPlugin();
+          if (plug && typeof plug.previewChime === "function") {
+            plug.previewChime().catch(() => {});
+          } else {
+            playWebSoftChimeFallback();
+          }
+        }
+      });
+
+      const testBtn = card.querySelector("#mqDailyTestNotifBtn");
+      testBtn.addEventListener("click", (ev) => {
+        ev.stopPropagation();
+        syncVisibleDailyContent();
+        const plug = getPlugin();
+        if (plug && typeof plug.sendTestNotification === "function") {
+          plug.sendTestNotification().catch(() => {});
+        } else if (state.soundEnabled) {
+          playWebSoftChimeFallback();
+        }
+      });
+
+      return card;
+    }
+
+    function findDailyVersePageTarget() {
+      const knownIds = [
+        "dailyBellModal", "dailyVerseModal", "dailyDuaModal", "dailyModal",
+        "pageDaily", "dailyPage", "dailySheet", "dailyDrawer",
+        "dailyInboxModal", "dailyOverlay", "dailyFeedModal", "bellModal",
+        "dailyNotifModal", "dailyRemindersModal", "homeDailyModal"
+      ];
+      for (let i = 0; i < knownIds.length; i++) {
+        const el = document.getElementById(knownIds[i]);
+        if (el) {
+          const panel = el.querySelector(".modal-panel, .q-sheet, .sheet-panel, .drawer-panel, .modal-box, .daily-panel, .panel") || el;
+          return panel;
+        }
+      }
+
+      const headings = document.querySelectorAll("h1, h2, h3, .modal-title, .q-sheet-title, .drawer-title, .page-title, [class*='title' i], [class*='head' i]");
+      for (let i = 0; i < headings.length; i++) {
+        const h = headings[i];
+        if (!h || h.closest("#mqDailyNotifTopBar") || h.closest("#homeDailyCard")) continue;
+        const txt = String(h.textContent || "").trim();
+        const isDailyHdr =
+          txt.indexOf("آية ودعاء اليوم") !== -1 ||
+          txt.indexOf("آية و دعاء اليوم") !== -1 ||
+          txt.indexOf("اية ودعاء اليوم") !== -1 ||
+          txt.indexOf("آيات وأدعية اليوم") !== -1 ||
+          txt.toLowerCase().indexOf("verset et invocation") !== -1 ||
+          txt.toLowerCase().indexOf("daily verse") !== -1;
+        if (!isDailyHdr) continue;
+
+        const container = h.closest(".modal-panel, .q-sheet, .modal-box, .sheet-panel, .page, section, [class*='modal' i], [class*='page' i], [class*='sheet' i], [class*='drawer' i], [id*='daily' i], [id*='bell' i]");
+        if (container && container.tagName !== "BODY" && container.tagName !== "HTML") {
+          return container;
+        }
+      }
+      return null;
+    }
+
+    function syncVisibleDailyContent() {
+      const plug = getPlugin();
+      if (!plug || typeof plug.syncTodayContent !== "function") return;
+      try {
+        const target = findDailyVersePageTarget() || document.getElementById("homeDailyCard");
+        if (!target) return;
+        const verseEl = target.querySelector("[class*='verse' i], [class*='ayah' i], [id*='verse' i], [id*='ayah' i]");
+        const duaEl = target.querySelector("[class*='dua' i], [class*='suppl' i], [id*='dua' i]");
+        const refEl = target.querySelector("[class*='ref' i], [class*='surah' i], [id*='ref' i]");
+        const vTxt = verseEl ? String(verseEl.textContent || "").trim() : "";
+        const dTxt = duaEl ? String(duaEl.textContent || "").trim() : "";
+        const rTxt = refEl ? String(refEl.textContent || "").trim() : "";
+        if (vTxt || dTxt) {
+          plug.syncTodayContent({
+            verse: vTxt,
+            ref: rTxt,
+            dua: dTxt,
+            lang: (typeof lang !== "undefined" && lang) ? lang : "ar"
+          }).catch(() => {});
+        }
+      } catch (_) {}
+    }
+
+    function mountDailyNotifBarIfReady() {
+      const container = findDailyVersePageTarget();
+      if (!container) return;
+
+      let card = document.getElementById("mqDailyNotifTopBar");
+      if (card && card.parentNode === container) {
+        updateDailyNotifBarUI();
+        return;
+      }
+      if (!card) {
+        card = buildDailyNotifCard();
+      }
+
+      const firstChild = container.firstElementChild;
+      const isHeaderBar = Boolean(
+        firstChild &&
+        firstChild.id !== "mqDailyNotifTopBar" &&
+        (
+          firstChild.tagName === "HEADER" ||
+          /head|top|title|bar/i.test(String(firstChild.className || "") + " " + String(firstChild.id || "")) ||
+          firstChild.querySelector("h1, h2, h3, .modal-title, .q-sheet-title, [class*='close' i]")
+        )
+      );
+
+      if (isHeaderBar && firstChild.nextSibling) {
+        container.insertBefore(card, firstChild.nextSibling);
+      } else if (isHeaderBar) {
+        container.appendChild(card);
+      } else {
+        container.insertBefore(card, container.firstChild);
+      }
+
+      updateDailyNotifBarUI();
+      syncVisibleDailyContent();
+    }
+
+    window.__miqatOpenDailyReminderPage = function () {
+      try {
+        const bellBtn = document.querySelector(
+          "#dailyBellBtn, #bellBtn, #dailyNotifBtn, #homeBellBtn, [id*='dailyBell' i], [id*='bell' i][class*='btn' i], button[aria-label*='آية'], button[aria-label*='دعاء'], button[aria-label*='Daily'], button[aria-label*='Verset']"
+        );
+        if (bellBtn) {
+          bellBtn.click();
+          setTimeout(mountDailyNotifBarIfReady, 120);
+        }
+      } catch (_) {}
+    };
+
+    injectDailyNotifCss();
+
+    const plug = getPlugin();
+    if (plug && typeof plug.getSettings === "function") {
+      plug.getSettings().then((res) => {
+        if (res && typeof res.enabled === "boolean") state.enabled = res.enabled;
+        if (res && typeof res.soundEnabled === "boolean") state.soundEnabled = res.soundEnabled;
+        if (res && typeof res.hour === "number") state.hour = res.hour;
+        if (res && typeof res.minute === "number") state.minute = res.minute;
+        saveLocal();
+        updateDailyNotifBarUI();
+        syncNativeSettings();
+      }).catch(() => {
+        syncNativeSettings();
+      });
+    }
+
+    mountDailyNotifBarIfReady();
+    setTimeout(mountDailyNotifBarIfReady, 600);
+    setTimeout(syncVisibleDailyContent, 1400);
+
+    let mountDebounce = null;
+    try {
+      const obs = new MutationObserver(() => {
+        clearTimeout(mountDebounce);
+        mountDebounce = setTimeout(mountDailyNotifBarIfReady, 90);
+      });
+      if (document.body) {
+        obs.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["class", "style"] });
+      }
+    } catch (_) {}
+
+    const origApplyLangDaily = window.applyLanguageUI;
+    if (typeof origApplyLangDaily === "function") {
+      window.applyLanguageUI = function () {
+        const r = origApplyLangDaily.apply(this, arguments);
+        updateDailyNotifBarUI();
+        syncNativeSettings();
+        return r;
+      };
+    }
+  }
+
   function initMiqatV3() {
     initPrayerOffsetsFeature();
     initQuranRecitersAndNoDownload();
     initSafeAdBannerControl();
     initQuranEnhancementsAndBookmark();
+    initDailyReminderNotifFeature();
     renderAudioCreditsSection();
     if (!window.MiqatNative) return;
     const M = window.MiqatNative;
@@ -6270,6 +7550,7 @@ if (fs.existsSync(WEB_DIR)) {
         const dateText = hijriEl ? hijriEl.textContent.trim() : "";
         const widgetPayload = {
           fajr: clean("Fajr"),
+          sunrise: clean("Sunrise"),
           dhuhr: clean("Dhuhr"),
           asr: clean("Asr"),
           maghrib: clean("Maghrib"),
