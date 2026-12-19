@@ -1906,13 +1906,21 @@ import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.text.InputType;
+import android.text.SpannableString;
+import android.text.Spanned;
+import android.text.style.ForegroundColorSpan;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.ViewOutlineProvider;
+import android.view.animation.AccelerateDecelerateInterpolator;
 import android.widget.Button;
 import android.widget.EditText;
+import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
@@ -1930,6 +1938,8 @@ public class MiqatWidgetConfigActivity extends Activity {
     private int previewMode = 0;
     private int proBadgeTapCount = 0;
     private long lastProTapAt = 0L;
+    private final Handler shimmerHandler = new Handler(Looper.getMainLooper());
+    private Runnable shimmerRunnable = null;
 
     private LinearLayout previewCard;
     private LinearLayout previewModeRow;
@@ -2139,67 +2149,187 @@ public class MiqatWidgetConfigActivity extends Activity {
         topBar.addView(closeBtn, closeLp);
         root.addView(topBar);
 
-        // بطاقة توضيحية لحالة الفترتين التجريبيتين / PRO
+        // بطاقة PRO الاحترافية: رمادي معدني داكن + إطار ذهبي + نص أبيض بسطرين + بريق يمر من اليمين إلى اليسار كل 3 ثوانٍ
         int remDays = MiqatAdaptiveWidgetProvider.getRemainingTrialDays(this);
         int totalDays = MiqatAdaptiveWidgetProvider.getTrialDaysTotal(this);
         int remStage2 = MiqatAdaptiveWidgetProvider.getRemainingStage2Days(this);
         int totalStage2 = MiqatAdaptiveWidgetProvider.getStage2DaysTotal(this);
         boolean isSub = MiqatAdaptiveWidgetProvider.isProSubscriber(this);
         boolean fullLockCfg = MiqatAdaptiveWidgetProvider.isFullLockEnabled(this);
-        String statusMsg;
+
+        String noticeHeadline;
+        String noticeSubtitle;
+        String highlightDuration = "";
         if (isSub) {
-            statusMsg = tr(
-                    "👑 اشتراك PRO مفعّل — جميع الألوان وسُمك الخط والعداد المباشر مفتوحة بالكامل.",
-                    "👑 Abonnement PRO actif — tous les thèmes, polices et le compte à rebours sont débloqués.",
-                    "👑 PRO Active — all 12 themes, fonts, and live countdown are unlocked."
+            noticeHeadline = tr(
+                    "👑 اشتراك PRO مفعّل بالكامل",
+                    "👑 Abonnement PRO actif",
+                    "👑 PRO Subscription Active"
+            );
+            noticeSubtitle = tr(
+                    "جميع الألوان الـ 12 وسُمك الخط والعداد المباشر مفتوحة لك.",
+                    "Tous les 12 thèmes, polices et le compte à rebours sont débloqués.",
+                    "All 12 themes, font weights, and live countdown are unlocked."
             );
         } else if (lockStage == 2) {
-            statusMsg = tr(
-                    "🔒 انتهت الفترتان التجريبيتان لـ PRO. تم قفل جميع المواقيت مع إبقاء خانة الصلاة القادمة ملونة. يمكنك معاينة جميع الألوان أدناه والترقية إلى PRO لفتح الويجت بالكامل.",
-                    "🔒 Les deux essais PRO sont terminés. Toutes les heures sont floutées avec la case prochaine prière colorée. Passez à PRO pour tout débloquer.",
-                    "🔒 Both PRO trials ended. All times are blurred while keeping the next prayer box colored. Preview themes below and upgrade to PRO."
+            noticeHeadline = tr(
+                    "🔒 انتهت الفترتان التجريبيتان — الترقية إلى PRO",
+                    "🔒 Essais PRO terminés — Passez à PRO",
+                    "🔒 PRO Trials Ended — Upgrade to PRO"
+            );
+            noticeSubtitle = tr(
+                    "المواقيت مضبّبة مع إبقاء خانة الصلاة القادمة ملونة — عاين ألوان PRO أدناه.",
+                    "Heures floutées avec la case suivante colorée — prévisualisez PRO ci-dessous.",
+                    "Times blurred with colored next box — preview PRO themes below."
             );
         } else if (lockStage == 1) {
             if (fullLockCfg && remStage2 > 0) {
-                statusMsg = tr(
-                        "🔒 انتهت الفترة الأولى لـ PRO. توقيت الصلاة القادمة متاح مؤقتاً لمدة " + remStage2 + " يوماً من أصل " + totalStage2 + " يوماً قبل قفل جميع التوقيتات. يمكنك معاينة ألوان PRO أدناه.",
-                        "🔒 1er essai PRO terminé. L'heure de la prochaine prière reste visible encore " + remStage2 + " jours sur " + totalStage2 + ". Prévisualisez les thèmes PRO ci-dessous.",
-                        "🔒 1st PRO trial ended. Next prayer time stays visible for " + remStage2 + " more days (of " + totalStage2 + "). Preview PRO themes below."
+                highlightDuration = tr(remStage2 + " يوماً", remStage2 + " jours", remStage2 + " days");
+                noticeHeadline = tr(
+                        "🔒 انتهت التجربة الأولى — باقي " + remStage2 + " يوماً للصلاة القادمة",
+                        "🔒 1er essai terminé — " + remStage2 + " jours restants",
+                        "🔒 1st Trial Ended — " + remStage2 + " days left"
+                );
+                noticeSubtitle = tr(
+                        "من أصل " + totalStage2 + " يوماً قبل قفل التوقيتات — عاين ألوان PRO أدناه.",
+                        "Sur " + totalStage2 + " jours avant verrouillage — prévisualisez PRO ci-dessous.",
+                        "Of " + totalStage2 + " days before full lock — preview PRO themes below."
                 );
             } else {
-                statusMsg = tr(
-                        "🔒 انتهت الفترة التجريبية لـ PRO. يعمل الويجت حالياً بالوضع المجاني الرمادي (الصلاة القادمة واضحة وبقية الأوقات مضبّبة). يمكنك معاينة جميع الألوان والترقية إلى PRO.",
-                        "🔒 Essai PRO terminé. Mode gratuit gris actif (prochaine prière visible, reste flouté). Prévisualisez tous les thèmes et passez à PRO.",
-                        "🔒 PRO trial ended. Free gray mode active (next prayer clear, rest blurred). Preview all themes below and upgrade to PRO."
+                noticeHeadline = tr(
+                        "🔒 انتهت تجربة PRO — الوضع المجاني مفعّل",
+                        "🔒 Essai PRO terminé — Mode gratuit actif",
+                        "🔒 PRO Trial Ended — Free Mode Active"
+                );
+                noticeSubtitle = tr(
+                        "الصلاة القادمة واضحة وبقية الأوقات مضبّبة — عاين ألوان PRO أدناه.",
+                        "Prochaine prière visible, reste flouté — prévisualisez PRO ci-dessous.",
+                        "Next prayer clear, rest blurred — preview PRO themes below."
                 );
             }
         } else if (MiqatAdaptiveWidgetProvider.isProLockEnabled(this)) {
-            statusMsg = tr(
-                    "✨ ميزات PRO — مجانية خلال الفترة التجريبية (باقي " + remDays + " يوماً من أصل " + totalDays + " يوماً). اسحب حواف الويجت لتشكيله تلقائياً.",
-                    "✨ Fonctions PRO — gratuites pendant l'essai (" + remDays + " jours restants sur " + totalDays + "). Redimensionnez le widget librement.",
-                    "✨ PRO Features — free during trial (" + remDays + " of " + totalDays + " days left). Resize the widget freely."
+            highlightDuration = tr(remDays + " يوماً", remDays + " jours", remDays + " days");
+            noticeHeadline = tr(
+                    "✨ ميزات PRO — باقي " + remDays + " يوماً من التجربة المجانية",
+                    "✨ Fonctions PRO — " + remDays + " jours d'essai restants",
+                    "✨ PRO Features — " + remDays + " free trial days left"
+            );
+            noticeSubtitle = tr(
+                    "اسحب حواف الويجت على الشاشة الرئيسية لتغيير شكله تلقائياً.",
+                    "Redimensionnez librement le widget sur votre écran d'accueil.",
+                    "Resize the widget on your home screen to adapt automatically."
             );
         } else {
-            statusMsg = tr(
-                    "✨ الويجت الذكي ميزة PRO متاحة الآن مجاناً خلال الفترة التجريبية (" + totalDays + " يوماً). اسحب حوافه على الشاشة الرئيسية ليتحول تلقائياً بين العمودي والمربع والمستطيل والأفقي.",
-                    "✨ Le widget intelligent est une fonction PRO offerte pendant la période d'essai (" + totalDays + " jours). Redimensionnez-le librement sur l'écran d'accueil.",
-                    "✨ Smart Widget is a PRO feature free during the trial period (" + totalDays + " days). Resize it freely on your home screen."
+            highlightDuration = tr(totalDays + " يوماً", totalDays + " jours", totalDays + " days");
+            noticeHeadline = tr(
+                    "✨ ويجت PRO الذكي — مجاني لمدة " + totalDays + " يوماً",
+                    "✨ Widget PRO — Gratuit pendant " + totalDays + " jours",
+                    "✨ Smart PRO Widget — Free for " + totalDays + " days"
+            );
+            noticeSubtitle = tr(
+                    "اسحب حوافه على الشاشة الرئيسية لتغيير شكله ولونه تلقائياً.",
+                    "Redimensionnez-le librement sur l'écran d'accueil.",
+                    "Resize it freely on your home screen to change layout."
             );
         }
 
-        TextView smartNotice = new TextView(this);
-        smartNotice.setText(statusMsg);
-        smartNotice.setTextColor(freeLocked ? Color.parseColor("#FED7AA") : Color.parseColor("#FDE68A"));
-        smartNotice.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.8f);
-        smartNotice.setLineSpacing(dp(2), 1.15f);
-        smartNotice.setPadding(dp(11), dp(9), dp(11), dp(9));
-        GradientDrawable noticeBg = new GradientDrawable();
-        noticeBg.setColor(freeLocked ? Color.parseColor("#28EA580C") : Color.parseColor("#1EF9D977"));
-        noticeBg.setCornerRadius(dp(12));
-        smartNotice.setBackground(noticeBg);
-        LinearLayout.LayoutParams noticeLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        FrameLayout noticeCard = new FrameLayout(this);
+        GradientDrawable noticeBg = new GradientDrawable(
+                GradientDrawable.Orientation.TL_BR,
+                new int[] {
+                    Color.parseColor("#FF334155"),
+                    Color.parseColor("#FF243040"),
+                    Color.parseColor("#FF18222F")
+                }
+        );
+        noticeBg.setCornerRadius(dp(14));
+        noticeBg.setStroke(dp(1), freeLocked ? Color.parseColor("#FFF59E0B") : Color.parseColor("#FFD4A024"));
+        noticeCard.setBackground(noticeBg);
+        noticeCard.setClipChildren(true);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+            noticeCard.setOutlineProvider(ViewOutlineProvider.BACKGROUND);
+            noticeCard.setClipToOutline(true);
+        }
+
+        LinearLayout noticeContent = new LinearLayout(this);
+        noticeContent.setOrientation(LinearLayout.VERTICAL);
+        noticeContent.setPadding(dp(12), dp(9), dp(12), dp(9));
+
+        TextView noticeTitleTv = new TextView(this);
+        noticeTitleTv.setText(highlightGoldTokens(noticeHeadline, "PRO", highlightDuration));
+        noticeTitleTv.setTextColor(Color.WHITE);
+        noticeTitleTv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.6f);
+        noticeTitleTv.setTypeface(null, Typeface.BOLD);
+        noticeTitleTv.setLineSpacing(dp(1), 1.12f);
+        noticeContent.addView(noticeTitleTv, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
+        TextView noticeSubTv = new TextView(this);
+        noticeSubTv.setText(highlightGoldTokens(noticeSubtitle, "PRO"));
+        noticeSubTv.setTextColor(Color.parseColor("#DCE5F0"));
+        noticeSubTv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.2f);
+        noticeSubTv.setLineSpacing(dp(1), 1.15f);
+        LinearLayout.LayoutParams subLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        subLp.topMargin = dp(3);
+        noticeContent.addView(noticeSubTv, subLp);
+
+        noticeCard.addView(noticeContent, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
+        // طبقة البريق المائل (يمر بنعومة من اليمين إلى اليسار كل 3 ثوانٍ)
+        final View shimmerOverlay = new View(this);
+        GradientDrawable shimmerBg = new GradientDrawable(
+                GradientDrawable.Orientation.LEFT_RIGHT,
+                new int[] {
+                    0x00FFFFFF,
+                    0x24FDE68A,
+                    0x46FFFFFF,
+                    0x24FDE68A,
+                    0x00FFFFFF
+                }
+        );
+        shimmerOverlay.setBackground(shimmerBg);
+        shimmerOverlay.setRotation(18f);
+        shimmerOverlay.setVisibility(View.INVISIBLE);
+        noticeCard.addView(shimmerOverlay, new FrameLayout.LayoutParams(
+                dp(88), dp(110), Gravity.LEFT | Gravity.CENTER_VERTICAL));
+
+        noticeCard.post(() -> {
+            final int cardW = noticeCard.getWidth();
+            final int cardH = noticeCard.getHeight();
+            if (cardW <= 0 || cardH <= 0) return;
+            final int shimmerW = Math.max(dp(84), cardW / 3);
+            FrameLayout.LayoutParams sLp = new FrameLayout.LayoutParams(
+                    shimmerW, cardH + dp(46), Gravity.LEFT | Gravity.CENTER_VERTICAL);
+            shimmerOverlay.setLayoutParams(sLp);
+            final float startX = cardW + shimmerW * 0.45f;
+            final float endX = -shimmerW * 1.45f;
+
+            shimmerRunnable = new Runnable() {
+                @Override
+                public void run() {
+                    if (isFinishing() || (Build.VERSION.SDK_INT >= Build.VERSION_CODES.JELLY_BEAN_MR1 && isDestroyed())) {
+                        return;
+                    }
+                    shimmerOverlay.setVisibility(View.VISIBLE);
+                    shimmerOverlay.animate().cancel();
+                    shimmerOverlay.setTranslationX(startX);
+                    shimmerOverlay.animate()
+                            .translationX(endX)
+                            .setDuration(920L)
+                            .setInterpolator(new AccelerateDecelerateInterpolator())
+                            .start();
+                    shimmerHandler.postDelayed(this, 3000L);
+                }
+            };
+            shimmerHandler.postDelayed(shimmerRunnable, 450L);
+        });
+
+        LinearLayout.LayoutParams noticeLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         noticeLp.bottomMargin = dp(12);
-        root.addView(smartNotice, noticeLp);
+        root.addView(noticeCard, noticeLp);
 
         // أزرار معاينة سريعة داخل الإعدادات (عمودي PRO / أفقي PRO / معاينة المجاني المضبّب)
         root.addView(makeSectionHeader(tr("معاينة حيّة للويجت", "Aperçu en direct", "Live Preview"), false));
@@ -2293,6 +2423,26 @@ public class MiqatWidgetConfigActivity extends Activity {
         setContentView(scroll);
         rebuildChips();
         refreshPreview();
+    }
+
+    @Override
+    protected void onDestroy() {
+        shimmerHandler.removeCallbacksAndMessages(null);
+        super.onDestroy();
+    }
+
+    private CharSequence highlightGoldTokens(String fullText, String... tokens) {
+        SpannableString ss = new SpannableString(fullText);
+        int goldColor = Color.parseColor("#FDE047");
+        for (String tok : tokens) {
+            if (tok == null || tok.isEmpty()) continue;
+            int idx = fullText.indexOf(tok);
+            while (idx >= 0) {
+                ss.setSpan(new ForegroundColorSpan(goldColor), idx, idx + tok.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                idx = fullText.indexOf(tok, idx + tok.length());
+            }
+        }
+        return ss;
     }
 
     private TextView makeProBadge(String txt) {
@@ -4567,10 +4717,10 @@ public class MiqatQuranPlayerPlugin extends Plugin {
   "utf8"
 );
 
-// ---------- 2c) إشعار آية ودعاء اليوم (مفعّل افتراضياً + رنة خفيفة مميزة اختيارية) ----------
-console.log("==> [2c/6] توليد إشعار آية ودعاء اليوم والرنة الخفيفة المميزة (MiqatDailyReminder)...");
+// ---------- 2c) إشعار آية ودعاء اليوم (افتراضياً الساعة 20:30 + رنة الهاتف الافتراضية + تعديل الوقت والرنة) ----------
+console.log("==> [2c/6] توليد إشعار آية ودعاء اليوم (20:30 + رنة الهاتف الافتراضية + تعديل الوقت والرنة)...");
 (function installDailyVerseDuaNotification() {
-  // 1) توليد ملف رنة خفيفة مميزة وهادئة (miqat_daily_chime.wav) داخل res/raw
+  // 1) توليد ملف رنة ميقات الخفيفة المميزة (miqat_daily_chime.wav) كخيار إضافي داخل قائمة الرنات
   const chimePath = path.join(rawDir, "miqat_daily_chime.wav");
   (function generateGentleChimeWav(outPath) {
     const sampleRate = 22050;
@@ -4591,7 +4741,6 @@ console.log("==> [2c/6] توليد إشعار آية ودعاء اليوم وا�
     buf.write("data", 36);
     buf.writeUInt32LE(totalSamples * 2, 40);
 
-    // نغمة جرس كريستالي دافئ وخفيف (ثلاث نغمات متناغمة صاعدة بصدى لطيف)
     const notes = [
       { freq: 587.33, start: 0.00, amp: 0.24, decay: 3.1 },
       { freq: 880.00, start: 0.20, amp: 0.26, decay: 2.7 },
@@ -4621,7 +4770,7 @@ console.log("==> [2c/6] توليد إشعار آية ودعاء اليوم وا�
     fs.writeFileSync(outPath, buf);
   })(chimePath);
 
-  // 2) مستقبل وجدولة إشعار آية ودعاء اليوم في الخلفية (MiqatDailyReminderReceiver.java)
+  // 2) مستقبل وجدولة إشعار آية ودعاء اليوم في الخلفية (الساعة 20:30 افتراضياً + رنة الهاتف الافتراضية)
   fs.writeFileSync(
     path.join(JAVA_PKG_DIR, "MiqatDailyReminderReceiver.java"),
     `package com.miqat.app;
@@ -4640,18 +4789,21 @@ import android.content.pm.PackageManager;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.media.AudioAttributes;
+import android.media.RingtoneManager;
 import android.net.Uri;
 import android.os.Build;
 import androidx.core.app.NotificationCompat;
 import androidx.core.content.ContextCompat;
 import java.util.Calendar;
+import java.util.List;
 import java.util.Locale;
 
 public class MiqatDailyReminderReceiver extends BroadcastReceiver {
-    public static final String PREFS_DAILY = "miqat_daily_reminder_prefs";
+    public static final String PREFS_DAILY = "miqat_daily_reminder_prefs_v2";
     public static final String ACTION_SHOW_DAILY = "com.miqat.app.ACTION_DAILY_VERSE_DUA";
-    public static final String CHANNEL_CHIME = "miqat_daily_verse_chime_v1";
-    public static final String CHANNEL_SILENT = "miqat_daily_verse_silent_v1";
+    public static final String CHANNEL_PREFIX = "miqat_daily_v2_";
+    public static final int DEFAULT_HOUR = 20;
+    public static final int DEFAULT_MINUTE = 30;
     public static final int NOTIF_ID = 7420;
     private static final int ALARM_REQ_CODE = 7421;
 
@@ -4692,7 +4844,7 @@ public class MiqatDailyReminderReceiver extends BroadcastReceiver {
     };
 
     private static final String[] DAILY_DUAS = new String[] {
-        "اللهم إني أسألك علماً نافعاً ورزقاً طيباً وعملاً متقبلاً.",
+        "اللهم أزل همومنا وطمئن قلوبنا بذكرك وقربك ورضاك عنا.",
         "اللهم أعنّي على ذكرك وشكرك وحسن عبادتك.",
         "ربنا آتنا في الدنيا حسنة وفي الآخرة حسنة وقنا عذاب النار.",
         "اللهم اشرح لي صدري ويسّر لي أمري وبارك لي في يومي.",
@@ -4702,7 +4854,7 @@ public class MiqatDailyReminderReceiver extends BroadcastReceiver {
         "اللهم اهدني وسددني وبارك لي فيما رزقتني.",
         "ربّ اغفر لي ولوالديّ وللمؤمنين والمؤمنات يوم يقوم الحساب.",
         "اللهم إني أسألك العفو والعافية في الدنيا والآخرة.",
-        "اللهم اجعل القرآن ربيع قلوبنا ونور صدورنا وجلاء أحزاننا.",
+        "اللهم اجعل لنا في هذا اليوم نوراً في القلب، وراحةً في النفس، وتوفيقاً في العمل.",
         "اللهم إني أسألك الهدى والتقى والعفاف والغنى.",
         "حسبنا الله ونعم الوكيل، اللهم اكفنا ما أهمنا برحمتك.",
         "اللهم بارك لنا في أوقاتنا وأهلنا وأرزاقنا ووفقنا لما تحب وترضى.",
@@ -4727,16 +4879,25 @@ public class MiqatDailyReminderReceiver extends BroadcastReceiver {
         return ctx.getSharedPreferences(PREFS_DAILY, Context.MODE_PRIVATE).getBoolean("enabled", true);
     }
 
-    public static boolean isSoundEnabled(Context ctx) {
-        return ctx.getSharedPreferences(PREFS_DAILY, Context.MODE_PRIVATE).getBoolean("sound_enabled", true);
+    // أوضاع الصوت: "default" (رنة إشعار الهاتف الافتراضية - الافتراضي) | "custom" (رنة مختارة من الهاتف) | "chime" (رنة ميقات الخفيفة) | "silent" (صامت)
+    public static String getSoundMode(Context ctx) {
+        return ctx.getSharedPreferences(PREFS_DAILY, Context.MODE_PRIVATE).getString("sound_mode", "default");
+    }
+
+    public static String getSoundUriStr(Context ctx) {
+        return ctx.getSharedPreferences(PREFS_DAILY, Context.MODE_PRIVATE).getString("sound_uri", "");
+    }
+
+    public static String getSoundTitle(Context ctx) {
+        return ctx.getSharedPreferences(PREFS_DAILY, Context.MODE_PRIVATE).getString("sound_title", "");
     }
 
     public static int getHour(Context ctx) {
-        return ctx.getSharedPreferences(PREFS_DAILY, Context.MODE_PRIVATE).getInt("hour", 8);
+        return ctx.getSharedPreferences(PREFS_DAILY, Context.MODE_PRIVATE).getInt("hour", DEFAULT_HOUR);
     }
 
     public static int getMinute(Context ctx) {
-        return ctx.getSharedPreferences(PREFS_DAILY, Context.MODE_PRIVATE).getInt("minute", 30);
+        return ctx.getSharedPreferences(PREFS_DAILY, Context.MODE_PRIVATE).getInt("minute", DEFAULT_MINUTE);
     }
 
     public static String getLang(Context ctx) {
@@ -4757,10 +4918,8 @@ public class MiqatDailyReminderReceiver extends BroadcastReceiver {
             if (am == null) return;
 
             Calendar cal = Calendar.getInstance();
-            int h = getHour(ctx);
-            int m = getMinute(ctx);
-            cal.set(Calendar.HOUR_OF_DAY, h);
-            cal.set(Calendar.MINUTE, m);
+            cal.set(Calendar.HOUR_OF_DAY, getHour(ctx));
+            cal.set(Calendar.MINUTE, getMinute(ctx));
             cal.set(Calendar.SECOND, 0);
             cal.set(Calendar.MILLISECOND, 0);
             if (cal.getTimeInMillis() <= System.currentTimeMillis() + 15000L) {
@@ -4807,6 +4966,23 @@ public class MiqatDailyReminderReceiver extends BroadcastReceiver {
                 c.get(Calendar.YEAR), c.get(Calendar.MONTH) + 1, c.get(Calendar.DAY_OF_MONTH));
     }
 
+    public static Uri resolveNotificationSoundUri(Context ctx) {
+        String mode = getSoundMode(ctx);
+        if ("silent".equals(mode)) return null;
+        if ("chime".equals(mode)) {
+            int chimeId = ctx.getResources().getIdentifier("miqat_daily_chime", "raw", ctx.getPackageName());
+            if (chimeId != 0) {
+                return Uri.parse(ContentResolver.SCHEME_ANDROID_RESOURCE + "://" + ctx.getPackageName() + "/" + chimeId);
+            }
+        } else if ("custom".equals(mode)) {
+            String u = getSoundUriStr(ctx);
+            if (u != null && !u.isEmpty()) {
+                try { return Uri.parse(u); } catch (Exception ignored) {}
+            }
+        }
+        return RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION);
+    }
+
     public static void showDailyNotification(Context context, boolean isTest) {
         try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -4820,43 +4996,63 @@ public class MiqatDailyReminderReceiver extends BroadcastReceiver {
             if (nm == null) return;
 
             SharedPreferences sp = context.getSharedPreferences(PREFS_DAILY, Context.MODE_PRIVATE);
-            boolean soundOn = isSoundEnabled(context);
+            String mode = getSoundMode(context);
+            boolean isSilent = "silent".equals(mode);
+            Uri soundUri = resolveNotificationSoundUri(context);
             String lang = getLang(context);
 
-            Uri chimeUri = null;
-            int chimeId = context.getResources().getIdentifier("miqat_daily_chime", "raw", context.getPackageName());
-            if (chimeId != 0) {
-                chimeUri = Uri.parse(ContentResolver.SCHEME_ANDROID_RESOURCE + "://" + context.getPackageName() + "/" + chimeId);
+            String channelKey;
+            if (isSilent) {
+                channelKey = "silent";
+            } else if ("chime".equals(mode)) {
+                channelKey = "chime";
+            } else if ("custom".equals(mode) && soundUri != null) {
+                channelKey = "custom_" + Math.abs(soundUri.toString().hashCode());
+            } else {
+                channelKey = "default";
             }
+            String channelId = CHANNEL_PREFIX + channelKey;
 
-            String channelId = soundOn ? CHANNEL_CHIME : CHANNEL_SILENT;
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                if (soundOn) {
-                    NotificationChannel ch = new NotificationChannel(
-                            CHANNEL_CHIME,
-                            "آية ودعاء اليوم (برنة خفيفة)",
-                            NotificationManager.IMPORTANCE_DEFAULT
-                    );
-                    ch.setDescription("إشعار يومي لآية ودعاء اليوم برنة خفيفة مميزة");
-                    ch.enableVibration(true);
-                    ch.setVibrationPattern(new long[] { 0L, 120L });
-                    if (chimeUri != null) {
-                        AudioAttributes attrs = new AudioAttributes.Builder()
-                                .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-                                .setUsage(AudioAttributes.USAGE_NOTIFICATION)
-                                .build();
-                        ch.setSound(chimeUri, attrs);
+                // تنظيف القنوات القديمة عند تغيير الرنة حتى يعمل الصوت المختار بدقة على أندرويد 8+
+                try {
+                    List<NotificationChannel> existing = nm.getNotificationChannels();
+                    if (existing != null) {
+                        for (NotificationChannel oldCh : existing) {
+                            String oid = oldCh.getId();
+                            if (oid != null && oid.startsWith(CHANNEL_PREFIX) && !oid.equals(channelId)) {
+                                nm.deleteNotificationChannel(oid);
+                            }
+                        }
                     }
-                    nm.createNotificationChannel(ch);
-                } else {
+                } catch (Exception ignored) {}
+
+                if (isSilent) {
                     NotificationChannel ch = new NotificationChannel(
-                            CHANNEL_SILENT,
+                            channelId,
                             "آية ودعاء اليوم (صامت)",
                             NotificationManager.IMPORTANCE_LOW
                     );
                     ch.setDescription("إشعار يومي صامت لآية ودعاء اليوم");
                     ch.enableVibration(false);
                     ch.setSound(null, null);
+                    nm.createNotificationChannel(ch);
+                } else {
+                    NotificationChannel ch = new NotificationChannel(
+                            channelId,
+                            "آية ودعاء اليوم — ميقات",
+                            NotificationManager.IMPORTANCE_DEFAULT
+                    );
+                    ch.setDescription("إشعار يومي لآية ودعاء اليوم");
+                    ch.enableVibration(true);
+                    ch.setVibrationPattern(new long[] { 0L, 120L });
+                    if (soundUri != null) {
+                        AudioAttributes attrs = new AudioAttributes.Builder()
+                                .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                                .setUsage(AudioAttributes.USAGE_NOTIFICATION)
+                                .build();
+                        ch.setSound(soundUri, attrs);
+                    }
                     nm.createNotificationChannel(ch);
                 }
             }
@@ -4915,12 +5111,12 @@ public class MiqatDailyReminderReceiver extends BroadcastReceiver {
                     .setAutoCancel(true)
                     .setContentIntent(openPi)
                     .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
-                    .setPriority(soundOn ? NotificationCompat.PRIORITY_DEFAULT : NotificationCompat.PRIORITY_LOW);
+                    .setPriority(isSilent ? NotificationCompat.PRIORITY_LOW : NotificationCompat.PRIORITY_DEFAULT);
 
             if (largeIcon != null) nb.setLargeIcon(largeIcon);
-            if (soundOn && chimeUri != null && Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
-                nb.setSound(chimeUri);
-            } else if (!soundOn) {
+            if (!isSilent && soundUri != null && Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
+                nb.setSound(soundUri);
+            } else if (isSilent) {
                 nb.setSilent(true);
             }
 
@@ -4932,25 +5128,33 @@ public class MiqatDailyReminderReceiver extends BroadcastReceiver {
     "utf8"
   );
 
-  // 3) إضافة Capacitor لإدارة تفعيل/تعطيل إشعار آية ودعاء اليوم والرنة الخفيفة (MiqatDailyReminderPlugin.java)
+  // 3) إضافة Capacitor لإدارة إشعار آية ودعاء اليوم + اختيار الوقت (TimePickerDialog) + تعديل الرنة (Ringtone Picker)
   fs.writeFileSync(
     path.join(JAVA_PKG_DIR, "MiqatDailyReminderPlugin.java"),
     `package com.miqat.app;
 
 import android.Manifest;
 import android.app.Activity;
+import android.app.AlertDialog;
+import android.app.TimePickerDialog;
 import android.content.Context;
+import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.media.AudioAttributes;
 import android.media.MediaPlayer;
+import android.media.Ringtone;
+import android.media.RingtoneManager;
+import android.net.Uri;
 import android.os.Build;
+import androidx.activity.result.ActivityResult;
 import androidx.core.app.ActivityCompat;
 import androidx.core.content.ContextCompat;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
+import com.getcapacitor.annotation.ActivityCallback;
 import com.getcapacitor.annotation.CapacitorPlugin;
 
 @CapacitorPlugin(name = "MiqatDailyReminder")
@@ -4962,18 +5166,33 @@ public class MiqatDailyReminderPlugin extends Plugin {
         return ContextCompat.checkSelfPermission(ctx, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED;
     }
 
+    private JSObject buildSettingsObj(Context ctx) {
+        JSObject res = new JSObject();
+        res.put("enabled", MiqatDailyReminderReceiver.isEnabled(ctx));
+        res.put("soundMode", MiqatDailyReminderReceiver.getSoundMode(ctx));
+        res.put("soundUri", MiqatDailyReminderReceiver.getSoundUriStr(ctx));
+        res.put("soundTitle", MiqatDailyReminderReceiver.getSoundTitle(ctx));
+        res.put("hour", MiqatDailyReminderReceiver.getHour(ctx));
+        res.put("minute", MiqatDailyReminderReceiver.getMinute(ctx));
+        res.put("hasPermission", hasNotifPermission(ctx));
+        return res;
+    }
+
+    private String tr(Context ctx, String ar, String fr, String en) {
+        String lg = MiqatDailyReminderReceiver.getLang(ctx);
+        if ("fr".equals(lg)) return fr;
+        if ("en".equals(lg)) return en;
+        return ar;
+    }
+
     @PluginMethod
     public void getSettings(PluginCall call) {
         Context ctx = getContext();
-        JSObject res = new JSObject();
         if (ctx != null) {
-            res.put("enabled", MiqatDailyReminderReceiver.isEnabled(ctx));
-            res.put("soundEnabled", MiqatDailyReminderReceiver.isSoundEnabled(ctx));
-            res.put("hour", MiqatDailyReminderReceiver.getHour(ctx));
-            res.put("minute", MiqatDailyReminderReceiver.getMinute(ctx));
-            res.put("hasPermission", hasNotifPermission(ctx));
+            call.resolve(buildSettingsObj(ctx));
+            return;
         }
-        call.resolve(res);
+        call.resolve();
     }
 
     @PluginMethod
@@ -4985,9 +5204,15 @@ public class MiqatDailyReminderPlugin extends Plugin {
             boolean enabled = call.hasOption("enabled")
                     ? Boolean.TRUE.equals(call.getBoolean("enabled", true))
                     : MiqatDailyReminderReceiver.isEnabled(ctx);
-            boolean soundEnabled = call.hasOption("soundEnabled")
-                    ? Boolean.TRUE.equals(call.getBoolean("soundEnabled", true))
-                    : MiqatDailyReminderReceiver.isSoundEnabled(ctx);
+            String soundMode = call.hasOption("soundMode")
+                    ? call.getString("soundMode", MiqatDailyReminderReceiver.getSoundMode(ctx))
+                    : MiqatDailyReminderReceiver.getSoundMode(ctx);
+            String soundUri = call.hasOption("soundUri")
+                    ? call.getString("soundUri", MiqatDailyReminderReceiver.getSoundUriStr(ctx))
+                    : MiqatDailyReminderReceiver.getSoundUriStr(ctx);
+            String soundTitle = call.hasOption("soundTitle")
+                    ? call.getString("soundTitle", MiqatDailyReminderReceiver.getSoundTitle(ctx))
+                    : MiqatDailyReminderReceiver.getSoundTitle(ctx);
             int hour = call.hasOption("hour")
                     ? Math.max(0, Math.min(23, call.getInt("hour", MiqatDailyReminderReceiver.getHour(ctx))))
                     : MiqatDailyReminderReceiver.getHour(ctx);
@@ -4997,7 +5222,9 @@ public class MiqatDailyReminderPlugin extends Plugin {
             String lang = call.getString("lang", MiqatDailyReminderReceiver.getLang(ctx));
 
             ed.putBoolean("enabled", enabled)
-              .putBoolean("sound_enabled", soundEnabled)
+              .putString("sound_mode", soundMode != null ? soundMode : "default")
+              .putString("sound_uri", soundUri != null ? soundUri : "")
+              .putString("sound_title", soundTitle != null ? soundTitle : "")
               .putInt("hour", hour)
               .putInt("minute", minute)
               .putString("lang", lang != null ? lang : "ar")
@@ -5015,16 +5242,226 @@ public class MiqatDailyReminderPlugin extends Plugin {
                 MiqatDailyReminderReceiver.cancelAlarm(ctx);
             }
 
-            JSObject res = new JSObject();
-            res.put("enabled", enabled);
-            res.put("soundEnabled", soundEnabled);
-            res.put("hour", hour);
-            res.put("minute", minute);
-            res.put("hasPermission", hasNotifPermission(ctx));
-            call.resolve(res);
+            call.resolve(buildSettingsObj(ctx));
             return;
         }
         call.resolve();
+    }
+
+    @PluginMethod
+    public void pickTime(PluginCall call) {
+        Activity act = getActivity();
+        Context ctx = getContext();
+        if (act == null || ctx == null) {
+            call.resolve();
+            return;
+        }
+        final int initH = call.hasOption("hour")
+                ? Math.max(0, Math.min(23, call.getInt("hour", MiqatDailyReminderReceiver.getHour(ctx))))
+                : MiqatDailyReminderReceiver.getHour(ctx);
+        final int initM = call.hasOption("minute")
+                ? Math.max(0, Math.min(59, call.getInt("minute", MiqatDailyReminderReceiver.getMinute(ctx))))
+                : MiqatDailyReminderReceiver.getMinute(ctx);
+
+        final boolean[] done = new boolean[] { false };
+        act.runOnUiThread(() -> {
+            TimePickerDialog dlg = new TimePickerDialog(
+                    act,
+                    (view, selectedHour, selectedMinute) -> {
+                        if (done[0]) return;
+                        done[0] = true;
+                        ctx.getSharedPreferences(MiqatDailyReminderReceiver.PREFS_DAILY, Context.MODE_PRIVATE).edit()
+                                .putInt("hour", selectedHour)
+                                .putInt("minute", selectedMinute)
+                                .apply();
+                        MiqatDailyReminderReceiver.ensureScheduledIfEnabled(ctx);
+                        call.resolve(buildSettingsObj(ctx));
+                    },
+                    initH,
+                    initM,
+                    true
+            );
+            dlg.setOnCancelListener(d -> {
+                if (done[0]) return;
+                done[0] = true;
+                JSObject res = buildSettingsObj(ctx);
+                res.put("cancelled", true);
+                call.resolve(res);
+            });
+            dlg.show();
+        });
+    }
+
+    @PluginMethod
+    public void chooseRingtone(PluginCall call) {
+        Activity act = getActivity();
+        Context ctx = getContext();
+        if (act == null || ctx == null) {
+            call.resolve();
+            return;
+        }
+        if (call.hasOption("lang")) {
+            ctx.getSharedPreferences(MiqatDailyReminderReceiver.PREFS_DAILY, Context.MODE_PRIVATE).edit()
+                    .putString("lang", call.getString("lang", "ar"))
+                    .apply();
+        }
+        final String curMode = MiqatDailyReminderReceiver.getSoundMode(ctx);
+        final String curTitle = MiqatDailyReminderReceiver.getSoundTitle(ctx);
+        final String[] opts = new String[] {
+            ("default".equals(curMode) ? "✓ " : "") + tr(ctx, "رنة إشعار الهاتف الافتراضية", "Sonnerie par défaut du téléphone", "Phone Default Notification Sound"),
+            ("custom".equals(curMode) ? "✓ " : "") + tr(ctx, "اختيار رنة من رنات الهاتف...", "Choisir une sonnerie du téléphone...", "Choose from Phone Ringtones...")
+                    + ("custom".equals(curMode) && !curTitle.isEmpty() ? (" (" + curTitle + ")") : ""),
+            ("chime".equals(curMode) ? "✓ " : "") + tr(ctx, "رنة ميقات الخفيفة المميزة", "Carillon doux Miqat", "Miqat Soft Chime"),
+            ("silent".equals(curMode) ? "✓ " : "") + tr(ctx, "صامت (بدون صوت)", "Silencieux (sans son)", "Silent (No Sound)")
+        };
+
+        final boolean[] done = new boolean[] { false };
+        act.runOnUiThread(() -> {
+            AlertDialog dlg = new AlertDialog.Builder(act)
+                    .setTitle(tr(ctx, "🔔 رنة إشعار آية ودعاء اليوم", "🔔 Sonnerie de notification", "🔔 Daily Notification Sound"))
+                    .setItems(opts, (d, which) -> {
+                        if (done[0]) return;
+                        if (which == 1) {
+                            done[0] = true;
+                            Intent picker = new Intent(RingtoneManager.ACTION_RINGTONE_PICKER);
+                            picker.putExtra(RingtoneManager.EXTRA_RINGTONE_TYPE, RingtoneManager.TYPE_NOTIFICATION);
+                            picker.putExtra(RingtoneManager.EXTRA_RINGTONE_TITLE, tr(ctx, "اختر رنة إشعار آية ودعاء اليوم", "Choisir la sonnerie", "Select Notification Tone"));
+                            picker.putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_DEFAULT, true);
+                            picker.putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_SILENT, true);
+                            Uri existingUri = MiqatDailyReminderReceiver.resolveNotificationSoundUri(ctx);
+                            if (existingUri != null) {
+                                picker.putExtra(RingtoneManager.EXTRA_RINGTONE_EXISTING_URI, existingUri);
+                            }
+                            startActivityForResult(call, picker, "handleRingtoneResult");
+                            return;
+                        }
+                        done[0] = true;
+                        SharedPreferences.Editor ed = ctx.getSharedPreferences(MiqatDailyReminderReceiver.PREFS_DAILY, Context.MODE_PRIVATE).edit();
+                        if (which == 0) {
+                            ed.putString("sound_mode", "default").putString("sound_uri", "").putString("sound_title", "");
+                            ed.apply();
+                            playSoundUriPreview(ctx, RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION));
+                        } else if (which == 2) {
+                            ed.putString("sound_mode", "chime").putString("sound_uri", "").putString("sound_title", "");
+                            ed.apply();
+                            playChimePreview(ctx);
+                        } else {
+                            ed.putString("sound_mode", "silent").putString("sound_uri", "").putString("sound_title", "");
+                            ed.apply();
+                        }
+                        call.resolve(buildSettingsObj(ctx));
+                    })
+                    .setNegativeButton(tr(ctx, "إلغاء", "Annuler", "Cancel"), (d, w) -> {
+                        if (done[0]) return;
+                        done[0] = true;
+                        JSObject res = buildSettingsObj(ctx);
+                        res.put("cancelled", true);
+                        call.resolve(res);
+                    })
+                    .setOnCancelListener(d -> {
+                        if (done[0]) return;
+                        done[0] = true;
+                        JSObject res = buildSettingsObj(ctx);
+                        res.put("cancelled", true);
+                        call.resolve(res);
+                    })
+                    .create();
+            dlg.show();
+        });
+    }
+
+    @ActivityCallback
+    private void handleRingtoneResult(PluginCall call, ActivityResult result) {
+        Context ctx = getContext();
+        if (call == null) return;
+        if (ctx == null || result == null || result.getResultCode() != Activity.RESULT_OK) {
+            JSObject res = ctx != null ? buildSettingsObj(ctx) : new JSObject();
+            res.put("cancelled", true);
+            call.resolve(res);
+            return;
+        }
+        Intent data = result.getData();
+        Uri pickedUri = null;
+        if (data != null) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                pickedUri = data.getParcelableExtra(RingtoneManager.EXTRA_RINGTONE_PICKED_URI, Uri.class);
+            } else {
+                pickedUri = data.getParcelableExtra(RingtoneManager.EXTRA_RINGTONE_PICKED_URI);
+            }
+        }
+        SharedPreferences.Editor ed = ctx.getSharedPreferences(MiqatDailyReminderReceiver.PREFS_DAILY, Context.MODE_PRIVATE).edit();
+        if (pickedUri == null) {
+            ed.putString("sound_mode", "silent").putString("sound_uri", "").putString("sound_title", "");
+        } else {
+            Uri defUri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION);
+            String title = "";
+            try {
+                Ringtone rt = RingtoneManager.getRingtone(ctx, pickedUri);
+                if (rt != null) title = rt.getTitle(ctx);
+            } catch (Exception ignored) {}
+            if (defUri != null && pickedUri.equals(defUri)) {
+                ed.putString("sound_mode", "default").putString("sound_uri", "").putString("sound_title", title != null ? title : "");
+            } else {
+                ed.putString("sound_mode", "custom")
+                  .putString("sound_uri", pickedUri.toString())
+                  .putString("sound_title", title != null ? title : "");
+            }
+            playSoundUriPreview(ctx, pickedUri);
+        }
+        ed.apply();
+        call.resolve(buildSettingsObj(ctx));
+    }
+
+    private void playSoundUriPreview(Context ctx, Uri uri) {
+        if (ctx == null || uri == null) return;
+        try {
+            stopPreviewPlayer();
+            Ringtone rt = RingtoneManager.getRingtone(ctx, uri);
+            if (rt != null) {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+                    rt.setAudioAttributes(
+                            new AudioAttributes.Builder()
+                                    .setUsage(AudioAttributes.USAGE_NOTIFICATION)
+                                    .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                                    .build()
+                    );
+                }
+                rt.play();
+            }
+        } catch (Exception ignored) {}
+    }
+
+    private void stopPreviewPlayer() {
+        if (previewPlayer != null) {
+            try { previewPlayer.stop(); } catch (Exception ignored) {}
+            try { previewPlayer.release(); } catch (Exception ignored) {}
+            previewPlayer = null;
+        }
+    }
+
+    private void playChimePreview(Context ctx) {
+        if (ctx == null) return;
+        try {
+            stopPreviewPlayer();
+            int resId = ctx.getResources().getIdentifier("miqat_daily_chime", "raw", ctx.getPackageName());
+            if (resId != 0) {
+                previewPlayer = MediaPlayer.create(ctx, resId);
+                if (previewPlayer != null) {
+                    previewPlayer.setAudioAttributes(
+                            new AudioAttributes.Builder()
+                                    .setUsage(AudioAttributes.USAGE_NOTIFICATION)
+                                    .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                                    .build()
+                    );
+                    previewPlayer.setVolume(0.75f, 0.75f);
+                    previewPlayer.setOnCompletionListener(mp -> {
+                        try { mp.release(); } catch (Exception ignored) {}
+                        if (previewPlayer == mp) previewPlayer = null;
+                    });
+                    previewPlayer.start();
+                }
+            }
+        } catch (Exception ignored) {}
     }
 
     @PluginMethod
@@ -5044,34 +5481,7 @@ public class MiqatDailyReminderPlugin extends Plugin {
 
     @PluginMethod
     public void previewChime(PluginCall call) {
-        Context ctx = getContext();
-        if (ctx != null) {
-            try {
-                if (previewPlayer != null) {
-                    try { previewPlayer.stop(); } catch (Exception ignored) {}
-                    try { previewPlayer.release(); } catch (Exception ignored) {}
-                    previewPlayer = null;
-                }
-                int resId = ctx.getResources().getIdentifier("miqat_daily_chime", "raw", ctx.getPackageName());
-                if (resId != 0) {
-                    previewPlayer = MediaPlayer.create(ctx, resId);
-                    if (previewPlayer != null) {
-                        previewPlayer.setAudioAttributes(
-                                new AudioAttributes.Builder()
-                                        .setUsage(AudioAttributes.USAGE_NOTIFICATION)
-                                        .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-                                        .build()
-                        );
-                        previewPlayer.setVolume(0.75f, 0.75f);
-                        previewPlayer.setOnCompletionListener(mp -> {
-                            try { mp.release(); } catch (Exception ignored) {}
-                            if (previewPlayer == mp) previewPlayer = null;
-                        });
-                        previewPlayer.start();
-                    }
-                }
-            } catch (Exception ignored) {}
-        }
+        playChimePreview(getContext());
         call.resolve();
     }
 
@@ -5094,7 +5504,7 @@ public class MiqatDailyReminderPlugin extends Plugin {
     "utf8"
   );
 
-  console.log("✔ تم توليد إشعار آية ودعاء اليوم والرنة الخفيفة المميزة (miqat_daily_chime.wav).");
+  console.log("✔ تم توليد إشعار آية ودعاء اليوم (افتراضياً 20:30 + رنة الهاتف الافتراضية + تعديل الوقت والرنة).");
 })();
 
 // ---------- 3) تسجيل الإضافات الثلاث + زر العودة الأصلي في MainActivity.java ----------
@@ -6982,13 +7392,15 @@ if (fs.existsSync(WEB_DIR)) {
     if (window.__MIQAT_DAILY_NOTIF_UI_READY__) return;
     window.__MIQAT_DAILY_NOTIF_UI_READY__ = true;
 
-    const STORE_KEY = "miqat_daily_notif_settings_v1";
-    let state = { enabled: true, soundEnabled: true, hour: 8, minute: 30 };
+    const STORE_KEY = "miqat_daily_notif_settings_v2";
+    let state = { enabled: true, soundMode: "default", soundUri: "", soundTitle: "", hour: 20, minute: 30 };
     try {
       const saved = JSON.parse(localStorage.getItem(STORE_KEY) || "null");
       if (saved && typeof saved === "object") {
         if (typeof saved.enabled === "boolean") state.enabled = saved.enabled;
-        if (typeof saved.soundEnabled === "boolean") state.soundEnabled = saved.soundEnabled;
+        if (typeof saved.soundMode === "string" && saved.soundMode) state.soundMode = saved.soundMode;
+        if (typeof saved.soundUri === "string") state.soundUri = saved.soundUri;
+        if (typeof saved.soundTitle === "string") state.soundTitle = saved.soundTitle;
         if (typeof saved.hour === "number") state.hour = saved.hour;
         if (typeof saved.minute === "number") state.minute = saved.minute;
       }
@@ -7004,65 +7416,65 @@ if (fs.existsSync(WEB_DIR)) {
         : null;
     }
 
+    function formatTime24(h, m) {
+      return String(h).padStart(2, "0") + ":" + String(m).padStart(2, "0");
+    }
+
     function getDailyStrings() {
       const l = (typeof lang !== "undefined" && lang) ? lang : "ar";
-      const hh = String(state.hour).padStart(2, "0");
-      const mm = String(state.minute).padStart(2, "0");
-      const tStr = hh + ":" + mm;
+      const tStr = formatTime24(state.hour, state.minute);
+
+      let soundDesc;
+      if (state.soundMode === "silent") {
+        soundDesc = l === "fr" ? "Silencieux" : (l === "en" ? "Silent" : "صامت");
+      } else if (state.soundMode === "chime") {
+        soundDesc = l === "fr" ? "Carillon Miqat" : (l === "en" ? "Miqat Chime" : "رنة ميقات الخفيفة");
+      } else if (state.soundMode === "custom" && state.soundTitle) {
+        soundDesc = state.soundTitle;
+      } else {
+        soundDesc = l === "fr" ? "Sonnerie par défaut" : (l === "en" ? "Phone default tone" : "رنة الهاتف الافتراضية");
+      }
+
       if (l === "fr") {
         return {
-          title: "Notification quotidienne (Verset & Dua)",
-          subOn: "Activée — notification téléphone chaque jour à " + tStr,
+          title: "Notification quotidienne",
+          subOn: "Activée à " + tStr + " • " + soundDesc,
           subOff: "Désactivée — aucune notification quotidienne",
-          chimeOn: "🎵 Sonnerie douce : Activée",
-          chimeOff: "🔇 Notification silencieuse",
-          testBtn: "Tester",
-          testToast: "Notification envoyée dans la barre du téléphone"
+          timeBtn: "⏰ " + tStr,
+          ringBtn: "🔔 " + soundDesc,
+          testBtn: "Tester"
         };
       }
       if (l === "en") {
         return {
-          title: "Daily Verse & Dua Notification",
-          subOn: "Enabled — daily phone notification at " + tStr,
+          title: "Daily Phone Notification",
+          subOn: "Active at " + tStr + " • " + soundDesc,
           subOff: "Disabled — no daily notifications",
-          chimeOn: "🎵 Soft Chime: On",
-          chimeOff: "🔇 Silent Notification",
-          testBtn: "Test",
-          testToast: "Test notification sent to your phone"
+          timeBtn: "⏰ " + tStr,
+          ringBtn: "🔔 " + soundDesc,
+          testBtn: "Test"
         };
       }
       return {
         title: "إشعار آية ودعاء اليوم",
-        subOn: "مفعّل — يصلك يومياً في إشعارات الهاتف (" + tStr + ")",
+        subOn: "مفعّل يومياً الساعة " + tStr + " • " + soundDesc,
         subOff: "معطّل — لن تصلك إشعارات يومية",
-        chimeOn: "🎵 رنة خفيفة مميزة: مفعّلة",
-        chimeOff: "🔇 إشعار صامت (بدون رنة)",
-        testBtn: "تجربة الإشعار",
-        testToast: "تم إرسال إشعار تجريبي إلى إشعارات الهاتف"
+        timeBtn: "⏰ الوقت " + tStr,
+        ringBtn: "🔔 " + soundDesc,
+        testBtn: "تجربة"
       };
     }
 
-    function playWebSoftChimeFallback() {
-      try {
-        const AC = window.AudioContext || window.webkitAudioContext;
-        if (!AC) return;
-        const ctx = new AC();
-        const freqs = [587.33, 880, 1174.66];
-        freqs.forEach((f, idx) => {
-          const osc = ctx.createOscillator();
-          const gain = ctx.createGain();
-          osc.type = "sine";
-          osc.frequency.value = f;
-          const t0 = ctx.currentTime + idx * 0.18;
-          gain.gain.setValueAtTime(0.0001, t0);
-          gain.gain.exponentialRampToValueAtTime(0.14, t0 + 0.02);
-          gain.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.85);
-          osc.connect(gain);
-          gain.connect(ctx.destination);
-          osc.start(t0);
-          osc.stop(t0 + 0.9);
-        });
-      } catch (_) {}
+    function applyPluginResult(res) {
+      if (!res || typeof res !== "object") return;
+      if (typeof res.enabled === "boolean") state.enabled = res.enabled;
+      if (typeof res.soundMode === "string" && res.soundMode) state.soundMode = res.soundMode;
+      if (typeof res.soundUri === "string") state.soundUri = res.soundUri;
+      if (typeof res.soundTitle === "string") state.soundTitle = res.soundTitle;
+      if (typeof res.hour === "number") state.hour = res.hour;
+      if (typeof res.minute === "number") state.minute = res.minute;
+      saveLocal();
+      updateDailyNotifBarUI();
     }
 
     function syncNativeSettings() {
@@ -7071,11 +7483,13 @@ if (fs.existsSync(WEB_DIR)) {
       if (plug && typeof plug.setSettings === "function") {
         plug.setSettings({
           enabled: state.enabled,
-          soundEnabled: state.soundEnabled,
+          soundMode: state.soundMode,
+          soundUri: state.soundUri,
+          soundTitle: state.soundTitle,
           hour: state.hour,
           minute: state.minute,
           lang: (typeof lang !== "undefined" && lang) ? lang : "ar"
-        }).catch(() => {});
+        }).then(applyPluginResult).catch(() => {});
       }
     }
 
@@ -7084,30 +7498,34 @@ if (fs.existsSync(WEB_DIR)) {
       const st = document.createElement("style");
       st.id = "mqDailyNotifCss";
       st.textContent = [
-        ".mq-daily-notif-card { margin: 8px 0 12px; padding: 11px 12px; border-radius: 15px; background: rgba(15, 138, 95, 0.14); border: 1.2px solid rgba(245, 200, 66, 0.45); display: flex; flex-direction: column; gap: 9px; box-shadow: 0 4px 14px rgba(0,0,0,0.16); }",
-        "body.theme-blue .mq-daily-notif-card { background: rgba(15, 138, 95, 0.09); border-color: rgba(15, 138, 95, 0.38); }",
+        ".mq-daily-notif-card { flex-shrink: 0; margin: 10px 0 12px; padding: 11px 12px; border-radius: 16px; background: rgba(12, 62, 45, 0.88); border: 1px solid rgba(245, 200, 66, 0.42); display: flex; flex-direction: column; gap: 9px; box-shadow: 0 4px 14px rgba(0,0,0,0.22); }",
+        "body.theme-blue .mq-daily-notif-card { background: rgba(15, 138, 95, 0.12); border-color: rgba(15, 138, 95, 0.42); }",
         ".mq-dn-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }",
         ".mq-dn-info { display: flex; align-items: center; gap: 9px; min-width: 0; flex: 1; }",
-        ".mq-dn-ico { width: 34px; height: 34px; border-radius: 10px; background: rgba(245, 200, 66, 0.18); border: 1px solid rgba(245, 200, 66, 0.42); display: inline-flex; align-items: center; justify-content: center; font-size: 1.05rem; flex-shrink: 0; }",
+        ".mq-dn-ico { width: 34px; height: 34px; border-radius: 10px; background: rgba(245, 200, 66, 0.16); border: 1px solid rgba(245, 200, 66, 0.42); display: inline-flex; align-items: center; justify-content: center; font-size: 1.05rem; flex-shrink: 0; }",
         ".mq-dn-txt { min-width: 0; flex: 1; display: flex; flex-direction: column; gap: 2px; }",
-        ".mq-dn-title { font-size: 0.86rem; font-weight: 800; color: var(--txt, #ffffff); line-height: 1.25; }",
-        ".mq-dn-sub { font-size: 0.72rem; font-weight: 500; color: var(--mut, #cbd5e1); line-height: 1.35; }",
+        ".mq-dn-title { font-size: 0.86rem; font-weight: 800; color: #f8fafc; line-height: 1.25; }",
+        "body.theme-blue .mq-dn-title { color: #0f172a; }",
+        ".mq-dn-sub { font-size: 0.72rem; font-weight: 500; color: #cbd5e1; line-height: 1.35; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }",
+        "body.theme-blue .mq-dn-sub { color: #475569; }",
         ".mq-dn-switch { position: relative; display: inline-block; width: 46px; height: 26px; flex-shrink: 0; cursor: pointer; }",
         ".mq-dn-switch input { opacity: 0; width: 0; height: 0; position: absolute; }",
-        ".mq-dn-slider { position: absolute; inset: 0; border-radius: 999px; background: rgba(148, 163, 184, 0.38); border: 1px solid rgba(255,255,255,0.2); transition: background 0.2s ease; }",
+        ".mq-dn-slider { position: absolute; inset: 0; border-radius: 999px; background: rgba(148, 163, 184, 0.38); border: 1px solid rgba(255,255,255,0.22); transition: background 0.2s ease; }",
         ".mq-dn-slider::before { content: ''; position: absolute; width: 20px; height: 20px; left: 2px; top: 2px; border-radius: 50%; background: #ffffff; box-shadow: 0 2px 5px rgba(0,0,0,0.3); transition: transform 0.2s ease; }",
         ".mq-dn-switch input:checked + .mq-dn-slider { background: #10b981; border-color: #34d399; }",
         ".mq-dn-switch input:checked + .mq-dn-slider::before { transform: translateX(20px); }",
-        ".mq-dn-actions { display: flex; align-items: center; gap: 7px; padding-top: 7px; border-top: 1px solid rgba(255,255,255,0.12); }",
+        ".mq-dn-actions { display: flex; align-items: center; gap: 6px; padding-top: 8px; border-top: 1px solid rgba(255,255,255,0.12); }",
         "body.theme-blue .mq-dn-actions { border-top-color: rgba(15, 23, 42, 0.12); }",
         ".mq-dn-actions.hidden { display: none; }",
-        ".mq-dn-pill { flex: 1; min-width: 0; border-radius: 10px; padding: 7px 9px; font-size: 0.74rem; font-weight: 700; cursor: pointer; border: 1px solid rgba(255,255,255,0.18); background: rgba(255,255,255,0.08); color: var(--txt, #ffffff); text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; transition: transform 0.12s ease, background 0.16s ease; }",
+        ".mq-dn-pill { border-radius: 10px; padding: 7px 9px; font-size: 0.73rem; font-weight: 700; cursor: pointer; border: 1px solid rgba(255,255,255,0.18); background: rgba(255,255,255,0.09); color: #f8fafc; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; transition: transform 0.12s ease, background 0.16s ease; }",
         ".mq-dn-pill:active { transform: scale(0.96); }",
-        ".mq-dn-pill.active { background: rgba(245, 200, 66, 0.22); border-color: rgba(245, 200, 66, 0.6); color: #fde68a; }",
+        ".mq-dn-pill.time { flex: 0 0 auto; background: rgba(245, 200, 66, 0.18); border-color: rgba(245, 200, 66, 0.55); color: #fde68a; }",
+        ".mq-dn-pill.ring { flex: 1; min-width: 0; }",
+        ".mq-dn-pill.test { flex: 0 0 auto; padding: 7px 10px; background: rgba(16, 185, 129, 0.24); border-color: rgba(52, 211, 153, 0.55); color: #ecfdf5; }",
         "body.theme-blue .mq-dn-pill { background: rgba(15, 23, 42, 0.06); border-color: rgba(15, 23, 42, 0.18); color: #0f172a; }",
-        "body.theme-blue .mq-dn-pill.active { background: rgba(15, 138, 95, 0.14); border-color: #0f8a5f; color: #065f46; }",
-        ".mq-dn-pill.test { flex: 0 0 auto; padding: 7px 11px; background: rgba(16, 185, 129, 0.22); border-color: rgba(52, 211, 153, 0.55); color: #ecfdf5; }",
-        "body.theme-blue .mq-dn-pill.test { background: #0f8a5f; border-color: #0f8a5f; color: #ffffff; }"
+        "body.theme-blue .mq-dn-pill.time { background: rgba(245, 200, 66, 0.22); border-color: #d97706; color: #78350f; }",
+        "body.theme-blue .mq-dn-pill.test { background: #0f8a5f; border-color: #0f8a5f; color: #ffffff; }",
+        ".mq-dn-time-input { position: fixed; left: -9999px; opacity: 0; pointer-events: none; }"
       ].join(" ");
       document.head.appendChild(st);
     }
@@ -7120,17 +7538,18 @@ if (fs.existsSync(WEB_DIR)) {
       const subEl = card.querySelector(".mq-dn-sub");
       const chk = card.querySelector("#mqDailyNotifToggle");
       const acts = card.querySelector(".mq-dn-actions");
-      const chimeBtn = card.querySelector("#mqDailyChimeToggle");
+      const timeBtn = card.querySelector("#mqDailyTimeBtn");
+      const ringBtn = card.querySelector("#mqDailyRingBtn");
       const testBtn = card.querySelector("#mqDailyTestNotifBtn");
+      const timeInp = card.querySelector("#mqDailyTimeFallbackInput");
       if (titleEl) titleEl.textContent = s.title;
       if (subEl) subEl.textContent = state.enabled ? s.subOn : s.subOff;
       if (chk) chk.checked = Boolean(state.enabled);
       if (acts) acts.classList.toggle("hidden", !state.enabled);
-      if (chimeBtn) {
-        chimeBtn.textContent = state.soundEnabled ? s.chimeOn : s.chimeOff;
-        chimeBtn.classList.toggle("active", Boolean(state.soundEnabled));
-      }
+      if (timeBtn) timeBtn.textContent = s.timeBtn;
+      if (ringBtn) ringBtn.textContent = s.ringBtn;
       if (testBtn) testBtn.textContent = s.testBtn;
+      if (timeInp) timeInp.value = formatTime24(state.hour, state.minute);
     }
 
     function buildDailyNotifCard() {
@@ -7152,8 +7571,10 @@ if (fs.existsSync(WEB_DIR)) {
           '</label>' +
         '</div>' +
         '<div class="mq-dn-actions">' +
-          '<button type="button" class="mq-dn-pill" id="mqDailyChimeToggle"></button>' +
+          '<button type="button" class="mq-dn-pill time" id="mqDailyTimeBtn"></button>' +
+          '<button type="button" class="mq-dn-pill ring" id="mqDailyRingBtn"></button>' +
           '<button type="button" class="mq-dn-pill test" id="mqDailyTestNotifBtn"></button>' +
+          '<input type="time" class="mq-dn-time-input" id="mqDailyTimeFallbackInput" />' +
         '</div>';
 
       const chk = card.querySelector("#mqDailyNotifToggle");
@@ -7163,19 +7584,51 @@ if (fs.existsSync(WEB_DIR)) {
         syncNativeSettings();
       });
 
-      const chimeBtn = card.querySelector("#mqDailyChimeToggle");
-      chimeBtn.addEventListener("click", (ev) => {
-        ev.stopPropagation();
-        state.soundEnabled = !state.soundEnabled;
-        updateDailyNotifBarUI();
-        syncNativeSettings();
-        if (state.soundEnabled) {
-          const plug = getPlugin();
-          if (plug && typeof plug.previewChime === "function") {
-            plug.previewChime().catch(() => {});
-          } else {
-            playWebSoftChimeFallback();
+      const timeInp = card.querySelector("#mqDailyTimeFallbackInput");
+      timeInp.addEventListener("change", () => {
+        const parts = String(timeInp.value || "").split(":");
+        if (parts.length >= 2) {
+          const h = parseInt(parts[0], 10);
+          const m = parseInt(parts[1], 10);
+          if (!Number.isNaN(h) && !Number.isNaN(m)) {
+            state.hour = Math.max(0, Math.min(23, h));
+            state.minute = Math.max(0, Math.min(59, m));
+            updateDailyNotifBarUI();
+            syncNativeSettings();
           }
+        }
+      });
+
+      const timeBtn = card.querySelector("#mqDailyTimeBtn");
+      timeBtn.addEventListener("click", (ev) => {
+        ev.stopPropagation();
+        const plug = getPlugin();
+        if (plug && typeof plug.pickTime === "function") {
+          plug.pickTime({ hour: state.hour, minute: state.minute }).then(applyPluginResult).catch(() => {});
+        } else if (timeInp) {
+          if (typeof timeInp.showPicker === "function") {
+            try { timeInp.showPicker(); } catch (_) { timeInp.click(); }
+          } else {
+            timeInp.click();
+          }
+        }
+      });
+
+      const ringBtn = card.querySelector("#mqDailyRingBtn");
+      ringBtn.addEventListener("click", (ev) => {
+        ev.stopPropagation();
+        const plug = getPlugin();
+        if (plug && typeof plug.chooseRingtone === "function") {
+          plug.chooseRingtone({ lang: (typeof lang !== "undefined" && lang) ? lang : "ar" })
+            .then(applyPluginResult)
+            .catch(() => {});
+        } else {
+          const order = ["default", "chime", "silent"];
+          const nextIdx = (order.indexOf(state.soundMode) + 1) % order.length;
+          state.soundMode = order[nextIdx];
+          state.soundTitle = "";
+          updateDailyNotifBarUI();
+          syncNativeSettings();
         }
       });
 
@@ -7186,47 +7639,60 @@ if (fs.existsSync(WEB_DIR)) {
         const plug = getPlugin();
         if (plug && typeof plug.sendTestNotification === "function") {
           plug.sendTestNotification().catch(() => {});
-        } else if (state.soundEnabled) {
-          playWebSoftChimeFallback();
         }
       });
 
       return card;
     }
 
-    function findDailyVersePageTarget() {
-      const knownIds = [
-        "dailyBellModal", "dailyVerseModal", "dailyDuaModal", "dailyModal",
-        "pageDaily", "dailyPage", "dailySheet", "dailyDrawer",
-        "dailyInboxModal", "dailyOverlay", "dailyFeedModal", "bellModal",
-        "dailyNotifModal", "dailyRemindersModal", "homeDailyModal"
-      ];
-      for (let i = 0; i < knownIds.length; i++) {
-        const el = document.getElementById(knownIds[i]);
-        if (el) {
-          const panel = el.querySelector(".modal-panel, .q-sheet, .sheet-panel, .drawer-panel, .modal-box, .daily-panel, .panel") || el;
-          return panel;
+    // إيجاد ترويسة وحاوية نافذة "آية ودعاء (آخر 15 يوماً)" بدقة تامة
+    function findDailySheetAnchor() {
+      const candidates = document.querySelectorAll("button, h1, h2, h3, span, div");
+      let headerElem = null;
+      for (let i = 0; i < candidates.length; i++) {
+        const el = candidates[i];
+        if (!el || el.closest("#mqDailyNotifTopBar") || el.closest("#homeDailyCard")) continue;
+        if (el.children.length > 3) continue;
+        const txt = String(el.textContent || "").trim();
+        if (!txt || txt.length > 65) continue;
+        const low = txt.toLowerCase();
+        const isMarkAllBtn =
+          txt.indexOf("تحديد الكل كمقروء") !== -1 ||
+          low.indexOf("mark all") !== -1 ||
+          low.indexOf("tout marquer") !== -1;
+        const isDailyTitle =
+          txt.indexOf("آية ودعاء") !== -1 ||
+          txt.indexOf("آية و دعاء") !== -1 ||
+          txt.indexOf("اية ودعاء") !== -1 ||
+          txt.indexOf("آخر 15") !== -1 ||
+          (low.indexOf("verset") !== -1 && low.indexOf("invocation") !== -1) ||
+          low.indexOf("daily verse") !== -1 ||
+          low.indexOf("verse & dua") !== -1;
+        if (isMarkAllBtn || isDailyTitle) {
+          headerElem = el;
+          if (isMarkAllBtn) break;
         }
       }
+      if (!headerElem) return null;
 
-      const headings = document.querySelectorAll("h1, h2, h3, .modal-title, .q-sheet-title, .drawer-title, .page-title, [class*='title' i], [class*='head' i]");
-      for (let i = 0; i < headings.length; i++) {
-        const h = headings[i];
-        if (!h || h.closest("#mqDailyNotifTopBar") || h.closest("#homeDailyCard")) continue;
-        const txt = String(h.textContent || "").trim();
-        const isDailyHdr =
-          txt.indexOf("آية ودعاء اليوم") !== -1 ||
-          txt.indexOf("آية و دعاء اليوم") !== -1 ||
-          txt.indexOf("اية ودعاء اليوم") !== -1 ||
-          txt.indexOf("آيات وأدعية اليوم") !== -1 ||
-          txt.toLowerCase().indexOf("verset et invocation") !== -1 ||
-          txt.toLowerCase().indexOf("daily verse") !== -1;
-        if (!isDailyHdr) continue;
-
-        const container = h.closest(".modal-panel, .q-sheet, .modal-box, .sheet-panel, .page, section, [class*='modal' i], [class*='page' i], [class*='sheet' i], [class*='drawer' i], [id*='daily' i], [id*='bell' i]");
-        if (container && container.tagName !== "BODY" && container.tagName !== "HTML") {
-          return container;
+      // الصعود للوصول إلى صف الترويسة الكامل (الذي يضم العنوان وزر تحديد الكل كمقروء وزر الإغلاق ✕)
+      let headerRow = headerElem;
+      for (let step = 0; step < 5; step++) {
+        const parent = headerRow.parentElement;
+        if (!parent || parent.tagName === "BODY" || parent.tagName === "HTML") break;
+        const pTxt = String(parent.textContent || "");
+        const hasCardsInside =
+          pTxt.indexOf("الدعاء:") !== -1 ||
+          pTxt.indexOf("سورة ") !== -1 ||
+          pTxt.indexOf("﴿") !== -1;
+        if (hasCardsInside) {
+          return { container: parent, headerRow: headerRow };
         }
+        headerRow = parent;
+      }
+
+      if (headerRow && headerRow.parentElement && headerRow.parentElement.tagName !== "BODY") {
+        return { container: headerRow.parentElement, headerRow: headerRow };
       }
       return null;
     }
@@ -7235,14 +7701,30 @@ if (fs.existsSync(WEB_DIR)) {
       const plug = getPlugin();
       if (!plug || typeof plug.syncTodayContent !== "function") return;
       try {
-        const target = findDailyVersePageTarget() || document.getElementById("homeDailyCard");
-        if (!target) return;
-        const verseEl = target.querySelector("[class*='verse' i], [class*='ayah' i], [id*='verse' i], [id*='ayah' i]");
-        const duaEl = target.querySelector("[class*='dua' i], [class*='suppl' i], [id*='dua' i]");
-        const refEl = target.querySelector("[class*='ref' i], [class*='surah' i], [id*='ref' i]");
-        const vTxt = verseEl ? String(verseEl.textContent || "").trim() : "";
-        const dTxt = duaEl ? String(duaEl.textContent || "").trim() : "";
-        const rTxt = refEl ? String(refEl.textContent || "").trim() : "";
+        const found = findDailySheetAnchor();
+        const scope = (found && found.container) ? found.container : document.getElementById("homeDailyCard");
+        if (!scope) return;
+
+        let vTxt = "";
+        let rTxt = "";
+        let dTxt = "";
+
+        const nodes = scope.querySelectorAll("div, p, span");
+        for (let i = 0; i < nodes.length; i++) {
+          const n = nodes[i];
+          if (!n || n.closest("#mqDailyNotifTopBar") || n.children.length > 2) continue;
+          const t = String(n.textContent || "").trim();
+          if (!t) continue;
+          if (!vTxt && t.indexOf("﴿") !== -1) {
+            vTxt = t;
+          } else if (!rTxt && (t.indexOf("سورة ") === 0 || t.indexOf("Sourate ") === 0 || t.indexOf("Surah ") === 0)) {
+            rTxt = t;
+          } else if (!dTxt && (t.indexOf("الدعاء:") === 0 || t.indexOf("الدعاء :") === 0 || t.indexOf("Invocation") === 0 || t.indexOf("Dua:") === 0)) {
+            dTxt = t.split(":").slice(1).join(":").trim() || t;
+          }
+          if (vTxt && rTxt && dTxt) break;
+        }
+
         if (vTxt || dTxt) {
           plug.syncTodayContent({
             verse: vTxt,
@@ -7255,11 +7737,11 @@ if (fs.existsSync(WEB_DIR)) {
     }
 
     function mountDailyNotifBarIfReady() {
-      const container = findDailyVersePageTarget();
-      if (!container) return;
+      const found = findDailySheetAnchor();
+      if (!found || !found.container || !found.headerRow) return;
 
       let card = document.getElementById("mqDailyNotifTopBar");
-      if (card && card.parentNode === container) {
+      if (card && card.parentNode === found.container) {
         updateDailyNotifBarUI();
         return;
       }
@@ -7267,25 +7749,8 @@ if (fs.existsSync(WEB_DIR)) {
         card = buildDailyNotifCard();
       }
 
-      const firstChild = container.firstElementChild;
-      const isHeaderBar = Boolean(
-        firstChild &&
-        firstChild.id !== "mqDailyNotifTopBar" &&
-        (
-          firstChild.tagName === "HEADER" ||
-          /head|top|title|bar/i.test(String(firstChild.className || "") + " " + String(firstChild.id || "")) ||
-          firstChild.querySelector("h1, h2, h3, .modal-title, .q-sheet-title, [class*='close' i]")
-        )
-      );
-
-      if (isHeaderBar && firstChild.nextSibling) {
-        container.insertBefore(card, firstChild.nextSibling);
-      } else if (isHeaderBar) {
-        container.appendChild(card);
-      } else {
-        container.insertBefore(card, container.firstChild);
-      }
-
+      // إدراج الشريط بوضوح مباشرة أسفل عنوان "آية ودعاء (آخر 15 يوماً)" وأعلى بطاقة "اليوم"
+      found.headerRow.insertAdjacentElement("afterend", card);
       updateDailyNotifBarUI();
       syncVisibleDailyContent();
     }
@@ -7297,7 +7762,7 @@ if (fs.existsSync(WEB_DIR)) {
         );
         if (bellBtn) {
           bellBtn.click();
-          setTimeout(mountDailyNotifBarIfReady, 120);
+          setTimeout(mountDailyNotifBarIfReady, 140);
         }
       } catch (_) {}
     };
@@ -7307,12 +7772,7 @@ if (fs.existsSync(WEB_DIR)) {
     const plug = getPlugin();
     if (plug && typeof plug.getSettings === "function") {
       plug.getSettings().then((res) => {
-        if (res && typeof res.enabled === "boolean") state.enabled = res.enabled;
-        if (res && typeof res.soundEnabled === "boolean") state.soundEnabled = res.soundEnabled;
-        if (res && typeof res.hour === "number") state.hour = res.hour;
-        if (res && typeof res.minute === "number") state.minute = res.minute;
-        saveLocal();
-        updateDailyNotifBarUI();
+        applyPluginResult(res);
         syncNativeSettings();
       }).catch(() => {
         syncNativeSettings();
@@ -7327,12 +7787,16 @@ if (fs.existsSync(WEB_DIR)) {
     try {
       const obs = new MutationObserver(() => {
         clearTimeout(mountDebounce);
-        mountDebounce = setTimeout(mountDailyNotifBarIfReady, 90);
+        mountDebounce = setTimeout(mountDailyNotifBarIfReady, 80);
       });
       if (document.body) {
         obs.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["class", "style"] });
       }
     } catch (_) {}
+
+    document.addEventListener("click", () => {
+      setTimeout(mountDailyNotifBarIfReady, 120);
+    }, true);
 
     const origApplyLangDaily = window.applyLanguageUI;
     if (typeof origApplyLangDaily === "function") {
