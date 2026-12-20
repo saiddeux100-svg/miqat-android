@@ -1908,6 +1908,8 @@ import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.LinearGradient;
 import android.graphics.Paint;
+import android.graphics.Path;
+import android.graphics.RectF;
 import android.graphics.Shader;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
@@ -1927,12 +1929,13 @@ import android.view.ViewOutlineProvider;
 import android.view.animation.LinearInterpolator;
 import android.widget.Button;
 import android.widget.EditText;
-import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
+import java.util.ArrayList;
+import java.util.List;
 
 public class MiqatWidgetConfigActivity extends Activity {
     private int appWidgetId = AppWidgetManager.INVALID_APPWIDGET_ID;
@@ -1949,6 +1952,7 @@ public class MiqatWidgetConfigActivity extends Activity {
     private Runnable shimmerRunnable = null;
     private ValueAnimator shimmerAnimator = null;
     private float shimmerProgress = -1f;
+    private final List<View> shimmerViews = new ArrayList<>();
 
     private LinearLayout previewCard;
     private LinearLayout previewModeRow;
@@ -2090,7 +2094,7 @@ public class MiqatWidgetConfigActivity extends Activity {
         selFont = MiqatAdaptiveWidgetProvider.getFontWeight(this, appWidgetId);
 
         ScrollView scroll = new ScrollView(this);
-        scroll.setFillViewport(true);
+        scroll.setFillViewport(false);
         scroll.setFitsSystemWindows(true);
         scroll.setBackgroundColor(Color.parseColor("#042017"));
 
@@ -2158,7 +2162,7 @@ public class MiqatWidgetConfigActivity extends Activity {
         topBar.addView(closeBtn, closeLp);
         root.addView(topBar);
 
-        // بطاقة PRO الاحترافية: أخضر زمردي معدني + إطار ذهبي + حجم مضغوط وخط أكبر وأوضح + بريق مائل ناعم (1.35 ثانية ثم انتظار 3.5 ثوانٍ)
+        // بطاقة PRO الاحترافية: أخضر زمردي معدني + إطار ذهبي + شارة PRO مدمجة داخل العنوان + 3 أسطر واضحة + بريق مرسوم في dispatchDraw
         int remDays = MiqatAdaptiveWidgetProvider.getRemainingTrialDays(this);
         int totalDays = MiqatAdaptiveWidgetProvider.getTrialDaysTotal(this);
         int remStage2 = MiqatAdaptiveWidgetProvider.getRemainingStage2Days(this);
@@ -2166,83 +2170,110 @@ public class MiqatWidgetConfigActivity extends Activity {
         boolean isSub = MiqatAdaptiveWidgetProvider.isProSubscriber(this);
         boolean fullLockCfg = MiqatAdaptiveWidgetProvider.isFullLockEnabled(this);
 
-        String noticeHeadline;
-        String noticeSubtitle;
+        String headBeforePro;
+        String headAfterPro;
+        String line2Text;
+        String line3Text;
         String highlightDuration = "";
         if (isSub) {
-            noticeHeadline = tr(
-                    "👑 اشتراك PRO مفعّل بالكامل",
-                    "👑 Abonnement PRO actif",
-                    "👑 PRO Subscription Active"
+            headBeforePro = tr("👑 اشتراك", "👑 Abonnement", "👑");
+            headAfterPro = tr("مفعّل بالكامل", "actif", "Subscription Active");
+            line2Text = tr(
+                    "اختر لون الويجت المناسب من قائمة الألوان في الأسفل",
+                    "Choisissez la couleur du widget dans la liste ci-dessous",
+                    "Choose your preferred widget color from the list below"
             );
-            noticeSubtitle = tr(
-                    "جميع الألوان الـ 12 والخطوط والعداد المباشر مفتوحة.",
-                    "Tous les 12 thèmes, polices et le compteur sont actifs.",
-                    "All 12 themes, fonts, and live countdown are unlocked."
+            line3Text = tr(
+                    "إسحب حواف الويجت بعد إضافته لتغيير الشكل المناسب.",
+                    "Redimensionnez les bords du widget après ajout pour ajuster sa forme.",
+                    "Drag the widget edges after adding it to adjust its layout."
             );
         } else if (lockStage == 2) {
-            noticeHeadline = tr(
-                    "🔒 انتهت التجربة — الترقية إلى PRO",
-                    "🔒 Essai terminé — Passez à PRO",
-                    "🔒 Trial Ended — Upgrade to PRO"
+            headBeforePro = tr("🔒 الترقية إلى", "🔒 Passez à", "🔒 Upgrade to");
+            headAfterPro = tr("لفتح جميع المواقيت", "pour tout débloquer", "to unlock all times");
+            line2Text = tr(
+                    "تم قفل المواقيت مع إبقاء خانة الصلاة القادمة ملونة",
+                    "Heures floutées avec la case de la prochaine prière colorée",
+                    "Times are blurred while keeping the next prayer box colored"
             );
-            noticeSubtitle = tr(
-                    "المواقيت مضبّبة بخانة ملونة — عاين ألوان PRO أدناه.",
-                    "Heures floutées — prévisualisez les thèmes PRO ci-dessous.",
-                    "Times blurred — preview all PRO themes below."
+            line3Text = tr(
+                    "عاين ألوان الويجت من القائمة في الأسفل وقم بالترقية.",
+                    "Prévisualisez les couleurs ci-dessous puis passez à PRO.",
+                    "Preview widget colors below and upgrade to unlock."
             );
         } else if (lockStage == 1) {
             if (fullLockCfg && remStage2 > 0) {
                 highlightDuration = tr(remStage2 + " يوماً", remStage2 + " jours", remStage2 + " days");
-                noticeHeadline = tr(
-                        "🔒 باقي " + remStage2 + " يوماً لتوقيت الصلاة القادمة",
-                        "🔒 Encore " + remStage2 + " jours pour la prochaine prière",
-                        "🔒 " + remStage2 + " days left for next prayer time"
+                headBeforePro = tr("🔒 تجربة", "🔒 Essai", "🔒");
+                headAfterPro = tr("— باقي " + remStage2 + " يوماً للصلاة القادمة", "— " + remStage2 + " jours restants", "— " + remStage2 + " days left for next prayer");
+                line2Text = tr(
+                        "من أصل " + totalStage2 + " يوماً قبل قفل جميع التوقيتات",
+                        "Sur " + totalStage2 + " jours avant verrouillage complet",
+                        "Of " + totalStage2 + " days before full lock"
                 );
-                noticeSubtitle = tr(
-                        "من أصل " + totalStage2 + " يوماً — عاين ألوان PRO أدناه.",
-                        "Sur " + totalStage2 + " jours — prévisualisez PRO ci-dessous.",
-                        "Of " + totalStage2 + " days — preview PRO themes below."
+                line3Text = tr(
+                        "عاين ألوان الويجت من القائمة في الأسفل وقم بالترقية.",
+                        "Prévisualisez les couleurs ci-dessous puis passez à PRO.",
+                        "Preview widget colors below and upgrade to unlock."
                 );
             } else {
-                noticeHeadline = tr(
-                        "🔒 انتهت تجربة PRO — الوضع المجاني",
-                        "🔒 Essai PRO terminé — Mode gratuit",
-                        "🔒 PRO Trial Ended — Free Mode"
+                headBeforePro = tr("🔒 انتهت تجربة", "🔒 Fin d'essai", "🔒");
+                headAfterPro = tr("— الوضع المجاني مفعّل", "— Mode gratuit actif", "Trial Ended — Free Mode");
+                line2Text = tr(
+                        "توقيت الصلاة القادمة واضح وبقية المواقيت مضبّبة",
+                        "La prochaine prière est visible, les autres sont floutées",
+                        "Next prayer time is clear while other times are blurred"
                 );
-                noticeSubtitle = tr(
-                        "الصلاة القادمة واضحة — عاين ألوان PRO أدناه.",
-                        "Prochaine prière visible — prévisualisez PRO ci-dessous.",
-                        "Next prayer clear — preview PRO themes below."
+                line3Text = tr(
+                        "عاين ألوان الويجت من القائمة في الأسفل وقم بالترقية.",
+                        "Prévisualisez les couleurs ci-dessous puis passez à PRO.",
+                        "Preview widget colors below and upgrade to unlock."
                 );
             }
         } else if (MiqatAdaptiveWidgetProvider.isProLockEnabled(this)) {
             highlightDuration = tr(remDays + " يوماً", remDays + " jours", remDays + " days");
-            noticeHeadline = tr(
-                    "✨ ويجت PRO الذكي — باقي " + remDays + " يوماً",
-                    "✨ Widget PRO — " + remDays + " jours restants",
-                    "✨ Smart PRO Widget — " + remDays + " days left"
+            headBeforePro = tr("ويجت", "Widget", "Smart");
+            headAfterPro = tr("الذكي - باقي " + remDays + " يوماً", "intelligent — " + remDays + " jours restants", "Widget — " + remDays + " days left");
+            line2Text = tr(
+                    "اختر لون الويجت المناسب من قائمة الألوان في الأسفل",
+                    "Choisissez la couleur du widget dans la liste ci-dessous",
+                    "Choose your preferred widget color from the list below"
             );
-            noticeSubtitle = tr(
-                    "اسحب حواف الويجت لتغيير شكله تلقائياً.",
-                    "Redimensionnez librement le widget sur l'écran.",
-                    "Resize the widget freely on your home screen."
+            line3Text = tr(
+                    "إسحب حواف الويجت بعد إضافته لتغيير الشكل المناسب.",
+                    "Redimensionnez les bords du widget après ajout pour ajuster sa forme.",
+                    "Drag the widget edges after adding it to adjust its layout."
             );
         } else {
             highlightDuration = tr(totalDays + " يوماً", totalDays + " jours", totalDays + " days");
-            noticeHeadline = tr(
-                    "✨ ويجت PRO الذكي — مجاني لمدة " + totalDays + " يوماً",
-                    "✨ Widget PRO — Gratuit pendant " + totalDays + " jours",
-                    "✨ Smart PRO Widget — Free for " + totalDays + " days"
+            headBeforePro = tr("ويجت", "Widget", "Smart");
+            headAfterPro = tr("الذكي - مجاني لمدة " + totalDays + " يوماً", "intelligent — Gratuit " + totalDays + " jours", "Widget — Free for " + totalDays + " days");
+            line2Text = tr(
+                    "اختر لون الويجت المناسب من قائمة الألوان في الأسفل",
+                    "Choisissez la couleur du widget dans la liste ci-dessous",
+                    "Choose your preferred widget color from the list below"
             );
-            noticeSubtitle = tr(
-                    "اسحب حواف الويجت لتغيير شكله ولونه تلقائياً.",
-                    "Redimensionnez-le librement pour adapter sa forme.",
-                    "Resize it freely on your home screen to adapt layout."
+            line3Text = tr(
+                    "إسحب حواف الويجت بعد إضافته لتغيير الشكل المناسب.",
+                    "Redimensionnez les bords du widget après ajout pour ajuster sa forme.",
+                    "Drag the widget edges after adding it to adjust its layout."
             );
         }
 
-        FrameLayout noticeCard = new FrameLayout(this);
+        final Paint noticeShimmerPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        final Path noticeClipPath = new Path();
+        final RectF noticeRectF = new RectF();
+        final float noticeRadiusPx = dp(15);
+
+        LinearLayout noticeCard = new LinearLayout(this) {
+            @Override
+            protected void dispatchDraw(Canvas canvas) {
+                super.dispatchDraw(canvas);
+                drawDiagonalShimmer(canvas, getWidth(), getHeight(), noticeRadiusPx, noticeShimmerPaint, noticeClipPath, noticeRectF, false);
+            }
+        };
+        noticeCard.setOrientation(LinearLayout.VERTICAL);
+        noticeCard.setPadding(dp(14), dp(12), dp(14), dp(12));
         GradientDrawable noticeBg = new GradientDrawable(
                 GradientDrawable.Orientation.TL_BR,
                 new int[] {
@@ -2252,81 +2283,71 @@ public class MiqatWidgetConfigActivity extends Activity {
                     Color.parseColor("#FF0E6044")
                 }
         );
-        noticeBg.setCornerRadius(dp(14));
+        noticeBg.setCornerRadius(noticeRadiusPx);
         noticeBg.setStroke(Math.max(2, dp(1)), freeLocked ? Color.parseColor("#FFF59E0B") : Color.parseColor("#FFE4B84A"));
         noticeCard.setBackground(noticeBg);
-        noticeCard.setClipChildren(true);
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
             noticeCard.setOutlineProvider(ViewOutlineProvider.BACKGROUND);
             noticeCard.setClipToOutline(true);
             noticeCard.setElevation(dp(3));
         }
+        shimmerViews.add(noticeCard);
 
-        LinearLayout noticeContent = new LinearLayout(this);
-        noticeContent.setOrientation(LinearLayout.VERTICAL);
-        noticeContent.setPadding(dp(12), dp(8), dp(12), dp(8));
+        // السطر الأول: "ويجت [شارة PRO المتوهجة] الذكي - مجاني لمدة 60 يوماً"
+        LinearLayout headRow = new LinearLayout(this);
+        headRow.setOrientation(LinearLayout.HORIZONTAL);
+        headRow.setGravity(Gravity.CENTER_VERTICAL);
 
-        TextView noticeTitleTv = new TextView(this);
-        noticeTitleTv.setText(highlightGoldTokens(noticeHeadline, "PRO", highlightDuration));
-        noticeTitleTv.setTextColor(Color.WHITE);
-        noticeTitleTv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14.2f);
-        noticeTitleTv.setTypeface(null, Typeface.BOLD);
-        noticeTitleTv.setLineSpacing(dp(1), 1.08f);
-        noticeContent.addView(noticeTitleTv, new LinearLayout.LayoutParams(
+        TextView headBeforeTv = new TextView(this);
+        headBeforeTv.setText(headBeforePro);
+        headBeforeTv.setTextColor(Color.WHITE);
+        headBeforeTv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.8f);
+        headBeforeTv.setTypeface(null, Typeface.BOLD);
+        headRow.addView(headBeforeTv, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
+        TextView inlineProBadge = makeProBadge("PRO", true);
+        LinearLayout.LayoutParams ipLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        ipLp.setMarginStart(dp(6));
+        ipLp.setMarginEnd(dp(6));
+        headRow.addView(inlineProBadge, ipLp);
+
+        TextView headAfterTv = new TextView(this);
+        headAfterTv.setText(highlightGoldTokens(headAfterPro, highlightDuration));
+        headAfterTv.setTextColor(Color.WHITE);
+        headAfterTv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.8f);
+        headAfterTv.setTypeface(null, Typeface.BOLD);
+        headAfterTv.setLineSpacing(dp(1), 1.12f);
+        headRow.addView(headAfterTv, new LinearLayout.LayoutParams(
+                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+        noticeCard.addView(headRow, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
-        TextView noticeSubTv = new TextView(this);
-        noticeSubTv.setText(highlightGoldTokens(noticeSubtitle, "PRO"));
-        noticeSubTv.setTextColor(Color.parseColor("#E6F4EE"));
-        noticeSubTv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f);
-        noticeSubTv.setLineSpacing(dp(1), 1.10f);
-        LinearLayout.LayoutParams subLp = new LinearLayout.LayoutParams(
+        // السطر الثاني
+        TextView noticeLine2Tv = new TextView(this);
+        noticeLine2Tv.setText(line2Text);
+        noticeLine2Tv.setTextColor(Color.parseColor("#F1FBF6"));
+        noticeLine2Tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.6f);
+        noticeLine2Tv.setLineSpacing(dp(2), 1.16f);
+        LinearLayout.LayoutParams l2Lp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        subLp.topMargin = dp(2);
-        noticeContent.addView(noticeSubTv, subLp);
+        l2Lp.topMargin = dp(6);
+        noticeCard.addView(noticeLine2Tv, l2Lp);
 
-        noticeCard.addView(noticeContent, new FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        // السطر الثالث
+        TextView noticeLine3Tv = new TextView(this);
+        noticeLine3Tv.setText(line3Text);
+        noticeLine3Tv.setTextColor(Color.parseColor("#DFF3EA"));
+        noticeLine3Tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.6f);
+        noticeLine3Tv.setLineSpacing(dp(2), 1.16f);
+        LinearLayout.LayoutParams l3Lp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        l3Lp.topMargin = dp(4);
+        noticeCard.addView(noticeLine3Tv, l3Lp);
 
-        // طبقة البريق المائل المرسومة مباشرة على Canvas (لا تزيد ارتفاع البطاقة أبداً)
-        // المدة: 1.35 ثانية من الظهور حتى الخروج الكامل، ثم انتظار 3.5 ثوانٍ بعد الاختفاء قبل العودة
-        final Paint shimmerPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-        final View shimmerOverlay = new View(this) {
-            @Override
-            protected void onDraw(Canvas canvas) {
-                super.onDraw(canvas);
-                if (shimmerProgress < 0f || shimmerProgress > 1f) return;
-                int w = getWidth();
-                int h = getHeight();
-                if (w <= 0 || h <= 0) return;
-                float beamW = Math.max(dp(72), w * 0.28f);
-                float startX = w + beamW * 0.65f;
-                float endX = -beamW * 0.65f;
-                float cx = startX + (endX - startX) * shimmerProgress;
-                shimmerPaint.setShader(new LinearGradient(
-                        cx - beamW / 2f, 0f,
-                        cx + beamW / 2f, 0f,
-                        new int[] {
-                            0x00FFFFFF,
-                            0x26FDE68A,
-                            0x52FFFFFF,
-                            0x26FDE68A,
-                            0x00FFFFFF
-                        },
-                        null,
-                        Shader.TileMode.CLAMP
-                ));
-                canvas.save();
-                canvas.rotate(18f, cx, h / 2f);
-                canvas.drawRect(cx - beamW / 2f, -h, cx + beamW / 2f, h * 2f, shimmerPaint);
-                canvas.restore();
-            }
-        };
-        shimmerOverlay.setClickable(false);
-        shimmerOverlay.setFocusable(false);
-        noticeCard.addView(shimmerOverlay, new FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-
+        // مشغّل البريق الموحّد: 1.35 ثانية من اليمين لليسار ثم انتظار 3.5 ثوانٍ بعد الاختفاء (على البطاقة وجميع شارات PRO)
         shimmerRunnable = new Runnable() {
             @Override
             public void run() {
@@ -2341,13 +2362,17 @@ public class MiqatWidgetConfigActivity extends Activity {
                 shimmerAnimator.setInterpolator(new LinearInterpolator());
                 shimmerAnimator.addUpdateListener(anim -> {
                     shimmerProgress = (Float) anim.getAnimatedValue();
-                    shimmerOverlay.invalidate();
+                    for (int i = 0; i < shimmerViews.size(); i++) {
+                        shimmerViews.get(i).invalidate();
+                    }
                 });
                 shimmerAnimator.addListener(new AnimatorListenerAdapter() {
                     @Override
                     public void onAnimationEnd(Animator animation) {
                         shimmerProgress = -1f;
-                        shimmerOverlay.invalidate();
+                        for (int i = 0; i < shimmerViews.size(); i++) {
+                            shimmerViews.get(i).invalidate();
+                        }
                         if (!isFinishing() && (Build.VERSION.SDK_INT < Build.VERSION_CODES.JELLY_BEAN_MR1 || !isDestroyed())) {
                             shimmerHandler.postDelayed(shimmerRunnable, 3500L);
                         }
@@ -2360,7 +2385,7 @@ public class MiqatWidgetConfigActivity extends Activity {
 
         LinearLayout.LayoutParams noticeLp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        noticeLp.bottomMargin = dp(10);
+        noticeLp.bottomMargin = dp(12);
         root.addView(noticeCard, noticeLp);
 
         // أزرار معاينة سريعة داخل الإعدادات (عمودي PRO / أفقي PRO / معاينة المجاني المضبّب)
@@ -2481,19 +2506,62 @@ public class MiqatWidgetConfigActivity extends Activity {
         return ss;
     }
 
-    // شارة PRO فاخرة بتدرّج ذهبي معدني لامع + إطار ذهبي فاتح + نص زمردي داكن عريض
+    private void drawDiagonalShimmer(Canvas canvas, int w, int h, float cornerRadiusPx, Paint paint, Path clipPath, RectF rectF, boolean isBadge) {
+        if (shimmerProgress < 0f || shimmerProgress > 1f || w <= 0 || h <= 0) return;
+        float beamW = isBadge ? Math.max(dp(24), w * 0.58f) : Math.max(dp(74), w * 0.28f);
+        float startX = w + beamW * 0.65f;
+        float endX = -beamW * 0.65f;
+        float cx = startX + (endX - startX) * shimmerProgress;
+        int[] colors = isBadge
+                ? new int[] { 0x00FFFFFF, 0x48D1FAE5, 0xB8FFFFFF, 0x48D1FAE5, 0x00FFFFFF }
+                : new int[] { 0x00FFFFFF, 0x28FDE68A, 0x56FFFFFF, 0x28FDE68A, 0x00FFFFFF };
+        paint.setShader(new LinearGradient(
+                cx - beamW / 2f, 0f,
+                cx + beamW / 2f, 0f,
+                colors,
+                null,
+                Shader.TileMode.CLAMP
+        ));
+        clipPath.reset();
+        rectF.set(0f, 0f, w, h);
+        clipPath.addRoundRect(rectF, cornerRadiusPx, cornerRadiusPx, Path.Direction.CW);
+        canvas.save();
+        canvas.clipPath(clipPath);
+        canvas.rotate(18f, cx, h / 2f);
+        canvas.drawRect(cx - beamW / 2f, -h, cx + beamW / 2f, h * 2f, paint);
+        canvas.restore();
+    }
+
     private TextView makeProBadge(String txt) {
-        TextView badge = new TextView(this);
+        return makeProBadge(txt, false);
+    }
+
+    // شارة PRO فاخرة بتدرّج ذهبي معدني لامع + إطار ذهبي فاتح + نص زمردي داكن عريض + بريق لؤلؤي زمردي متزامن
+    private TextView makeProBadge(String txt, boolean compact) {
+        final Paint badgeShimmerPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        final Path badgeClipPath = new Path();
+        final RectF badgeRectF = new RectF();
+        final float badgeRadiusPx = dp(compact ? 12 : 16);
+
+        TextView badge = new TextView(this) {
+            @Override
+            protected void onDraw(Canvas canvas) {
+                super.onDraw(canvas);
+                drawDiagonalShimmer(canvas, getWidth(), getHeight(), badgeRadiusPx, badgeShimmerPaint, badgeClipPath, badgeRectF, true);
+            }
+        };
         badge.setText(txt);
         badge.setTextColor(Color.parseColor("#06261B"));
-        badge.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.2f);
+        badge.setTextSize(TypedValue.COMPLEX_UNIT_SP, compact ? 10.4f : 11.2f);
         badge.setTypeface(Typeface.create("sans-serif", Typeface.BOLD));
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
             badge.setLetterSpacing(0.08f);
-            badge.setElevation(dp(3));
+            badge.setElevation(dp(compact ? 2 : 3));
+            badge.setOutlineProvider(ViewOutlineProvider.BACKGROUND);
+            badge.setClipToOutline(true);
         }
         badge.setGravity(Gravity.CENTER);
-        badge.setPadding(dp(11), dp(4), dp(11), dp(4));
+        badge.setPadding(dp(compact ? 8 : 11), dp(compact ? 2 : 4), dp(compact ? 8 : 11), dp(compact ? 2 : 4));
         GradientDrawable gd = new GradientDrawable(
                 GradientDrawable.Orientation.BL_TR,
                 new int[] {
@@ -2503,9 +2571,10 @@ public class MiqatWidgetConfigActivity extends Activity {
                     Color.parseColor("#FFD19312")
                 }
         );
-        gd.setCornerRadius(dp(16));
+        gd.setCornerRadius(badgeRadiusPx);
         gd.setStroke(Math.max(2, dp(1)), Color.parseColor("#FFFFF6CC"));
         badge.setBackground(gd);
+        shimmerViews.add(badge);
         return badge;
     }
 
