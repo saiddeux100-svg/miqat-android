@@ -932,7 +932,7 @@ ${rowsXml}
 
     const colsXml = prayerSpecList.map((p) => `        <LinearLayout
             android:layout_width="0dp"
-            android:layout_height="match_parent"
+            android:layout_height="wrap_content"
             android:layout_weight="1"
             android:gravity="center"
             android:orientation="vertical"
@@ -992,17 +992,22 @@ ${rowsXml}
 
     return `<?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    android:id="@+id/widget_root"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@drawable/bg_mq_w_gold"
     android:gravity="center_vertical"
+    android:orientation="vertical">
+
+<LinearLayout
+    android:id="@+id/widget_root"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:background="@drawable/bg_mq_w_gold"
     android:layoutDirection="ltr"
     android:orientation="vertical"
-    android:paddingStart="12dp"
-    android:paddingTop="6dp"
-    android:paddingEnd="12dp"
-    android:paddingBottom="6dp">
+    android:paddingStart="10dp"
+    android:paddingTop="5dp"
+    android:paddingEnd="10dp"
+    android:paddingBottom="5dp">
 
     <LinearLayout
         android:layout_width="match_parent"
@@ -1076,11 +1081,11 @@ ${rowsXml}
 
         <ImageView
             android:id="@+id/iv_logo"
-            android:layout_width="32dp"
-            android:layout_height="32dp"
+            android:layout_width="26dp"
+            android:layout_height="26dp"
             android:background="@drawable/bg_mq_logo_ring_gold"
             android:contentDescription="Miqat"
-            android:padding="2dp"
+            android:padding="1.5dp"
             android:scaleType="fitCenter"
             android:src="@drawable/miqat_widget_logo" />
     </LinearLayout>
@@ -1089,15 +1094,14 @@ ${rowsXml}
         android:id="@+id/view_divider"
         android:layout_width="match_parent"
         android:layout_height="1dp"
-        android:layout_marginTop="4dp"
-        android:layout_marginBottom="4dp"
+        android:layout_marginTop="3dp"
+        android:layout_marginBottom="3dp"
         android:background="#28140E02"
         android:contentDescription="@null" />
 
     <LinearLayout
         android:layout_width="match_parent"
-        android:layout_height="0dp"
-        android:layout_weight="1"
+        android:layout_height="wrap_content"
         android:baselineAligned="false"
         android:gravity="center_vertical"
         android:layoutDirection="rtl"
@@ -1105,6 +1109,7 @@ ${rowsXml}
 
 ${colsXml}
     </LinearLayout>
+</LinearLayout>
 </LinearLayout>
 `;
   }
@@ -1134,8 +1139,8 @@ ${colsXml}
     android:configure="com.miqat.app.MiqatWidgetConfigActivity"
     android:description="@string/miqat_smart_widget_desc"
     android:initialLayout="@layout/widget_miqat_adaptive_vertical_thin"
-    android:minHeight="56dp"
-    android:minResizeHeight="48dp"
+    android:minHeight="40dp"
+    android:minResizeHeight="40dp"
     android:minResizeWidth="110dp"
     android:minWidth="110dp"
     android:previewLayout="@layout/widget_preview_adaptive"
@@ -1726,17 +1731,17 @@ public class MiqatAdaptiveWidgetProvider extends AppWidgetProvider {
             if (isHorizontal) {
                 float colW = Math.max(32f, (effW - 18f) / 6f);
                 float spByColW = colW / 3.45f;
-                float spByH = Math.max(9.5f, (effH - 40f) / 3.0f);
+                float spByH = Math.max(9.5f, (effH - 36f) / 3.2f);
                 timeSp = clamp(Math.min(spByColW, spByH), 9.5f, 18.0f);
                 lblSp = clamp(timeSp * 0.88f, 9.0f, 16.0f);
-                citySp = clamp(Math.min(effW / 14.5f, (effH - 18f) / 3.9f), 11.5f, 19.0f);
-                countSp = clamp(citySp * 0.86f, 10.0f, 16.0f);
+                citySp = clamp(Math.min(effW / 14.5f, (effH - 18f) / 3.9f), 11.0f, 18.5f);
+                countSp = clamp(citySp * 0.86f, 10.0f, 15.5f);
 
-                padH = Math.round(clamp(effW * 0.030f, 7f, 15f));
-                padV = Math.round(clamp(effH * 0.050f, 5f, 10f));
-                // مسافة رأسية قليلة وأنيقة لخانة الصلاة القادمة في الوضع الأفقي (6 أعمدة مع الشروق)
+                padH = Math.round(clamp(effW * 0.028f, 7f, 13f));
+                padV = Math.round(clamp(effH * 0.042f, 4f, 8f));
+                // مسافة رأسية مضغوطة وأنيقة حول مواقيت الصلاة دون أي فراغ علوي أو سفلي زائد
                 rowPadH = 2;
-                rowPadV = Math.round(clamp(effH * 0.040f, 3f, 6f));
+                rowPadV = Math.round(clamp(effH * 0.030f, 2f, 5f));
             } else {
                 float rowH = Math.max(16f, (effH - 54f) / 6f);
                 float spByH = rowH * 0.47f;
