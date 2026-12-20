@@ -70,7 +70,6 @@ if (fs.existsSync(assetsSrcDir)) {
   process.exit(1);
 }
 
-// تنظيف أي نسخ قديمة بنفس الاسم بامتداد مختلف لتفادي تعارض الموارد في أندرويد
 for (const { resName } of expectedThemes) {
   for (const ext of ['.jpg', '.jpeg', '.png', '.webp']) {
     const oldFile = path.join(drawableNodpi, `${resName}${ext}`);
@@ -82,7 +81,6 @@ let copiedCount = 0;
 let fallbackSrc = null;
 
 for (const { key, resName } of expectedThemes) {
-  // مطابقة ذكية تتجاهل المسافات المخفية وحالة الأحرف والامتداد
   const matched = availableFiles.find(f => {
     const norm = normalizeName(f);
     return norm.includes(resName) || norm.includes(key);
@@ -102,7 +100,6 @@ for (const { key, resName } of expectedThemes) {
   }
 }
 
-// ضمان عدم فشل البناء أبداً في حال نقص ملف واحد (نسخ احتياطي مؤقت)
 for (const { resName } of expectedThemes) {
   const exists = ['.jpg', '.png', '.webp'].some(ext => fs.existsSync(path.join(drawableNodpi, `${resName}${ext}`)));
   if (!exists && fallbackSrc) {
@@ -119,21 +116,21 @@ console.log(`✅ إجمالي الخلفيات المنسوخة من widget-asse
 const drawableDir = path.join(resDir, 'drawable');
 ensureDir(drawableDir);
 
-// زر "غير اللون" للثيمات الداكنة
+// زر "غير اللون" واضح وعالي التباين للثيمات الداكنة (خلفية داكنة شبه شفافة + إطار ذهبي)
 fs.writeFileSync(path.join(drawableDir, 'widget_btn_theme.xml'), `<?xml version="1.0" encoding="utf-8"?>
 <shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
-    <solid android:color="#33FFFFFF" />
-    <stroke android:width="1dp" android:color="#4DFFFFFF" />
-    <corners android:radius="20dp" />
+    <solid android:color="#8C000000" />
+    <stroke android:width="1.5dp" android:color="#E5B85B" />
+    <corners android:radius="22dp" />
 </shape>
 `);
 
-// زر "غير اللون" للثيم اللؤلؤي الفاتح
+// زر "غير اللون" واضح وعالي التباين للثيم اللؤلؤي الفاتح (خلفية بيضاء لؤلؤية + إطار وردي)
 fs.writeFileSync(path.join(drawableDir, 'widget_btn_theme_light.xml'), `<?xml version="1.0" encoding="utf-8"?>
 <shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
-    <solid android:color="#26A96E72" />
-    <stroke android:width="1dp" android:color="#59A96E72" />
-    <corners android:radius="20dp" />
+    <solid android:color="#E6FFFFFF" />
+    <stroke android:width="1.5dp" android:color="#B85E69" />
+    <corners android:radius="22dp" />
 </shape>
 `);
 
@@ -143,7 +140,7 @@ fs.writeFileSync(path.join(drawableDir, 'widget_progress_gold.xml'), `<?xml vers
     <item android:id="@android:id/background">
         <shape android:shape="rectangle">
             <corners android:radius="4dp" />
-            <solid android:color="#33999999" />
+            <solid android:color="#40999999" />
         </shape>
     </item>
     <item android:id="@android:id/progress">
@@ -184,12 +181,19 @@ for (const [name, [start, end]] of Object.entries(pills)) {
 }
 
 // ============================================================
-// 3. إنشاء واجهة الويجت المشتركة (Layout XML)
+// 3. دالة توليد واجهة الويجت (تُستخدم للويجت الحي ولمعاينة صفحة اختيار الويجت)
 // ============================================================
 const layoutDir = path.join(resDir, 'layout');
 ensureDir(layoutDir);
 
-fs.writeFileSync(path.join(layoutDir, 'widget_miqat_large.xml'), `<?xml version="1.0" encoding="utf-8"?>
+function buildWidgetLayoutXml({ bgDrawable, pillDrawable, isLight }) {
+  const primaryText   = isLight ? '#3D242C' : '#FFFFFF';
+  const secondaryText = isLight ? '#6B4E57' : '#D9FFFFFF';
+  const navText       = isLight ? '#4A2E37' : '#F0FFFFFF';
+  const accentColor   = isLight ? '#A96E72' : '#E5B85B';
+  const btnBg         = isLight ? '@drawable/widget_btn_theme_light' : '@drawable/widget_btn_theme';
+
+  return `<?xml version="1.0" encoding="utf-8"?>
 <RelativeLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/widget_root"
     android:layout_width="match_parent"
@@ -202,15 +206,18 @@ fs.writeFileSync(path.join(layoutDir, 'widget_miqat_large.xml'), `<?xml version=
         android:layout_width="match_parent"
         android:layout_height="match_parent"
         android:scaleType="centerCrop"
-        android:src="@drawable/widget_bg_emerald" />
+        android:src="${bgDrawable}" />
 
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="match_parent"
         android:orientation="vertical"
-        android:padding="14dp">
+        android:paddingStart="12dp"
+        android:paddingEnd="12dp"
+        android:paddingTop="10dp"
+        android:paddingBottom="10dp">
 
-        <!-- الشريط العلوي: المدينة والتاريخ + زر غير اللون -->
+        <!-- الشريط العلوي: الموقع والتاريخ يميناً + شريط تبديل اللون بالأسهم يساراً -->
         <RelativeLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content">
@@ -226,44 +233,81 @@ fs.writeFileSync(path.join(layoutDir, 'widget_miqat_large.xml'), `<?xml version=
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:text="ميقات • مواقيت الصلاة"
-                    android:textColor="#F5F3EB"
-                    android:textSize="12sp"
+                    android:textColor="${primaryText}"
+                    android:textSize="16sp"
                     android:textStyle="bold" />
 
                 <TextView
                     android:id="@+id/txt_hijri_date"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="--"
-                    android:textColor="#CCFFFFFF"
-                    android:textSize="11sp" />
+                    android:layout_marginTop="1dp"
+                    android:text="٢٤ جمادى الآخرة ١٤٤٨ هـ"
+                    android:textColor="${secondaryText}"
+                    android:textSize="13.5sp"
+                    android:textStyle="bold" />
             </LinearLayout>
 
-            <TextView
-                android:id="@+id/btn_change_theme"
+            <!-- زر غير اللون مع سهمين للتنقل يميناً ويساراً بين الثيمات -->
+            <LinearLayout
+                android:id="@+id/btn_theme_container"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_alignParentEnd="true"
                 android:layout_centerVertical="true"
-                android:background="@drawable/widget_btn_theme"
-                android:paddingStart="12dp"
-                android:paddingTop="5dp"
-                android:paddingEnd="12dp"
-                android:paddingBottom="5dp"
-                android:text="🎨 غير اللون"
-                android:textColor="#FFFFFF"
-                android:textSize="11sp"
-                android:textStyle="bold" />
+                android:background="${btnBg}"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:paddingStart="4dp"
+                android:paddingEnd="4dp"
+                android:paddingTop="4dp"
+                android:paddingBottom="4dp">
+
+                <TextView
+                    android:id="@+id/btn_prev_theme"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:paddingStart="7dp"
+                    android:paddingEnd="7dp"
+                    android:text="‹"
+                    android:textColor="${accentColor}"
+                    android:textSize="18sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/btn_change_theme"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:paddingStart="2dp"
+                    android:paddingEnd="2dp"
+                    android:text="🎨 غير اللون"
+                    android:textColor="${primaryText}"
+                    android:textSize="13.5sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/btn_next_theme"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:paddingStart="7dp"
+                    android:paddingEnd="7dp"
+                    android:text="›"
+                    android:textColor="${accentColor}"
+                    android:textSize="18sp"
+                    android:textStyle="bold" />
+            </LinearLayout>
         </RelativeLayout>
 
         <!-- القسم العلوي: الصلاة القادمة يميناً + مساحة المسجد وسطاً + المتبقي يساراً -->
+        <!-- الوزن 0.78 يضع الشريط الذهبي مباشرة أسفل عبارة ميقات بدون فراغ زائد -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="0dp"
-            android:layout_weight="1.25"
+            android:layout_weight="0.78"
             android:gravity="center_vertical"
             android:orientation="horizontal"
-            android:paddingTop="8dp">
+            android:paddingTop="2dp"
+            android:paddingBottom="2dp">
 
             <LinearLayout
                 android:layout_width="0dp"
@@ -277,8 +321,8 @@ fs.writeFileSync(path.join(layoutDir, 'widget_miqat_large.xml'), `<?xml version=
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:text="العصر"
-                    android:textColor="#E5B85B"
-                    android:textSize="18sp"
+                    android:textColor="${accentColor}"
+                    android:textSize="20sp"
                     android:textStyle="bold" />
 
                 <TextView
@@ -286,8 +330,8 @@ fs.writeFileSync(path.join(layoutDir, 'widget_miqat_large.xml'), `<?xml version=
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:text="15:13"
-                    android:textColor="#FFFFFF"
-                    android:textSize="22sp"
+                    android:textColor="${primaryText}"
+                    android:textSize="25sp"
                     android:textStyle="bold" />
             </LinearLayout>
 
@@ -309,8 +353,8 @@ fs.writeFileSync(path.join(layoutDir, 'widget_miqat_large.xml'), `<?xml version=
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:text="متبقي"
-                    android:textColor="#E5B85B"
-                    android:textSize="18sp"
+                    android:textColor="${accentColor}"
+                    android:textSize="20sp"
                     android:textStyle="bold" />
 
                 <TextView
@@ -318,105 +362,138 @@ fs.writeFileSync(path.join(layoutDir, 'widget_miqat_large.xml'), `<?xml version=
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:text="02:38"
-                    android:textColor="#FFFFFF"
-                    android:textSize="22sp"
+                    android:textColor="${primaryText}"
+                    android:textSize="25sp"
                     android:textStyle="bold" />
             </LinearLayout>
         </LinearLayout>
 
-        <!-- شريط التقدم الذهبي -->
+        <!-- شريط التقدم الذهبي في منتصف الويجت مباشرة أسفل عبارة ميقات -->
         <ProgressBar
             android:id="@+id/widget_progress"
             style="?android:attr/progressBarStyleHorizontal"
             android:layout_width="match_parent"
-            android:layout_height="6dp"
-            android:layout_marginTop="4dp"
-            android:layout_marginBottom="10dp"
+            android:layout_height="7dp"
+            android:layout_marginTop="2dp"
+            android:layout_marginBottom="8dp"
             android:max="100"
             android:progress="65"
             android:progressDrawable="@drawable/widget_progress_gold" />
 
-        <!-- جدول الصلوات (عمودان) -->
+        <!-- جدول الصلوات (عمودان) بوزن أكبر (1.35) لإتاحة مساحة واسعة وخطوط كبيرة -->
+        <!-- من اليمين إلى اليسار: الفجر، الشروق، الظهر يميناً | العصر، المغرب، العشاء يساراً -->
         <LinearLayout
             android:layout_width="match_parent"
-            android:layout_height="wrap_content"
+            android:layout_height="0dp"
+            android:layout_weight="1.35"
             android:orientation="horizontal">
 
-            <!-- العمود الأيمن: العصر، المغرب، العشاء -->
+            <!-- العمود الأيمن: الفجر، الشروق، الظهر -->
             <LinearLayout
                 android:layout_width="0dp"
-                android:layout_height="wrap_content"
+                android:layout_height="match_parent"
                 android:layout_weight="1"
                 android:layout_marginEnd="6dp"
                 android:orientation="vertical">
 
                 <LinearLayout
-                    android:id="@+id/row_asr"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:orientation="horizontal"
-                    android:padding="7dp">
-                    <TextView android:id="@+id/lbl_asr" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="العصر" android:textColor="#FFFFFF" android:textSize="13sp" android:textStyle="bold" />
-                    <TextView android:id="@+id/time_asr" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="15:13" android:textColor="#FFFFFF" android:textSize="13sp" android:textStyle="bold" />
-                </LinearLayout>
-
-                <LinearLayout
-                    android:id="@+id/row_maghrib"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:orientation="horizontal"
-                    android:padding="7dp">
-                    <TextView android:id="@+id/lbl_maghrib" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="المغرب" android:textColor="#FFFFFF" android:textSize="13sp" />
-                    <TextView android:id="@+id/time_maghrib" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="17:38" android:textColor="#FFFFFF" android:textSize="13sp" />
-                </LinearLayout>
-
-                <LinearLayout
-                    android:id="@+id/row_isha"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:orientation="horizontal"
-                    android:padding="7dp">
-                    <TextView android:id="@+id/lbl_isha" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="العشاء" android:textColor="#FFFFFF" android:textSize="13sp" />
-                    <TextView android:id="@+id/time_isha" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="19:05" android:textColor="#FFFFFF" android:textSize="13sp" />
-                </LinearLayout>
-            </LinearLayout>
-
-            <!-- العمود الأيسر: الفجر، الشروق، الظهر -->
-            <LinearLayout
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:layout_marginStart="6dp"
-                android:orientation="vertical">
-
-                <LinearLayout
                     android:id="@+id/row_fajr"
                     android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
+                    android:layout_height="0dp"
+                    android:layout_weight="1"
+                    android:layout_marginTop="2dp"
+                    android:layout_marginBottom="2dp"
+                    android:gravity="center_vertical"
                     android:orientation="horizontal"
-                    android:padding="7dp">
-                    <TextView android:id="@+id/lbl_fajr" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="الفجر" android:textColor="#FFFFFF" android:textSize="13sp" />
-                    <TextView android:id="@+id/time_fajr" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="05:42" android:textColor="#FFFFFF" android:textSize="13sp" />
+                    android:paddingStart="10dp"
+                    android:paddingEnd="10dp">
+                    <TextView android:id="@+id/lbl_fajr" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="الفجر" android:textColor="${primaryText}" android:textSize="17.5sp" android:textStyle="bold" />
+                    <TextView android:id="@+id/time_fajr" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="05:42" android:textColor="${primaryText}" android:textSize="17.5sp" android:textStyle="bold" />
                 </LinearLayout>
 
                 <LinearLayout
                     android:id="@+id/row_sunrise"
                     android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
+                    android:layout_height="0dp"
+                    android:layout_weight="1"
+                    android:layout_marginTop="2dp"
+                    android:layout_marginBottom="2dp"
+                    android:gravity="center_vertical"
                     android:orientation="horizontal"
-                    android:padding="7dp">
-                    <TextView android:id="@+id/lbl_sunrise" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="الشروق" android:textColor="#FFFFFF" android:textSize="13sp" />
-                    <TextView android:id="@+id/time_sunrise" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="07:18" android:textColor="#FFFFFF" android:textSize="13sp" />
+                    android:paddingStart="10dp"
+                    android:paddingEnd="10dp">
+                    <TextView android:id="@+id/lbl_sunrise" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="الشروق" android:textColor="${primaryText}" android:textSize="17.5sp" android:textStyle="bold" />
+                    <TextView android:id="@+id/time_sunrise" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="07:18" android:textColor="${primaryText}" android:textSize="17.5sp" android:textStyle="bold" />
                 </LinearLayout>
 
                 <LinearLayout
                     android:id="@+id/row_dhuhr"
                     android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
+                    android:layout_height="0dp"
+                    android:layout_weight="1"
+                    android:layout_marginTop="2dp"
+                    android:layout_marginBottom="2dp"
+                    android:gravity="center_vertical"
                     android:orientation="horizontal"
-                    android:padding="7dp">
-                    <TextView android:id="@+id/lbl_dhuhr" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="الظهر" android:textColor="#FFFFFF" android:textSize="13sp" />
-                    <TextView android:id="@+id/time_dhuhr" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="12:35" android:textColor="#FFFFFF" android:textSize="13sp" />
+                    android:paddingStart="10dp"
+                    android:paddingEnd="10dp">
+                    <TextView android:id="@+id/lbl_dhuhr" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="الظهر" android:textColor="${primaryText}" android:textSize="17.5sp" android:textStyle="bold" />
+                    <TextView android:id="@+id/time_dhuhr" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="12:35" android:textColor="${primaryText}" android:textSize="17.5sp" android:textStyle="bold" />
+                </LinearLayout>
+            </LinearLayout>
+
+            <!-- العمود الأيسر: العصر، المغرب، العشاء -->
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="1"
+                android:layout_marginStart="6dp"
+                android:orientation="vertical">
+
+                <LinearLayout
+                    android:id="@+id/row_asr"
+                    android:layout_width="match_parent"
+                    android:layout_height="0dp"
+                    android:layout_weight="1"
+                    android:layout_marginTop="2dp"
+                    android:layout_marginBottom="2dp"
+                    android:background="${pillDrawable}"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal"
+                    android:paddingStart="10dp"
+                    android:paddingEnd="10dp">
+                    <TextView android:id="@+id/lbl_asr" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="العصر" android:textColor="#FFFFFF" android:textSize="17.5sp" android:textStyle="bold" />
+                    <TextView android:id="@+id/time_asr" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="15:13" android:textColor="#FFFFFF" android:textSize="17.5sp" android:textStyle="bold" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:id="@+id/row_maghrib"
+                    android:layout_width="match_parent"
+                    android:layout_height="0dp"
+                    android:layout_weight="1"
+                    android:layout_marginTop="2dp"
+                    android:layout_marginBottom="2dp"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal"
+                    android:paddingStart="10dp"
+                    android:paddingEnd="10dp">
+                    <TextView android:id="@+id/lbl_maghrib" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="المغرب" android:textColor="${primaryText}" android:textSize="17.5sp" android:textStyle="bold" />
+                    <TextView android:id="@+id/time_maghrib" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="17:38" android:textColor="${primaryText}" android:textSize="17.5sp" android:textStyle="bold" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:id="@+id/row_isha"
+                    android:layout_width="match_parent"
+                    android:layout_height="0dp"
+                    android:layout_weight="1"
+                    android:layout_marginTop="2dp"
+                    android:layout_marginBottom="2dp"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal"
+                    android:paddingStart="10dp"
+                    android:paddingEnd="10dp">
+                    <TextView android:id="@+id/lbl_isha" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="العشاء" android:textColor="${primaryText}" android:textSize="17.5sp" android:textStyle="bold" />
+                    <TextView android:id="@+id/time_isha" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="19:05" android:textColor="${primaryText}" android:textSize="17.5sp" android:textStyle="bold" />
                 </LinearLayout>
             </LinearLayout>
         </LinearLayout>
@@ -425,21 +502,36 @@ fs.writeFileSync(path.join(layoutDir, 'widget_miqat_large.xml'), `<?xml version=
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="10dp"
+            android:layout_marginTop="8dp"
             android:gravity="center"
             android:orientation="horizontal">
 
-            <TextView android:id="@+id/nav_tasbih" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:text="📿\nالمسبحة" android:textColor="#E6FFFFFF" android:textSize="11sp" />
-            <TextView android:id="@+id/nav_calendar" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:text="📅\nالتقويم" android:textColor="#E6FFFFFF" android:textSize="11sp" />
-            <TextView android:id="@+id/nav_adhkar" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:text="🌙\nالأذكار" android:textColor="#E6FFFFFF" android:textSize="11sp" />
-            <TextView android:id="@+id/nav_qibla" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:text="🧭\nالقبلة" android:textColor="#E6FFFFFF" android:textSize="11sp" />
+            <TextView android:id="@+id/nav_tasbih" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:text="📿 المسبحة" android:textColor="${navText}" android:textSize="13.5sp" android:textStyle="bold" />
+            <TextView android:id="@+id/nav_calendar" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:text="📅 التقويم" android:textColor="${navText}" android:textSize="13.5sp" android:textStyle="bold" />
+            <TextView android:id="@+id/nav_adhkar" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:text="🌙 الأذكار" android:textColor="${navText}" android:textSize="13.5sp" android:textStyle="bold" />
+            <TextView android:id="@+id/nav_qibla" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:text="🧭 القبلة" android:textColor="${navText}" android:textSize="13.5sp" android:textStyle="bold" />
         </LinearLayout>
     </LinearLayout>
 </RelativeLayout>
-`);
+`;
+}
+
+// التخطيط الرئيسي (الكلاسيكي)
+fs.writeFileSync(path.join(layoutDir, 'widget_miqat_large.xml'), buildWidgetLayoutXml({
+  bgDrawable: '@drawable/widget_bg_emerald',
+  pillDrawable: '@drawable/widget_pill_emerald',
+  isLight: false
+}));
+
+// تخطيط المعاينة الكاملة للويجت الناعم في صفحة اختيار الويجت (يظهر المواقيت والأزرار وكل شيء)
+fs.writeFileSync(path.join(layoutDir, 'widget_miqat_soft_preview.xml'), buildWidgetLayoutXml({
+  bgDrawable: '@drawable/widget_bg_pearl',
+  pillDrawable: '@drawable/widget_pill_pearl',
+  isLight: true
+}));
 
 // ============================================================
-// 4. إنشاء ملفات إعدادات الويجتين (AppWidgetProviderInfo)
+// 4. إنشاء ملفات إعدادات الويجتين (مع previewLayout لإظهار المواقيت والأزرار في صفحة الاختيار)
 // ============================================================
 const xmlDir = path.join(resDir, 'xml');
 ensureDir(xmlDir);
@@ -448,6 +540,7 @@ ensureDir(xmlDir);
 fs.writeFileSync(path.join(xmlDir, 'miqat_widget_classic_info.xml'), `<?xml version="1.0" encoding="utf-8"?>
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
     android:initialLayout="@layout/widget_miqat_large"
+    android:previewLayout="@layout/widget_miqat_large"
     android:previewImage="@drawable/widget_bg_emerald"
     android:minWidth="250dp"
     android:minHeight="250dp"
@@ -461,7 +554,8 @@ fs.writeFileSync(path.join(xmlDir, 'miqat_widget_classic_info.xml'), `<?xml vers
 // ويجت 2: ميقات – لمسة ناعمة
 fs.writeFileSync(path.join(xmlDir, 'miqat_widget_soft_info.xml'), `<?xml version="1.0" encoding="utf-8"?>
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
-    android:initialLayout="@layout/widget_miqat_large"
+    android:initialLayout="@layout/widget_miqat_soft_preview"
+    android:previewLayout="@layout/widget_miqat_soft_preview"
     android:previewImage="@drawable/widget_bg_pearl"
     android:minWidth="250dp"
     android:minHeight="250dp"
@@ -473,12 +567,11 @@ fs.writeFileSync(path.join(xmlDir, 'miqat_widget_soft_info.xml'), `<?xml version
 `);
 
 // ============================================================
-// 5. إنشاء كلاسات Java للويجتين (المساعد + الكلاسيكي + الناعم)
+// 5. إنشاء كلاسات Java للويجتين (مع دعم السهم الأيمن والأيسر للتنقل بين الثيمات)
 // ============================================================
 const javaDir = path.join(androidMain, 'java', ...pkgName.split('.'));
 ensureDir(javaDir);
 
-// الكلاس المشترك لبناء وتحديث الواجهة (يدعم الوضع الداكن والوضع اللؤلؤي الفاتح تلقائياً)
 fs.writeFileSync(path.join(javaDir, 'MiqatWidgetHelper.java'), `package ${pkgName};
 
 import android.app.PendingIntent;
@@ -498,7 +591,8 @@ public class MiqatWidgetHelper {
             AppWidgetManager manager,
             int appWidgetId,
             Class<?> providerClass,
-            String cycleAction,
+            String nextAction,
+            String prevAction,
             int requestCodeBase,
             int bgResId,
             int pillResId,
@@ -513,14 +607,16 @@ public class MiqatWidgetHelper {
 
         // ألوان النصوص حسب الوضع (فاتح للؤلؤي، داكن للبقية)
         int primaryText = Color.parseColor(isLightMode ? "#3D242C" : "#FFFFFF");
-        int secondaryText = Color.parseColor(isLightMode ? "#6B4E57" : "#CCFFFFFF");
-        int navText = Color.parseColor(isLightMode ? "#4A2E37" : "#E6FFFFFF");
+        int secondaryText = Color.parseColor(isLightMode ? "#6B4E57" : "#D9FFFFFF");
+        int navText = Color.parseColor(isLightMode ? "#4A2E37" : "#F0FFFFFF");
         int accentColor = Color.parseColor(accentHex);
 
-        // زر "غير اللون"
-        views.setInt(R.id.btn_change_theme, "setBackgroundResource",
+        // زر "غير اللون" والأسهم
+        views.setInt(R.id.btn_theme_container, "setBackgroundResource",
                 isLightMode ? R.drawable.widget_btn_theme_light : R.drawable.widget_btn_theme);
         views.setTextColor(R.id.btn_change_theme, primaryText);
+        views.setTextColor(R.id.btn_prev_theme, accentColor);
+        views.setTextColor(R.id.btn_next_theme, accentColor);
 
         // البيانات النصية
         views.setTextViewText(R.id.txt_location_date, prefs.getString("location_date", "ميقات • مواقيت الصلاة"));
@@ -570,19 +666,28 @@ public class MiqatWidgetHelper {
             views.setTextColor(navId, navText);
         }
 
-        // ربط زر "غير اللون"
-        Intent themeIntent = new Intent(context, providerClass);
-        themeIntent.setAction(cycleAction);
-        PendingIntent themePending = PendingIntent.getBroadcast(
-            context, requestCodeBase, themeIntent, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
+        // ربط زر "غير اللون" والسهم الأيسر (التالي)
+        Intent nextIntent = new Intent(context, providerClass);
+        nextIntent.setAction(nextAction);
+        PendingIntent nextPending = PendingIntent.getBroadcast(
+            context, requestCodeBase, nextIntent, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
         );
-        views.setOnClickPendingIntent(R.id.btn_change_theme, themePending);
+        views.setOnClickPendingIntent(R.id.btn_change_theme, nextPending);
+        views.setOnClickPendingIntent(R.id.btn_next_theme, nextPending);
+
+        // ربط السهم الأيمن (السابق)
+        Intent prevIntent = new Intent(context, providerClass);
+        prevIntent.setAction(prevAction);
+        PendingIntent prevPending = PendingIntent.getBroadcast(
+            context, requestCodeBase + 1, prevIntent, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
+        );
+        views.setOnClickPendingIntent(R.id.btn_prev_theme, prevPending);
 
         // ربط فتح التطبيق عند الضغط على الاختصارات السفلية
         Intent openIntent = context.getPackageManager().getLaunchIntentForPackage(context.getPackageName());
         if (openIntent != null) {
             PendingIntent openPending = PendingIntent.getActivity(
-                context, requestCodeBase + 1, openIntent, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
+                context, requestCodeBase + 2, openIntent, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
             );
             for (int navId : navIds) {
                 views.setOnClickPendingIntent(navId, openPending);
@@ -606,7 +711,8 @@ import android.content.SharedPreferences;
 
 public class MiqatWidgetClassicProvider extends AppWidgetProvider {
 
-    public static final String ACTION_CYCLE_CLASSIC = "${pkgName}.ACTION_CYCLE_CLASSIC";
+    public static final String ACTION_NEXT_CLASSIC = "${pkgName}.ACTION_NEXT_CLASSIC";
+    public static final String ACTION_PREV_CLASSIC = "${pkgName}.ACTION_PREV_CLASSIC";
     private static final String KEY_THEME_CLASSIC = "theme_index_classic";
 
     private static final int[] BG_DRAWABLES = new int[]{
@@ -627,6 +733,7 @@ public class MiqatWidgetClassicProvider extends AppWidgetProvider {
     public void onUpdate(Context context, AppWidgetManager appWidgetManager, int[] appWidgetIds) {
         SharedPreferences prefs = context.getSharedPreferences(MiqatWidgetHelper.PREFS_NAME, Context.MODE_PRIVATE);
         int idx = prefs.getInt(KEY_THEME_CLASSIC, 0) % BG_DRAWABLES.length;
+        if (idx < 0) idx += BG_DRAWABLES.length;
 
         for (int appWidgetId : appWidgetIds) {
             MiqatWidgetHelper.renderWidget(
@@ -634,7 +741,8 @@ public class MiqatWidgetClassicProvider extends AppWidgetProvider {
                 appWidgetManager,
                 appWidgetId,
                 MiqatWidgetClassicProvider.class,
-                ACTION_CYCLE_CLASSIC,
+                ACTION_NEXT_CLASSIC,
+                ACTION_PREV_CLASSIC,
                 100,
                 BG_DRAWABLES[idx],
                 PILL_DRAWABLES[idx],
@@ -647,9 +755,12 @@ public class MiqatWidgetClassicProvider extends AppWidgetProvider {
     @Override
     public void onReceive(Context context, Intent intent) {
         super.onReceive(context, intent);
-        if (ACTION_CYCLE_CLASSIC.equals(intent.getAction())) {
+        String action = intent.getAction();
+        if (ACTION_NEXT_CLASSIC.equals(action) || ACTION_PREV_CLASSIC.equals(action)) {
             SharedPreferences prefs = context.getSharedPreferences(MiqatWidgetHelper.PREFS_NAME, Context.MODE_PRIVATE);
-            int next = (prefs.getInt(KEY_THEME_CLASSIC, 0) + 1) % BG_DRAWABLES.length;
+            int current = prefs.getInt(KEY_THEME_CLASSIC, 0);
+            int delta = ACTION_NEXT_CLASSIC.equals(action) ? 1 : -1;
+            int next = (current + delta + BG_DRAWABLES.length) % BG_DRAWABLES.length;
             prefs.edit().putInt(KEY_THEME_CLASSIC, next).apply();
 
             AppWidgetManager manager = AppWidgetManager.getInstance(context);
@@ -672,7 +783,8 @@ import android.content.SharedPreferences;
 
 public class MiqatWidgetSoftProvider extends AppWidgetProvider {
 
-    public static final String ACTION_CYCLE_SOFT = "${pkgName}.ACTION_CYCLE_SOFT";
+    public static final String ACTION_NEXT_SOFT = "${pkgName}.ACTION_NEXT_SOFT";
+    public static final String ACTION_PREV_SOFT = "${pkgName}.ACTION_PREV_SOFT";
     private static final String KEY_THEME_SOFT = "theme_index_soft";
 
     private static final int[] BG_DRAWABLES = new int[]{
@@ -703,6 +815,7 @@ public class MiqatWidgetSoftProvider extends AppWidgetProvider {
     public void onUpdate(Context context, AppWidgetManager appWidgetManager, int[] appWidgetIds) {
         SharedPreferences prefs = context.getSharedPreferences(MiqatWidgetHelper.PREFS_NAME, Context.MODE_PRIVATE);
         int idx = prefs.getInt(KEY_THEME_SOFT, 0) % BG_DRAWABLES.length;
+        if (idx < 0) idx += BG_DRAWABLES.length;
 
         for (int appWidgetId : appWidgetIds) {
             MiqatWidgetHelper.renderWidget(
@@ -710,7 +823,8 @@ public class MiqatWidgetSoftProvider extends AppWidgetProvider {
                 appWidgetManager,
                 appWidgetId,
                 MiqatWidgetSoftProvider.class,
-                ACTION_CYCLE_SOFT,
+                ACTION_NEXT_SOFT,
+                ACTION_PREV_SOFT,
                 200,
                 BG_DRAWABLES[idx],
                 PILL_DRAWABLES[idx],
@@ -723,9 +837,12 @@ public class MiqatWidgetSoftProvider extends AppWidgetProvider {
     @Override
     public void onReceive(Context context, Intent intent) {
         super.onReceive(context, intent);
-        if (ACTION_CYCLE_SOFT.equals(intent.getAction())) {
+        String action = intent.getAction();
+        if (ACTION_NEXT_SOFT.equals(action) || ACTION_PREV_SOFT.equals(action)) {
             SharedPreferences prefs = context.getSharedPreferences(MiqatWidgetHelper.PREFS_NAME, Context.MODE_PRIVATE);
-            int next = (prefs.getInt(KEY_THEME_SOFT, 0) + 1) % BG_DRAWABLES.length;
+            int current = prefs.getInt(KEY_THEME_SOFT, 0);
+            int delta = ACTION_NEXT_SOFT.equals(action) ? 1 : -1;
+            int next = (current + delta + BG_DRAWABLES.length) % BG_DRAWABLES.length;
             prefs.edit().putInt(KEY_THEME_SOFT, next).apply();
 
             AppWidgetManager manager = AppWidgetManager.getInstance(context);
@@ -749,7 +866,8 @@ if (!manifest.includes('MiqatWidgetClassicProvider')) {
             android:exported="true">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-                <action android:name="${pkgName}.ACTION_CYCLE_CLASSIC" />
+                <action android:name="${pkgName}.ACTION_NEXT_CLASSIC" />
+                <action android:name="${pkgName}.ACTION_PREV_CLASSIC" />
             </intent-filter>
             <meta-data
                 android:name="android.appwidget.provider"
@@ -768,7 +886,8 @@ if (!manifest.includes('MiqatWidgetSoftProvider')) {
             android:exported="true">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-                <action android:name="${pkgName}.ACTION_CYCLE_SOFT" />
+                <action android:name="${pkgName}.ACTION_NEXT_SOFT" />
+                <action android:name="${pkgName}.ACTION_PREV_SOFT" />
             </intent-filter>
             <meta-data
                 android:name="android.appwidget.provider"
@@ -780,4 +899,4 @@ if (!manifest.includes('MiqatWidgetSoftProvider')) {
 }
 
 fs.writeFileSync(manifestPath, manifest, 'utf8');
-console.log('🎉 تم إعداد ويجت ميقات (كلاسيكي + لمسة ناعمة) بنجاح تام!');
+console.log('🎉 تم إعداد ويجت ميقات (كلاسيكي + لمسة ناعمة) بالمعاينة الكاملة وأسهم التنقل بنجاح تام!');
