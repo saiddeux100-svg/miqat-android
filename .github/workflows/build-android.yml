@@ -154,6 +154,9 @@ jobs:
       - name: Sync Web Assets to Android
         run: npx cap sync android
 
+      - name: Setup Miqat Custom Widgets (Classic & Soft)
+        run: node setup-widget.mjs
+
       - name: Configure Google Play Signing Keystore (for AAB Release)
         if: github.event.inputs.build_type == 'aab'
         env:
