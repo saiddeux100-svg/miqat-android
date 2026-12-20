@@ -5258,20 +5258,35 @@ public class MiqatDailyReminderReceiver extends BroadcastReceiver {
 import android.Manifest;
 import android.app.Activity;
 import android.app.AlertDialog;
-import android.app.TimePickerDialog;
+import android.app.Dialog;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
+import android.graphics.Color;
+import android.graphics.Typeface;
+import android.graphics.drawable.ColorDrawable;
+import android.graphics.drawable.GradientDrawable;
 import android.media.AudioAttributes;
 import android.media.MediaPlayer;
 import android.media.Ringtone;
 import android.media.RingtoneManager;
 import android.net.Uri;
 import android.os.Build;
+import android.util.DisplayMetrics;
+import android.util.TypedValue;
+import android.view.ContextThemeWrapper;
+import android.view.Gravity;
+import android.view.ViewGroup;
+import android.view.Window;
+import android.widget.Button;
+import android.widget.LinearLayout;
+import android.widget.NumberPicker;
+import android.widget.TextView;
 import androidx.activity.result.ActivityResult;
 import androidx.core.app.ActivityCompat;
 import androidx.core.content.ContextCompat;
+import java.util.Locale;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
@@ -5370,6 +5385,28 @@ public class MiqatDailyReminderPlugin extends Plugin {
         call.resolve();
     }
 
+    private int dp(Context ctx, int v) {
+        return Math.round(TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v, ctx.getResources().getDisplayMetrics()));
+    }
+
+    private NumberPicker createWheelNumberPicker(Activity act, int minVal, int maxVal, int initVal) {
+        Context darkCtx = new ContextThemeWrapper(act, android.R.style.Theme_DeviceDefault_Dialog);
+        NumberPicker np = new NumberPicker(darkCtx);
+        np.setMinValue(minVal);
+        np.setMaxValue(maxVal);
+        np.setValue(initVal);
+        np.setWrapSelectorWheel(true);
+        np.setDescendantFocusability(NumberPicker.FOCUS_BLOCK_DESCENDANTS);
+        np.setFormatter(val -> String.format(Locale.US, "%02d", val));
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            DisplayMetrics dm = act.getResources().getDisplayMetrics();
+            np.setTextColor(Color.WHITE);
+            np.setTextSize(TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, 28f, dm));
+            np.setSelectionDividerHeight(0);
+        }
+        return np;
+    }
+
     @PluginMethod
     public void pickTime(PluginCall call) {
         Activity act = getActivity();
@@ -5377,6 +5414,11 @@ public class MiqatDailyReminderPlugin extends Plugin {
         if (act == null || ctx == null) {
             call.resolve();
             return;
+        }
+        if (call.hasOption("lang")) {
+            ctx.getSharedPreferences(MiqatDailyReminderReceiver.PREFS_DAILY, Context.MODE_PRIVATE).edit()
+                    .putString("lang", call.getString("lang", "ar"))
+                    .apply();
         }
         final int initH = call.hasOption("hour")
                 ? Math.max(0, Math.min(23, call.getInt("hour", MiqatDailyReminderReceiver.getHour(ctx))))
@@ -5387,22 +5429,126 @@ public class MiqatDailyReminderPlugin extends Plugin {
 
         final boolean[] done = new boolean[] { false };
         act.runOnUiThread(() -> {
-            TimePickerDialog dlg = new TimePickerDialog(
-                    act,
-                    (view, selectedHour, selectedMinute) -> {
-                        if (done[0]) return;
-                        done[0] = true;
-                        ctx.getSharedPreferences(MiqatDailyReminderReceiver.PREFS_DAILY, Context.MODE_PRIVATE).edit()
-                                .putInt("hour", selectedHour)
-                                .putInt("minute", selectedMinute)
-                                .apply();
-                        MiqatDailyReminderReceiver.ensureScheduledIfEnabled(ctx);
-                        call.resolve(buildSettingsObj(ctx));
-                    },
-                    initH,
-                    initM,
-                    true
+            Dialog dlg = new Dialog(act);
+            dlg.requestWindowFeature(Window.FEATURE_NO_TITLE);
+            if (dlg.getWindow() != null) {
+                dlg.getWindow().setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
+            }
+
+            LinearLayout card = new LinearLayout(act);
+            card.setOrientation(LinearLayout.VERTICAL);
+            card.setGravity(Gravity.CENTER_HORIZONTAL);
+            card.setPadding(dp(act, 20), dp(act, 18), dp(act, 20), dp(act, 16));
+            GradientDrawable cardBg = new GradientDrawable(
+                    GradientDrawable.Orientation.TOP_BOTTOM,
+                    new int[] { Color.parseColor("#FF0B1411"), Color.parseColor("#FF050908") }
             );
+            cardBg.setCornerRadius(dp(act, 22));
+            cardBg.setStroke(dp(act, 1), Color.parseColor("#66F5C842"));
+            card.setBackground(cardBg);
+
+            TextView titleTv = new TextView(act);
+            titleTv.setText(tr(ctx, "وقت الإشعار اليومي", "Heure de notification", "Daily Notification Time"));
+            titleTv.setTextColor(Color.parseColor("#F9D977"));
+            titleTv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15.5f);
+            titleTv.setTypeface(null, Typeface.BOLD);
+            titleTv.setGravity(Gravity.CENTER);
+            LinearLayout.LayoutParams tLp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            tLp.bottomMargin = dp(act, 10);
+            card.addView(titleTv, tLp);
+
+            LinearLayout wheelRow = new LinearLayout(act);
+            wheelRow.setOrientation(LinearLayout.HORIZONTAL);
+            wheelRow.setLayoutDirection(LinearLayout.LAYOUT_DIRECTION_LTR);
+            wheelRow.setGravity(Gravity.CENTER);
+            wheelRow.setPadding(dp(act, 8), dp(act, 6), dp(act, 8), dp(act, 6));
+
+            NumberPicker hourPicker = createWheelNumberPicker(act, 0, 23, initH);
+            NumberPicker minPicker = createWheelNumberPicker(act, 0, 59, initM);
+
+            TextView colonTv = new TextView(act);
+            colonTv.setText(":");
+            colonTv.setTextColor(Color.WHITE);
+            colonTv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 30f);
+            colonTv.setTypeface(null, Typeface.BOLD);
+            colonTv.setGravity(Gravity.CENTER);
+            colonTv.setPadding(dp(act, 14), 0, dp(act, 14), dp(act, 4));
+
+            wheelRow.addView(hourPicker, new LinearLayout.LayoutParams(dp(act, 92), dp(act, 175)));
+            wheelRow.addView(colonTv, new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+            wheelRow.addView(minPicker, new LinearLayout.LayoutParams(dp(act, 92), dp(act, 175)));
+            card.addView(wheelRow, new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
+            LinearLayout btnRow = new LinearLayout(act);
+            btnRow.setOrientation(LinearLayout.HORIZONTAL);
+            btnRow.setGravity(Gravity.CENTER);
+            LinearLayout.LayoutParams brLp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            brLp.topMargin = dp(act, 14);
+
+            Button cancelBtn = new Button(act);
+            cancelBtn.setText(tr(ctx, "إلغاء", "Annuler", "Cancel"));
+            cancelBtn.setAllCaps(false);
+            cancelBtn.setTextColor(Color.parseColor("#CBD5E1"));
+            cancelBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f);
+            cancelBtn.setTypeface(null, Typeface.BOLD);
+            GradientDrawable cancelBg = new GradientDrawable();
+            cancelBg.setColor(Color.parseColor("#1AFFFFFF"));
+            cancelBg.setCornerRadius(dp(act, 12));
+            cancelBtn.setBackground(cancelBg);
+            cancelBtn.setOnClickListener(v -> {
+                if (done[0]) return;
+                done[0] = true;
+                dlg.dismiss();
+                JSObject res = buildSettingsObj(ctx);
+                res.put("cancelled", true);
+                call.resolve(res);
+            });
+
+            Button okBtn = new Button(act);
+            okBtn.setText(tr(ctx, "حفظ", "OK", "Save"));
+            okBtn.setAllCaps(false);
+            okBtn.setTextColor(Color.parseColor("#06261B"));
+            okBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f);
+            okBtn.setTypeface(null, Typeface.BOLD);
+            GradientDrawable okBg = new GradientDrawable(
+                    GradientDrawable.Orientation.TL_BR,
+                    new int[] { Color.parseColor("#FFF9D977"), Color.parseColor("#FFD4A024") }
+            );
+            okBg.setCornerRadius(dp(act, 12));
+            okBtn.setBackground(okBg);
+            okBtn.setOnClickListener(v -> {
+                if (done[0]) return;
+                done[0] = true;
+                int selH = hourPicker.getValue();
+                int selM = minPicker.getValue();
+                dlg.dismiss();
+                ctx.getSharedPreferences(MiqatDailyReminderReceiver.PREFS_DAILY, Context.MODE_PRIVATE).edit()
+                        .putInt("hour", selH)
+                        .putInt("minute", selM)
+                        .apply();
+                MiqatDailyReminderReceiver.ensureScheduledIfEnabled(ctx);
+                call.resolve(buildSettingsObj(ctx));
+            });
+
+            LinearLayout.LayoutParams cBtnLp = new LinearLayout.LayoutParams(0, dp(act, 42), 1f);
+            cBtnLp.setMargins(dp(act, 4), 0, dp(act, 4), 0);
+            LinearLayout.LayoutParams oBtnLp = new LinearLayout.LayoutParams(0, dp(act, 42), 1f);
+            oBtnLp.setMargins(dp(act, 4), 0, dp(act, 4), 0);
+
+            if ("ar".equals(MiqatDailyReminderReceiver.getLang(ctx))) {
+                btnRow.addView(cancelBtn, cBtnLp);
+                btnRow.addView(okBtn, oBtnLp);
+            } else {
+                btnRow.addView(cancelBtn, cBtnLp);
+                btnRow.addView(okBtn, oBtnLp);
+            }
+            card.addView(btnRow, brLp);
+
+            dlg.setContentView(card);
             dlg.setOnCancelListener(d -> {
                 if (done[0]) return;
                 done[0] = true;
@@ -5411,6 +5557,10 @@ public class MiqatDailyReminderPlugin extends Plugin {
                 call.resolve(res);
             });
             dlg.show();
+            if (dlg.getWindow() != null) {
+                int dlgW = Math.min(dp(act, 300), Math.round(act.getResources().getDisplayMetrics().widthPixels * 0.86f));
+                dlg.getWindow().setLayout(dlgW, ViewGroup.LayoutParams.WRAP_CONTENT);
+            }
         });
     }
 
@@ -7559,29 +7709,29 @@ if (fs.existsSync(WEB_DIR)) {
 
       if (l === "fr") {
         return {
+          isRtl: false,
           title: "Notification quotidienne",
-          subOn: "Activée à " + tStr + " • " + soundDesc,
-          subOff: "Désactivée — aucune notification quotidienne",
-          timeBtn: "⏰ " + tStr,
+          timeText: tStr,
+          ringLabel: "Sonnerie",
           ringBtn: "🔔 " + soundDesc,
           testBtn: "Tester"
         };
       }
       if (l === "en") {
         return {
-          title: "Daily Phone Notification",
-          subOn: "Active at " + tStr + " • " + soundDesc,
-          subOff: "Disabled — no daily notifications",
-          timeBtn: "⏰ " + tStr,
+          isRtl: false,
+          title: "Daily Notification",
+          timeText: tStr,
+          ringLabel: "Tone",
           ringBtn: "🔔 " + soundDesc,
           testBtn: "Test"
         };
       }
       return {
+        isRtl: true,
         title: "إشعار آية ودعاء اليوم",
-        subOn: "مفعّل يومياً الساعة " + tStr + " • " + soundDesc,
-        subOff: "معطّل — لن تصلك إشعارات يومية",
-        timeBtn: "⏰ الوقت " + tStr,
+        timeText: tStr,
+        ringLabel: "اختر الرنة",
         ringBtn: "🔔 " + soundDesc,
         testBtn: "تجربة"
       };
@@ -7620,33 +7770,34 @@ if (fs.existsSync(WEB_DIR)) {
       const st = document.createElement("style");
       st.id = "mqDailyNotifCss";
       st.textContent = [
-        ".mq-daily-notif-card { flex-shrink: 0; margin: 10px 0 12px; padding: 11px 12px; border-radius: 16px; background: rgba(12, 62, 45, 0.88); border: 1px solid rgba(245, 200, 66, 0.42); display: flex; flex-direction: column; gap: 9px; box-shadow: 0 4px 14px rgba(0,0,0,0.22); }",
+        ".mq-daily-notif-card { flex-shrink: 0; margin: 10px 0 12px; padding: 11px 12px; border-radius: 16px; background: rgba(12, 62, 45, 0.88); border: 1px solid rgba(245, 200, 66, 0.42); display: flex; flex-direction: column; gap: 10px; box-shadow: 0 4px 14px rgba(0,0,0,0.22); }",
         "body.theme-blue .mq-daily-notif-card { background: rgba(15, 138, 95, 0.12); border-color: rgba(15, 138, 95, 0.42); }",
-        ".mq-dn-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }",
-        ".mq-dn-info { display: flex; align-items: center; gap: 9px; min-width: 0; flex: 1; }",
-        ".mq-dn-ico { width: 34px; height: 34px; border-radius: 10px; background: rgba(245, 200, 66, 0.16); border: 1px solid rgba(245, 200, 66, 0.42); display: inline-flex; align-items: center; justify-content: center; font-size: 1.05rem; flex-shrink: 0; }",
-        ".mq-dn-txt { min-width: 0; flex: 1; display: flex; flex-direction: column; gap: 2px; }",
-        ".mq-dn-title { font-size: 0.86rem; font-weight: 800; color: #f8fafc; line-height: 1.25; }",
+        ".mq-dn-top { display: flex; align-items: center; justify-content: space-between; gap: 7px; }",
+        ".mq-dn-info { display: flex; align-items: center; gap: 8px; min-width: 0; flex: 1; }",
+        ".mq-dn-ico { width: 32px; height: 32px; border-radius: 10px; background: rgba(245, 200, 66, 0.16); border: 1px solid rgba(245, 200, 66, 0.42); display: inline-flex; align-items: center; justify-content: center; font-size: 1rem; flex-shrink: 0; }",
+        ".mq-dn-title { font-size: 0.83rem; font-weight: 800; color: #f8fafc; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }",
         "body.theme-blue .mq-dn-title { color: #0f172a; }",
-        ".mq-dn-sub { font-size: 0.72rem; font-weight: 500; color: #cbd5e1; line-height: 1.35; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }",
-        "body.theme-blue .mq-dn-sub { color: #475569; }",
-        ".mq-dn-switch { position: relative; display: inline-block; width: 46px; height: 26px; flex-shrink: 0; cursor: pointer; }",
+        ".mq-dn-switch { position: relative; display: inline-block; width: 44px; height: 25px; flex-shrink: 0; cursor: pointer; }",
         ".mq-dn-switch input { opacity: 0; width: 0; height: 0; position: absolute; }",
         ".mq-dn-slider { position: absolute; inset: 0; border-radius: 999px; background: rgba(148, 163, 184, 0.38); border: 1px solid rgba(255,255,255,0.22); transition: background 0.2s ease; }",
-        ".mq-dn-slider::before { content: ''; position: absolute; width: 20px; height: 20px; left: 2px; top: 2px; border-radius: 50%; background: #ffffff; box-shadow: 0 2px 5px rgba(0,0,0,0.3); transition: transform 0.2s ease; }",
+        ".mq-dn-slider::before { content: ''; position: absolute; width: 19px; height: 19px; left: 2px; top: 2px; border-radius: 50%; background: #ffffff; box-shadow: 0 2px 5px rgba(0,0,0,0.3); transition: transform 0.2s ease; }",
         ".mq-dn-switch input:checked + .mq-dn-slider { background: #10b981; border-color: #34d399; }",
-        ".mq-dn-switch input:checked + .mq-dn-slider::before { transform: translateX(20px); }",
-        ".mq-dn-actions { display: flex; align-items: center; gap: 6px; padding-top: 8px; border-top: 1px solid rgba(255,255,255,0.12); }",
+        ".mq-dn-switch input:checked + .mq-dn-slider::before { transform: translateX(19px); }",
+        ".mq-dn-actions { display: flex; align-items: center; gap: 7px; padding-top: 9px; border-top: 1px solid rgba(255,255,255,0.12); }",
         "body.theme-blue .mq-dn-actions { border-top-color: rgba(15, 23, 42, 0.12); }",
-        ".mq-dn-actions.hidden { display: none; }",
-        ".mq-dn-pill { border-radius: 10px; padding: 7px 9px; font-size: 0.73rem; font-weight: 700; cursor: pointer; border: 1px solid rgba(255,255,255,0.18); background: rgba(255,255,255,0.09); color: #f8fafc; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; transition: transform 0.12s ease, background 0.16s ease; }",
-        ".mq-dn-pill:active { transform: scale(0.96); }",
-        ".mq-dn-pill.time { flex: 0 0 auto; background: rgba(245, 200, 66, 0.18); border-color: rgba(245, 200, 66, 0.55); color: #fde68a; }",
-        ".mq-dn-pill.ring { flex: 1; min-width: 0; }",
-        ".mq-dn-pill.test { flex: 0 0 auto; padding: 7px 10px; background: rgba(16, 185, 129, 0.24); border-color: rgba(52, 211, 153, 0.55); color: #ecfdf5; }",
+        ".mq-dn-actions.hidden, .mq-dn-pill.hidden { display: none; }",
+        ".mq-dn-pill { border-radius: 11px; padding: 7px 10px; font-size: 0.75rem; font-weight: 700; cursor: pointer; border: 1px solid rgba(255,255,255,0.18); background: rgba(255,255,255,0.09); color: #f8fafc; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; transition: transform 0.12s ease, background 0.16s ease; }",
+        ".mq-dn-pill:active { transform: scale(0.95); }",
+        ".mq-dn-pill.time { flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center; gap: 5px; padding: 5.5px 10px; border-radius: 11px; background: linear-gradient(135deg, #f7d358 0%, #d49b1a 100%); border: 1px solid #fff0b3; color: #082419; font-size: 0.8rem; font-weight: 800; direction: ltr; font-variant-numeric: tabular-nums; box-shadow: 0 2px 8px rgba(212, 155, 26, 0.32); }",
+        ".mq-dn-pill.ring { flex: 1; min-width: 0; padding: 7.5px 10px; background: rgba(255,255,255,0.10); border-color: rgba(245, 200, 66, 0.30); }",
+        ".mq-dn-pill.test { flex: 0 0 auto; padding: 7.5px 11px; background: rgba(16, 185, 129, 0.24); border-color: rgba(52, 211, 153, 0.55); color: #ecfdf5; }",
+        ".mq-dn-ring-cue { flex: 0 0 auto; display: inline-flex; align-items: center; gap: 5px; color: #f9d977; font-size: 0.77rem; font-weight: 800; white-space: nowrap; cursor: pointer; user-select: none; }",
+        ".mq-dn-ring-arrow { width: 16px; height: 16px; display: inline-flex; align-items: center; justify-content: center; color: #f9d977; flex-shrink: 0; }",
+        ".mq-dn-ring-arrow.ltr { transform: scaleX(-1); }",
         "body.theme-blue .mq-dn-pill { background: rgba(15, 23, 42, 0.06); border-color: rgba(15, 23, 42, 0.18); color: #0f172a; }",
-        "body.theme-blue .mq-dn-pill.time { background: rgba(245, 200, 66, 0.22); border-color: #d97706; color: #78350f; }",
+        "body.theme-blue .mq-dn-pill.time { background: linear-gradient(135deg, #f7d358 0%, #d49b1a 100%); border-color: #b47b08; color: #082419; }",
         "body.theme-blue .mq-dn-pill.test { background: #0f8a5f; border-color: #0f8a5f; color: #ffffff; }",
+        "body.theme-blue .mq-dn-ring-cue, body.theme-blue .mq-dn-ring-arrow { color: #0f6b4b; }",
         ".mq-dn-time-input { position: fixed; left: -9999px; opacity: 0; pointer-events: none; }"
       ].join(" ");
       document.head.appendChild(st);
@@ -7657,18 +7808,22 @@ if (fs.existsSync(WEB_DIR)) {
       if (!card) return;
       const s = getDailyStrings();
       const titleEl = card.querySelector(".mq-dn-title");
-      const subEl = card.querySelector(".mq-dn-sub");
       const chk = card.querySelector("#mqDailyNotifToggle");
       const acts = card.querySelector(".mq-dn-actions");
       const timeBtn = card.querySelector("#mqDailyTimeBtn");
+      const timeTxt = card.querySelector("#mqDailyTimeTxt");
+      const ringLbl = card.querySelector("#mqDailyRingLbl");
+      const ringArrow = card.querySelector("#mqDailyRingArrow");
       const ringBtn = card.querySelector("#mqDailyRingBtn");
       const testBtn = card.querySelector("#mqDailyTestNotifBtn");
       const timeInp = card.querySelector("#mqDailyTimeFallbackInput");
       if (titleEl) titleEl.textContent = s.title;
-      if (subEl) subEl.textContent = state.enabled ? s.subOn : s.subOff;
       if (chk) chk.checked = Boolean(state.enabled);
       if (acts) acts.classList.toggle("hidden", !state.enabled);
-      if (timeBtn) timeBtn.textContent = s.timeBtn;
+      if (timeBtn) timeBtn.classList.toggle("hidden", !state.enabled);
+      if (timeTxt) timeTxt.textContent = s.timeText;
+      if (ringLbl) ringLbl.textContent = s.ringLabel;
+      if (ringArrow) ringArrow.classList.toggle("ltr", !s.isRtl);
       if (ringBtn) ringBtn.textContent = s.ringBtn;
       if (testBtn) testBtn.textContent = s.testBtn;
       if (timeInp) timeInp.value = formatTime24(state.hour, state.minute);
@@ -7678,22 +7833,35 @@ if (fs.existsSync(WEB_DIR)) {
       const card = document.createElement("div");
       card.id = "mqDailyNotifTopBar";
       card.className = "mq-daily-notif-card";
+      const clockSvg =
+        '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+          '<circle cx="12" cy="12" r="9.5"/>' +
+          '<polyline points="12 7 12 12 15.5 14"/>' +
+        '</svg>';
+      const arrowSvg =
+        '<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">' +
+          '<path d="M21 10.75H10.6V7.6c0-.5-.6-.8-1-.45L4.1 11.55c-.3.24-.3.66 0 .9l5.5 4.4c.4.35 1 .05 1-.45v-3.15H21v-2.5z"/>' +
+        '</svg>';
       card.innerHTML =
         '<div class="mq-dn-top">' +
           '<div class="mq-dn-info">' +
             '<span class="mq-dn-ico">🔔</span>' +
-            '<div class="mq-dn-txt">' +
-              '<span class="mq-dn-title"></span>' +
-              '<span class="mq-dn-sub"></span>' +
-            '</div>' +
+            '<span class="mq-dn-title"></span>' +
           '</div>' +
+          '<button type="button" class="mq-dn-pill time" id="mqDailyTimeBtn">' +
+            clockSvg +
+            '<span id="mqDailyTimeTxt"></span>' +
+          '</button>' +
           '<label class="mq-dn-switch">' +
             '<input type="checkbox" id="mqDailyNotifToggle" />' +
             '<span class="mq-dn-slider"></span>' +
           '</label>' +
         '</div>' +
         '<div class="mq-dn-actions">' +
-          '<button type="button" class="mq-dn-pill time" id="mqDailyTimeBtn"></button>' +
+          '<span class="mq-dn-ring-cue" id="mqDailyRingCue">' +
+            '<span id="mqDailyRingLbl"></span>' +
+            '<span class="mq-dn-ring-arrow" id="mqDailyRingArrow">' + arrowSvg + '</span>' +
+          '</span>' +
           '<button type="button" class="mq-dn-pill ring" id="mqDailyRingBtn"></button>' +
           '<button type="button" class="mq-dn-pill test" id="mqDailyTestNotifBtn"></button>' +
           '<input type="time" class="mq-dn-time-input" id="mqDailyTimeFallbackInput" />' +
@@ -7726,7 +7894,11 @@ if (fs.existsSync(WEB_DIR)) {
         ev.stopPropagation();
         const plug = getPlugin();
         if (plug && typeof plug.pickTime === "function") {
-          plug.pickTime({ hour: state.hour, minute: state.minute }).then(applyPluginResult).catch(() => {});
+          plug.pickTime({
+            hour: state.hour,
+            minute: state.minute,
+            lang: (typeof lang !== "undefined" && lang) ? lang : "ar"
+          }).then(applyPluginResult).catch(() => {});
         } else if (timeInp) {
           if (typeof timeInp.showPicker === "function") {
             try { timeInp.showPicker(); } catch (_) { timeInp.click(); }
@@ -7737,6 +7909,13 @@ if (fs.existsSync(WEB_DIR)) {
       });
 
       const ringBtn = card.querySelector("#mqDailyRingBtn");
+      const ringCue = card.querySelector("#mqDailyRingCue");
+      if (ringCue) {
+        ringCue.addEventListener("click", (ev) => {
+          ev.stopPropagation();
+          if (ringBtn) ringBtn.click();
+        });
+      }
       ringBtn.addEventListener("click", (ev) => {
         ev.stopPropagation();
         const plug = getPlugin();
