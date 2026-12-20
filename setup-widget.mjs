@@ -28,6 +28,13 @@ function getPackageName() {
   return 'com.miqat.app';
 }
 
+function normalizeName(str) {
+  return str
+    .normalize('NFKC')
+    .replace(/[\s\u200B-\u200F\u202A-\u202E\uFEFF]/g, '')
+    .toLowerCase();
+}
+
 if (!fs.existsSync(androidMain)) {
   console.error('❌ مجلد android/app/src/main غير موجود بعد. تأكد من تشغيل السكربت بعد npx cap add android.');
   process.exit(1);
@@ -37,33 +44,74 @@ const pkgName = getPackageName();
 console.log(`✅ تم اكتشاف اسم الحزمة: ${pkgName}`);
 
 // ============================================================
-// 1. نسخ الصور السبع (4 كلاسيكية + 3 ناعمة) إلى drawable-nodpi
+// 1. نسخ الصور السبع (4 كلاسيكية + 3 ناعمة) بذكاء وتنظيف الأسماء تلقائياً
 // ============================================================
 const drawableNodpi = path.join(resDir, 'drawable-nodpi');
 ensureDir(drawableNodpi);
 
-const bgFiles = [
+const expectedThemes = [
   // القسم الكلاسيكي
-  'widget_bg_emerald.jpg',
-  'widget_bg_lapis.jpg',
-  'widget_bg_burgundy.jpg',
-  'widget_bg_kiswah.jpg',
+  { key: 'emerald',  resName: 'widget_bg_emerald' },
+  { key: 'lapis',    resName: 'widget_bg_lapis' },
+  { key: 'burgundy', resName: 'widget_bg_burgundy' },
+  { key: 'kiswah',   resName: 'widget_bg_kiswah' },
   // قسم لمسة ناعمة
-  'widget_bg_pearl.jpg',
-  'widget_bg_lavender.jpg',
-  'widget_bg_rose.jpg'
+  { key: 'pearl',    resName: 'widget_bg_pearl' },
+  { key: 'lavender', resName: 'widget_bg_lavender' },
+  { key: 'rose',     resName: 'widget_bg_rose' }
 ];
 
-for (const file of bgFiles) {
-  const src = path.join(assetsSrcDir, file);
-  const dest = path.join(drawableNodpi, file);
-  if (fs.existsSync(src)) {
-    fs.copyFileSync(src, dest);
-    console.log(`🖼️ تم نسخ الخلفية: ${file}`);
-  } else {
-    console.warn(`⚠️ الصورة غير موجودة في widget-assets: ${file}`);
+let availableFiles = [];
+if (fs.existsSync(assetsSrcDir)) {
+  availableFiles = fs.readdirSync(assetsSrcDir).filter(f => !f.startsWith('.'));
+  console.log('📂 الملفات الموجودة في widget-assets:', JSON.stringify(availableFiles));
+} else {
+  console.error('❌ مجلد widget-assets غير موجود في المستودع!');
+  process.exit(1);
+}
+
+// تنظيف أي نسخ قديمة بنفس الاسم بامتداد مختلف لتفادي تعارض الموارد في أندرويد
+for (const { resName } of expectedThemes) {
+  for (const ext of ['.jpg', '.jpeg', '.png', '.webp']) {
+    const oldFile = path.join(drawableNodpi, `${resName}${ext}`);
+    if (fs.existsSync(oldFile)) fs.unlinkSync(oldFile);
   }
 }
+
+let copiedCount = 0;
+let fallbackSrc = null;
+
+for (const { key, resName } of expectedThemes) {
+  // مطابقة ذكية تتجاهل المسافات المخفية وحالة الأحرف والامتداد
+  const matched = availableFiles.find(f => {
+    const norm = normalizeName(f);
+    return norm.includes(resName) || norm.includes(key);
+  });
+
+  if (matched) {
+    const src = path.join(assetsSrcDir, matched);
+    const rawExt = path.extname(matched.trim()).toLowerCase();
+    const safeExt = rawExt === '.png' ? '.png' : rawExt === '.webp' ? '.webp' : '.jpg';
+    const dest = path.join(drawableNodpi, `${resName}${safeExt}`);
+    fs.copyFileSync(src, dest);
+    if (!fallbackSrc) fallbackSrc = dest;
+    copiedCount++;
+    console.log(`🖼️ تم نسخ الخلفية بنجاح: "${matched}"  --->  ${resName}${safeExt}`);
+  } else {
+    console.warn(`⚠️ لم يتم العثور على ملف مطابق لـ ${resName} في widget-assets`);
+  }
+}
+
+// ضمان عدم فشل البناء أبداً في حال نقص ملف واحد (نسخ احتياطي مؤقت)
+for (const { resName } of expectedThemes) {
+  const exists = ['.jpg', '.png', '.webp'].some(ext => fs.existsSync(path.join(drawableNodpi, `${resName}${ext}`)));
+  if (!exists && fallbackSrc) {
+    const fallbackExt = path.extname(fallbackSrc);
+    fs.copyFileSync(fallbackSrc, path.join(drawableNodpi, `${resName}${fallbackExt}`));
+    console.warn(`🛡️ تم استخدام خلفية بديلة مؤقتاً لـ ${resName} لتفادي فشل البناء.`);
+  }
+}
+console.log(`✅ إجمالي الخلفيات المنسوخة من widget-assets: ${copiedCount}/${expectedThemes.length}`);
 
 // ============================================================
 // 2. إنشاء ملفات الألوان والأزرار وشريط التقدم (Drawables)
