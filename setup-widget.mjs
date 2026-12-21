@@ -50,15 +50,16 @@ const drawableNodpi = path.join(resDir, 'drawable-nodpi');
 ensureDir(drawableNodpi);
 
 const expectedThemes = [
-  // القسم الكلاسيكي
+  // القسم الكلاسيكي (4 صور)
   { key: 'emerald',  resName: 'widget_bg_emerald' },
   { key: 'lapis',    resName: 'widget_bg_lapis' },
   { key: 'burgundy', resName: 'widget_bg_burgundy' },
   { key: 'kiswah',   resName: 'widget_bg_kiswah' },
-  // قسم لمسة ناعمة
+  // قسم لمسة ناعمة (4 صور)
   { key: 'pearl',    resName: 'widget_bg_pearl' },
   { key: 'lavender', resName: 'widget_bg_lavender' },
-  { key: 'rose',     resName: 'widget_bg_rose' }
+  { key: 'rose',     resName: 'widget_bg_rose' },
+  { key: 'mint',     resName: 'widget_bg_mint' }
 ];
 
 let availableFiles = [];
@@ -184,10 +185,11 @@ const pills = {
   widget_pill_lapis:    ['#2563EB', '#1D4ED8'],
   widget_pill_burgundy: ['#BE123C', '#881337'],
   widget_pill_kiswah:   ['#D99B26', '#B47B15'],
-  // لمسة ناعمة
+  // لمسة ناعمة (4 صور)
   widget_pill_pearl:    ['#D17A84', '#B85E69'],
   widget_pill_lavender: ['#9333EA', '#6B21A8'],
-  widget_pill_rose:     ['#C95B72', '#9A3B52']
+  widget_pill_rose:     ['#C95B72', '#9A3B52'],
+  widget_pill_mint:     ['#0D9488', '#0F766E']
 };
 
 for (const [name, [start, end]] of Object.entries(pills)) {
@@ -749,6 +751,8 @@ public class MiqatWidgetClassicProvider extends AppWidgetProvider {
     public static final String ACTION_NEXT_CLASSIC = "${pkgName}.ACTION_NEXT_CLASSIC";
     public static final String ACTION_PREV_CLASSIC = "${pkgName}.ACTION_PREV_CLASSIC";
     private static final String KEY_THEME_CLASSIC = "theme_index_classic";
+    private static final String KEY_ALLOWED_CLASSIC = "allowed_themes_classic";
+    private static final String KEY_CYCLE_TS_CLASSIC = "cycle_ts_classic";
 
     private static final int[] BG_DRAWABLES = new int[]{
         R.drawable.widget_bg_emerald,
@@ -764,11 +768,54 @@ public class MiqatWidgetClassicProvider extends AppWidgetProvider {
         R.drawable.widget_pill_kiswah
     };
 
+    private static int[] getAllowedIndices(SharedPreferences prefs) {
+        String csv = prefs.getString(KEY_ALLOWED_CLASSIC, "0,1,2,3");
+        java.util.ArrayList<Integer> list = new java.util.ArrayList<>();
+        if (csv != null && !csv.trim().isEmpty()) {
+            for (String s : csv.split(",")) {
+                try {
+                    int v = Integer.parseInt(s.trim());
+                    if (v >= 0 && v < BG_DRAWABLES.length && !list.contains(v)) list.add(v);
+                } catch (Exception ignored) {}
+            }
+        }
+        if (list.isEmpty()) {
+            for (int i = 0; i < BG_DRAWABLES.length; i++) list.add(i);
+        }
+        int[] out = new int[list.size()];
+        for (int i = 0; i < list.size(); i++) out[i] = list.get(i);
+        return out;
+    }
+
+    private static int stepAllowed(SharedPreferences prefs, int delta, boolean manual) {
+        int[] allowed = getAllowedIndices(prefs);
+        int cur = prefs.getInt(KEY_THEME_CLASSIC, allowed[0]);
+        int pos = -1;
+        for (int i = 0; i < allowed.length; i++) {
+            if (allowed[i] == cur) { pos = i; break; }
+        }
+        if (pos == -1) {
+            int first = allowed[0];
+            prefs.edit().putInt(KEY_THEME_CLASSIC, first).apply();
+            return first;
+        }
+        if (allowed.length <= 1) return allowed[0];
+        long now = System.currentTimeMillis();
+        long last = prefs.getLong(KEY_CYCLE_TS_CLASSIC, 0L);
+        if (!manual && (now - last) < 18L * 60L * 1000L) return allowed[pos];
+        int nextPos = (pos + delta + allowed.length) % allowed.length;
+        int nextTheme = allowed[nextPos];
+        prefs.edit()
+                .putInt(KEY_THEME_CLASSIC, nextTheme)
+                .putLong(KEY_CYCLE_TS_CLASSIC, now)
+                .apply();
+        return nextTheme;
+    }
+
     @Override
     public void onUpdate(Context context, AppWidgetManager appWidgetManager, int[] appWidgetIds) {
         SharedPreferences prefs = context.getSharedPreferences(MiqatWidgetHelper.PREFS_NAME, Context.MODE_PRIVATE);
-        int idx = prefs.getInt(KEY_THEME_CLASSIC, 0) % BG_DRAWABLES.length;
-        if (idx < 0) idx += BG_DRAWABLES.length;
+        int idx = stepAllowed(prefs, 1, false);
 
         for (int appWidgetId : appWidgetIds) {
             MiqatWidgetHelper.renderWidget(
@@ -793,10 +840,8 @@ public class MiqatWidgetClassicProvider extends AppWidgetProvider {
         String action = intent.getAction();
         if (ACTION_NEXT_CLASSIC.equals(action) || ACTION_PREV_CLASSIC.equals(action)) {
             SharedPreferences prefs = context.getSharedPreferences(MiqatWidgetHelper.PREFS_NAME, Context.MODE_PRIVATE);
-            int current = prefs.getInt(KEY_THEME_CLASSIC, 0);
             int delta = ACTION_NEXT_CLASSIC.equals(action) ? 1 : -1;
-            int next = (current + delta + BG_DRAWABLES.length) % BG_DRAWABLES.length;
-            prefs.edit().putInt(KEY_THEME_CLASSIC, next).apply();
+            stepAllowed(prefs, delta, true);
 
             AppWidgetManager manager = AppWidgetManager.getInstance(context);
             int[] ids = manager.getAppWidgetIds(new ComponentName(context, MiqatWidgetClassicProvider.class));
@@ -821,36 +866,85 @@ public class MiqatWidgetSoftProvider extends AppWidgetProvider {
     public static final String ACTION_NEXT_SOFT = "${pkgName}.ACTION_NEXT_SOFT";
     public static final String ACTION_PREV_SOFT = "${pkgName}.ACTION_PREV_SOFT";
     private static final String KEY_THEME_SOFT = "theme_index_soft";
+    private static final String KEY_ALLOWED_SOFT = "allowed_themes_soft";
+    private static final String KEY_CYCLE_TS_SOFT = "cycle_ts_soft";
 
     private static final int[] BG_DRAWABLES = new int[]{
         R.drawable.widget_bg_pearl,
         R.drawable.widget_bg_lavender,
-        R.drawable.widget_bg_rose
+        R.drawable.widget_bg_rose,
+        R.drawable.widget_bg_mint
     };
 
     private static final int[] PILL_DRAWABLES = new int[]{
         R.drawable.widget_pill_pearl,
         R.drawable.widget_pill_lavender,
-        R.drawable.widget_pill_rose
+        R.drawable.widget_pill_rose,
+        R.drawable.widget_pill_mint
     };
 
     private static final boolean[] IS_LIGHT = new boolean[]{
         true,   // اللؤلؤي الوردي الفاتح
         false,  // البنفسجي اللافندر
-        false   // الوردي المخملي
+        false,  // الوردي المخملي
+        true    // النعناعي الهادئ
     };
 
     private static final String[] ACCENT_COLORS = new String[]{
         "#A96E72", // ذهب وردي دافئ للوضع الفاتح
         "#E5B85B", // ذهبي للبنفسجي
-        "#E8B4B8"  // ذهب وردي ناعم للوردي المخملي
+        "#E8B4B8", // ذهب وردي ناعم للوردي المخملي
+        "#0F766E"  // أخضر زمردي ناعم للنعناعي
     };
+
+    private static int[] getAllowedIndices(SharedPreferences prefs) {
+        String csv = prefs.getString(KEY_ALLOWED_SOFT, "0,1,2,3");
+        java.util.ArrayList<Integer> list = new java.util.ArrayList<>();
+        if (csv != null && !csv.trim().isEmpty()) {
+            for (String s : csv.split(",")) {
+                try {
+                    int v = Integer.parseInt(s.trim());
+                    if (v >= 0 && v < BG_DRAWABLES.length && !list.contains(v)) list.add(v);
+                } catch (Exception ignored) {}
+            }
+        }
+        if (list.isEmpty()) {
+            for (int i = 0; i < BG_DRAWABLES.length; i++) list.add(i);
+        }
+        int[] out = new int[list.size()];
+        for (int i = 0; i < list.size(); i++) out[i] = list.get(i);
+        return out;
+    }
+
+    private static int stepAllowed(SharedPreferences prefs, int delta, boolean manual) {
+        int[] allowed = getAllowedIndices(prefs);
+        int cur = prefs.getInt(KEY_THEME_SOFT, allowed[0]);
+        int pos = -1;
+        for (int i = 0; i < allowed.length; i++) {
+            if (allowed[i] == cur) { pos = i; break; }
+        }
+        if (pos == -1) {
+            int first = allowed[0];
+            prefs.edit().putInt(KEY_THEME_SOFT, first).apply();
+            return first;
+        }
+        if (allowed.length <= 1) return allowed[0];
+        long now = System.currentTimeMillis();
+        long last = prefs.getLong(KEY_CYCLE_TS_SOFT, 0L);
+        if (!manual && (now - last) < 18L * 60L * 1000L) return allowed[pos];
+        int nextPos = (pos + delta + allowed.length) % allowed.length;
+        int nextTheme = allowed[nextPos];
+        prefs.edit()
+                .putInt(KEY_THEME_SOFT, nextTheme)
+                .putLong(KEY_CYCLE_TS_SOFT, now)
+                .apply();
+        return nextTheme;
+    }
 
     @Override
     public void onUpdate(Context context, AppWidgetManager appWidgetManager, int[] appWidgetIds) {
         SharedPreferences prefs = context.getSharedPreferences(MiqatWidgetHelper.PREFS_NAME, Context.MODE_PRIVATE);
-        int idx = prefs.getInt(KEY_THEME_SOFT, 0) % BG_DRAWABLES.length;
-        if (idx < 0) idx += BG_DRAWABLES.length;
+        int idx = stepAllowed(prefs, 1, false);
 
         for (int appWidgetId : appWidgetIds) {
             MiqatWidgetHelper.renderWidget(
@@ -875,10 +969,8 @@ public class MiqatWidgetSoftProvider extends AppWidgetProvider {
         String action = intent.getAction();
         if (ACTION_NEXT_SOFT.equals(action) || ACTION_PREV_SOFT.equals(action)) {
             SharedPreferences prefs = context.getSharedPreferences(MiqatWidgetHelper.PREFS_NAME, Context.MODE_PRIVATE);
-            int current = prefs.getInt(KEY_THEME_SOFT, 0);
             int delta = ACTION_NEXT_SOFT.equals(action) ? 1 : -1;
-            int next = (current + delta + BG_DRAWABLES.length) % BG_DRAWABLES.length;
-            prefs.edit().putInt(KEY_THEME_SOFT, next).apply();
+            stepAllowed(prefs, delta, true);
 
             AppWidgetManager manager = AppWidgetManager.getInstance(context);
             int[] ids = manager.getAppWidgetIds(new ComponentName(context, MiqatWidgetSoftProvider.class));

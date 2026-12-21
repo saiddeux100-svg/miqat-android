@@ -667,6 +667,23 @@ console.log("==> [1c/6] توليد الويجت الذكي المتأقلم ال
     "utf8"
   );
 
+  // أيقونة التبديل السريع بين الألوان المختارة على الشاشة الرئيسية
+  fs.writeFileSync(
+    path.join(drawableDir, "ic_mq_w_palette.xml"),
+    `<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="20dp"
+    android:height="20dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M12,3c-4.97,0 -9,4.03 -9,9s4.03,9 9,9c0.83,0 1.5,-0.67 1.5,-1.5 0,-0.39 -0.15,-0.74 -0.39,-1.01 -0.23,-0.26 -0.38,-0.61 -0.38,-0.99 0,-0.83 0.67,-1.5 1.5,-1.5H16c2.76,0 5,-2.24 5,-5 0,-4.42 -4.03,-8 -9,-8zM6.5,12c-0.83,0 -1.5,-0.67 -1.5,-1.5S5.67,9 6.5,9 8,9.67 8,10.5 7.33,12 6.5,12zM9.5,8C8.67,8 8,7.33 8,6.5S8.67,5 9.5,5s1.5,0.67 1.5,1.5S10.33,8 9.5,8zM14.5,8c-0.83,0 -1.5,-0.67 -1.5,-1.5S13.67,5 14.5,5s1.5,0.67 1.5,1.5S15.33,8 14.5,8zM17.5,12c-0.83,0 -1.5,-0.67 -1.5,-1.5S16.67,9 17.5,9s1.5,0.67 1.5,1.5 -0.67,1.5 -1.5,1.5z" />
+</vector>
+`,
+    "utf8"
+  );
+
   // تنظيف خلفيات الويجت القديمة إن وُجدت
   if (fs.existsSync(drawableDir)) {
     for (const fn of fs.readdirSync(drawableDir)) {
@@ -887,6 +904,19 @@ console.log("==> [1c/6] توليد الويجت الذكي المتأقلم ال
             android:src="@drawable/ic_mq_w_tune"
             android:tint="${goldAccent}" />
 
+        <ImageButton
+            android:id="@+id/btn_next_theme"
+            android:layout_width="26dp"
+            android:layout_height="26dp"
+            android:layout_marginEnd="4dp"
+            android:background="@android:color/transparent"
+            android:contentDescription="Next Color"
+            android:padding="3.5dp"
+            android:scaleType="fitCenter"
+            android:src="@drawable/ic_mq_w_palette"
+            android:tint="${goldAccent}"
+            android:visibility="gone" />
+
         <ImageView
             android:id="@+id/iv_lock_badge"
             android:layout_width="17dp"
@@ -1057,6 +1087,19 @@ ${rowsXml}
             android:src="@drawable/ic_mq_w_tune"
             android:tint="${goldAccent}" />
 
+        <ImageButton
+            android:id="@+id/btn_next_theme"
+            android:layout_width="23dp"
+            android:layout_height="23dp"
+            android:layout_marginEnd="3dp"
+            android:background="@android:color/transparent"
+            android:contentDescription="Next Color"
+            android:padding="2.5dp"
+            android:scaleType="fitCenter"
+            android:src="@drawable/ic_mq_w_palette"
+            android:tint="${goldAccent}"
+            android:visibility="gone" />
+
         <ImageView
             android:id="@+id/iv_lock_badge"
             android:layout_width="15dp"
@@ -1218,14 +1261,30 @@ import java.util.Locale;
 public class MiqatAdaptiveWidgetProvider extends AppWidgetProvider {
     public static final String PREFS_DATA = "miqat_adaptive_widget_data";
     public static final String PREFS_CFG = "miqat_adaptive_widget_prefs";
+    public static final String ACTION_CYCLE_THEME = "com.miqat.app.ACTION_ADAPTIVE_CYCLE_THEME";
     public static final int DEFAULT_TRIAL_DAYS = 60;
     public static final int DEFAULT_STAGE2_DAYS = 60;
     public static final String DEFAULT_DEV_PASS_HASH = "${WIDGET_DEV_PASSWORD_HASH}";
 
     @Override
+    public void onReceive(Context context, Intent intent) {
+        super.onReceive(context, intent);
+        if (context != null && intent != null && ACTION_CYCLE_THEME.equals(intent.getAction())) {
+            int wid = intent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID);
+            if (wid != AppWidgetManager.INVALID_APPWIDGET_ID) {
+                advanceThemeIndex(context, wid, true);
+                updateSingleWidget(context, AppWidgetManager.getInstance(context), wid, null);
+            } else {
+                updateAllWidgets(context);
+            }
+        }
+    }
+
+    @Override
     public void onUpdate(Context context, AppWidgetManager appWidgetManager, int[] appWidgetIds) {
         if (appWidgetIds == null) return;
         for (int id : appWidgetIds) {
+            advanceThemeIndex(context, id, false);
             updateSingleWidget(context, appWidgetManager, id, null);
         }
     }
@@ -1261,33 +1320,94 @@ public class MiqatAdaptiveWidgetProvider extends AppWidgetProvider {
         } catch (Exception ignored) {}
     }
 
-    public static void saveWidgetConfig(Context context, int appWidgetId, String theme, String fontWeight) {
+    public static String normalizeThemesCsv(String csv) {
+        if (csv == null || csv.trim().isEmpty()) return "gold";
+        String[] parts = csv.split(",");
+        StringBuilder sb = new StringBuilder();
+        for (String raw : parts) {
+            String t = raw == null ? "" : raw.trim().toLowerCase(Locale.US);
+            if (t.isEmpty()) continue;
+            if (sb.indexOf("," + t + ",") >= 0) continue;
+            if (sb.length() == 0) sb.append(",");
+            sb.append(t).append(",");
+        }
+        if (sb.length() <= 2) return "gold";
+        return sb.substring(1, sb.length() - 1);
+    }
+
+    public static String[] getThemesList(Context ctx, int id) {
+        SharedPreferences sp = ctx.getSharedPreferences(PREFS_CFG, Context.MODE_PRIVATE);
+        String defCsv = sp.getString("default_themes", sp.getString("default_theme", "gold"));
+        String csv = sp.getString("themes_" + id, sp.getString("theme_" + id, defCsv));
+        return normalizeThemesCsv(csv).split(",");
+    }
+
+    public static void advanceThemeIndex(Context ctx, int id, boolean forceManual) {
+        String[] list = getThemesList(ctx, id);
+        if (list.length <= 1) return;
+        SharedPreferences sp = ctx.getSharedPreferences(PREFS_CFG, Context.MODE_PRIVATE);
+        long now = System.currentTimeMillis();
+        long last = sp.getLong("theme_cycle_ts_" + id, 0L);
+        if (!forceManual && (now - last) < 18L * 60L * 1000L) return;
+        int cur = sp.getInt("theme_idx_" + id, 0);
+        int next = (cur + 1) % list.length;
+        sp.edit()
+                .putInt("theme_idx_" + id, next)
+                .putString("theme_" + id, list[next])
+                .putLong("theme_cycle_ts_" + id, now)
+                .apply();
+    }
+
+    public static void saveWidgetThemesList(Context context, int appWidgetId, String themesCsv, String fontWeight) {
+        String norm = normalizeThemesCsv(themesCsv);
+        String first = norm.split(",")[0];
         context.getSharedPreferences(PREFS_CFG, Context.MODE_PRIVATE).edit()
-                .putString("theme_" + appWidgetId, theme)
+                .putString("themes_" + appWidgetId, norm)
+                .putString("theme_" + appWidgetId, first)
+                .putInt("theme_idx_" + appWidgetId, 0)
                 .putString("font_" + appWidgetId, fontWeight)
-                .putString("default_theme", theme)
+                .putString("default_themes", norm)
+                .putString("default_theme", first)
                 .putString("default_font", fontWeight)
                 .apply();
     }
 
-    public static void saveDefaultWidgetConfig(Context context, String theme, String fontWeight) {
+    public static void saveDefaultWidgetThemesList(Context context, String themesCsv, String fontWeight) {
+        String norm = normalizeThemesCsv(themesCsv);
+        String first = norm.split(",")[0];
         SharedPreferences.Editor ed = context.getSharedPreferences(PREFS_CFG, Context.MODE_PRIVATE).edit();
-        ed.putString("default_theme", theme).putString("default_font", fontWeight);
+        ed.putString("default_themes", norm)
+          .putString("default_theme", first)
+          .putString("default_font", fontWeight);
         try {
             AppWidgetManager mgr = AppWidgetManager.getInstance(context);
             int[] ids = mgr.getAppWidgetIds(new ComponentName(context, MiqatAdaptiveWidgetProvider.class));
             if (ids != null) {
                 for (int id : ids) {
-                    ed.putString("theme_" + id, theme).putString("font_" + id, fontWeight);
+                    ed.putString("themes_" + id, norm)
+                      .putString("theme_" + id, first)
+                      .putInt("theme_idx_" + id, 0)
+                      .putString("font_" + id, fontWeight);
                 }
             }
         } catch (Exception ignored) {}
         ed.apply();
     }
 
+    public static void saveWidgetConfig(Context context, int appWidgetId, String theme, String fontWeight) {
+        saveWidgetThemesList(context, appWidgetId, theme, fontWeight);
+    }
+
+    public static void saveDefaultWidgetConfig(Context context, String theme, String fontWeight) {
+        saveDefaultWidgetThemesList(context, theme, fontWeight);
+    }
+
     public static String getTheme(Context ctx, int id) {
+        String[] list = getThemesList(ctx, id);
         SharedPreferences sp = ctx.getSharedPreferences(PREFS_CFG, Context.MODE_PRIVATE);
-        return sp.getString("theme_" + id, sp.getString("default_theme", "gold"));
+        int idx = sp.getInt("theme_idx_" + id, 0);
+        if (idx < 0 || idx >= list.length) idx = 0;
+        return list[idx];
     }
 
     public static String getFontWeight(Context ctx, int id) {
@@ -1837,6 +1957,12 @@ public class MiqatAdaptiveWidgetProvider extends AppWidgetProvider {
             }
 
             rv.setInt(R.id.btn_config, "setColorFilter", "gold".equals(theme) ? accentTxt : mutedTxt);
+            String[] multiList = getThemesList(context, appWidgetId);
+            boolean showCycleBtn = !freeLocked && multiList.length > 1;
+            rv.setViewVisibility(R.id.btn_next_theme, showCycleBtn ? View.VISIBLE : View.GONE);
+            if (showCycleBtn) {
+                rv.setInt(R.id.btn_next_theme, "setColorFilter", "gold".equals(theme) ? accentTxt : mutedTxt);
+            }
 
             rv.setTextViewText(R.id.tv_city, city);
             rv.setTextColor(R.id.tv_city, primaryTxt);
@@ -1925,6 +2051,18 @@ public class MiqatAdaptiveWidgetProvider extends AppWidgetProvider {
                     PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
             );
             rv.setOnClickPendingIntent(R.id.btn_config, cfgPi);
+
+            Intent cycleIntent = new Intent(context, MiqatAdaptiveWidgetProvider.class);
+            cycleIntent.setAction(ACTION_CYCLE_THEME);
+            cycleIntent.putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId);
+            cycleIntent.setData(Uri.parse("miqat://widget/cycle/" + appWidgetId));
+            PendingIntent cyclePi = PendingIntent.getBroadcast(
+                    context,
+                    9600 + appWidgetId,
+                    cycleIntent,
+                    PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
+            );
+            rv.setOnClickPendingIntent(R.id.btn_next_theme, cyclePi);
             rv.setOnClickPendingIntent(R.id.iv_lock_badge, cfgPi);
             rv.setOnClickPendingIntent(R.id.iv_countdown_blur, cfgPi);
             for (int blurId : blurTimeIds) {
@@ -1995,6 +2133,7 @@ public class MiqatWidgetConfigActivity extends Activity {
     private int appWidgetId = AppWidgetManager.INVALID_APPWIDGET_ID;
     private boolean launchedFromApp = false;
     private String selTheme = "gold";
+    private final List<String> selThemes = new ArrayList<>();
     private String selFont = "thin";
     private String lang = "ar";
     private int lockStage = 0;
@@ -2146,7 +2285,12 @@ public class MiqatWidgetConfigActivity extends Activity {
         lockStage = MiqatAdaptiveWidgetProvider.getWidgetLockStage(this);
         freeLocked = lockStage >= 1;
         previewMode = (lockStage == 2) ? 3 : ((lockStage == 1) ? 2 : 0);
-        selTheme = MiqatAdaptiveWidgetProvider.getTheme(this, appWidgetId);
+        selThemes.clear();
+        for (String tId : MiqatAdaptiveWidgetProvider.getThemesList(this, appWidgetId)) {
+            if (!selThemes.contains(tId)) selThemes.add(tId);
+        }
+        if (selThemes.isEmpty()) selThemes.add("gold");
+        selTheme = selThemes.get(0);
         selFont = MiqatAdaptiveWidgetProvider.getFontWeight(this, appWidgetId);
 
         ScrollView scroll = new ScrollView(this);
@@ -2158,17 +2302,30 @@ public class MiqatWidgetConfigActivity extends Activity {
         root.setOrientation(LinearLayout.VERTICAL);
         root.setLayoutDirection("ar".equals(lang) ? View.LAYOUT_DIRECTION_RTL : View.LAYOUT_DIRECTION_LTR);
         final int padH = dp(15);
-        final int padTop = dp(18);
-        final int padBot = dp(28);
-        root.setPadding(padH, padTop, padH, padBot);
+        final int padTop = dp(22);
+        final int padBot = dp(32);
+        // هامش أمان أولي لشريط الحالة وشريط التنقل في أندرويد 15 (Edge-to-Edge)
+        root.setPadding(padH, padTop + dp(28), padH, padBot + dp(38));
+        scroll.setFitsSystemWindows(false);
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.KITKAT_WATCH) {
             scroll.setOnApplyWindowInsetsListener((v, insets) -> {
-                root.setPadding(
-                        padH + insets.getSystemWindowInsetLeft(),
-                        padTop + insets.getSystemWindowInsetTop(),
-                        padH + insets.getSystemWindowInsetRight(),
-                        padBot + insets.getSystemWindowInsetBottom()
-                );
+                int inLeft = 0;
+                int inTop = dp(28);
+                int inRight = 0;
+                int inBottom = dp(38);
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                    android.graphics.Insets sb = insets.getInsets(android.view.WindowInsets.Type.systemBars() | android.view.WindowInsets.Type.displayCutout());
+                    inLeft = sb.left;
+                    inTop = Math.max(sb.top, dp(24));
+                    inRight = sb.right;
+                    inBottom = Math.max(sb.bottom, dp(32));
+                } else {
+                    inLeft = insets.getSystemWindowInsetLeft();
+                    inTop = Math.max(insets.getSystemWindowInsetTop(), dp(24));
+                    inRight = insets.getSystemWindowInsetRight();
+                    inBottom = Math.max(insets.getSystemWindowInsetBottom(), dp(32));
+                }
+                root.setPadding(padH + inLeft, padTop + inTop, padH + inRight, padBot + inBottom);
                 return insets;
             });
         }
@@ -2526,14 +2683,14 @@ public class MiqatWidgetConfigActivity extends Activity {
                 return;
             }
             if (appWidgetId != AppWidgetManager.INVALID_APPWIDGET_ID) {
-                MiqatAdaptiveWidgetProvider.saveWidgetConfig(this, appWidgetId, selTheme, selFont);
+                MiqatAdaptiveWidgetProvider.saveWidgetThemesList(this, appWidgetId, android.text.TextUtils.join(",", selThemes), selFont);
                 AppWidgetManager mgr = AppWidgetManager.getInstance(this);
                 MiqatAdaptiveWidgetProvider.updateSingleWidget(this, mgr, appWidgetId, null);
                 Intent resultValue = new Intent();
                 resultValue.putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId);
                 setResult(RESULT_OK, resultValue);
             } else {
-                MiqatAdaptiveWidgetProvider.saveDefaultWidgetConfig(this, selTheme, selFont);
+                MiqatAdaptiveWidgetProvider.saveDefaultWidgetThemesList(this, android.text.TextUtils.join(",", selThemes), selFont);
                 MiqatAdaptiveWidgetProvider.updateAllWidgets(this);
                 try {
                     AppWidgetManager mgr = AppWidgetManager.getInstance(this);
@@ -2788,15 +2945,18 @@ public class MiqatWidgetConfigActivity extends Activity {
             { "glass",   tr("شفاف", "Verre", "Glass") }
         };
 
-        String shownTheme = isPreviewFree() ? "gray" : selTheme;
+        boolean pFreeChips = isPreviewFree();
         for (final String[] t : row1) {
-            addColorChip(themeRow1, t[0], t[1], t[0].equals(shownTheme), v -> onThemeClick(t[0]));
+            boolean actChip = pFreeChips ? "gray".equals(t[0]) : selThemes.contains(t[0]);
+            addColorChip(themeRow1, t[0], t[1], actChip, v -> onThemeClick(t[0]));
         }
         for (final String[] t : row2) {
-            addColorChip(themeRow2, t[0], t[1], t[0].equals(shownTheme), v -> onThemeClick(t[0]));
+            boolean actChip = pFreeChips ? "gray".equals(t[0]) : selThemes.contains(t[0]);
+            addColorChip(themeRow2, t[0], t[1], actChip, v -> onThemeClick(t[0]));
         }
         for (final String[] t : row3) {
-            addColorChip(themeRow3, t[0], t[1], t[0].equals(shownTheme), v -> onThemeClick(t[0]));
+            boolean actChip = pFreeChips ? "gray".equals(t[0]) : selThemes.contains(t[0]);
+            addColorChip(themeRow3, t[0], t[1], actChip, v -> onThemeClick(t[0]));
         }
 
         fontRow.removeAllViews();
@@ -2816,7 +2976,15 @@ public class MiqatWidgetConfigActivity extends Activity {
     }
 
     private void onThemeClick(String themeId) {
-        selTheme = themeId;
+        if (selThemes.contains(themeId)) {
+            if (selThemes.size() > 1) {
+                selThemes.remove(themeId);
+            }
+            selTheme = selThemes.get(0);
+        } else {
+            selThemes.add(themeId);
+            selTheme = themeId;
+        }
         if (isPreviewFree()) previewMode = 0;
         rebuildChips();
         refreshPreview();
@@ -3392,6 +3560,53 @@ public class MiqatAdaptiveWidgetPlugin extends Plugin {
             res.put("opened", true);
         } catch (Throwable t) {
             res.put("opened", false);
+        }
+        call.resolve(res);
+    }
+
+    @PluginMethod
+    public void saveWidgetThemes(PluginCall call) {
+        Context ctx = getContext();
+        JSObject res = new JSObject();
+        if (ctx == null) {
+            res.put("saved", false);
+            call.resolve(res);
+            return;
+        }
+        String widgetType = call.getString("widgetType", "adaptive");
+        String themesCsv = call.getString("themesCsv", "gold");
+        String fontWeight = call.getString("fontWeight", "thin");
+        try {
+            if ("classic".equalsIgnoreCase(widgetType) || "soft".equalsIgnoreCase(widgetType)) {
+                boolean isClassic = "classic".equalsIgnoreCase(widgetType);
+                String allowedKey = isClassic ? "allowed_themes_classic" : "allowed_themes_soft";
+                String idxKey = isClassic ? "theme_index_classic" : "theme_index_soft";
+                String firstStr = (themesCsv != null && !themesCsv.trim().isEmpty()) ? themesCsv.split(",")[0].trim() : "0";
+                int firstIdx = 0;
+                try { firstIdx = Integer.parseInt(firstStr); } catch (Exception ignored) {}
+                ctx.getSharedPreferences("MiqatWidgetPrefs", Context.MODE_PRIVATE).edit()
+                        .putString(allowedKey, themesCsv != null ? themesCsv.trim() : "0,1,2,3")
+                        .putInt(idxKey, Math.max(0, Math.min(3, firstIdx)))
+                        .apply();
+                String clsName = ctx.getPackageName() + (isClassic ? ".MiqatWidgetClassicProvider" : ".MiqatWidgetSoftProvider");
+                try {
+                    Class<?> pCls = Class.forName(clsName);
+                    AppWidgetManager awm = AppWidgetManager.getInstance(ctx);
+                    int[] ids = awm.getAppWidgetIds(new ComponentName(ctx, pCls));
+                    if (ids != null && ids.length > 0) {
+                        Intent upd = new Intent(ctx, pCls);
+                        upd.setAction(AppWidgetManager.ACTION_APPWIDGET_UPDATE);
+                        upd.putExtra(AppWidgetManager.EXTRA_APPWIDGET_IDS, ids);
+                        ctx.sendBroadcast(upd);
+                    }
+                } catch (Throwable ignored) {}
+            } else {
+                MiqatAdaptiveWidgetProvider.saveDefaultWidgetThemesList(ctx, themesCsv, fontWeight);
+                MiqatAdaptiveWidgetProvider.updateAllWidgets(ctx);
+            }
+            res.put("saved", true);
+        } catch (Throwable t) {
+            res.put("saved", false);
         }
         call.resolve(res);
     }
@@ -6165,7 +6380,10 @@ if (fs.existsSync(MANIFEST)) {
 
   const adaptiveWidgetBlock = `
         <receiver android:name=".MiqatAdaptiveWidgetProvider" android:exported="true" android:label="@string/miqat_smart_widget_label">
-            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="com.miqat.app.ACTION_ADAPTIVE_CYCLE_THEME" />
+            </intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_info_adaptive" />
         </receiver>
         <activity android:name=".MiqatWidgetConfigActivity" android:exported="true" android:theme="@android:style/Theme.DeviceDefault.NoActionBar">
