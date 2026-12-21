@@ -554,6 +554,35 @@ console.log("==> [1c/6] توليد الويجت الذكي المتأقلم ال
   fs.mkdirSync(JAVA_PKG_DIR, { recursive: true });
 
   // نصوص واضحة لقائمة الويجت توضّح أن الويجت ذكي ويدعم ميزات PRO مع فترة تجريبية
+  
+  // تعدد لغات اسم التطبيق على أندرويد (ميقات بالعربية، Miqat بالفرنسية والإنجليزية واللغات الأخرى)
+  try {
+    const baseStringsPath = path.join(valuesDir, "strings.xml");
+    if (fs.existsSync(baseStringsPath)) {
+      let baseStr = fs.readFileSync(baseStringsPath, "utf8");
+      baseStr = baseStr.replace(/(<string\s+name="app_name">)[^<]*(<\/string>)/, "$1Miqat$2");
+      baseStr = baseStr.replace(/(<string\s+name="title_activity_main">)[^<]*(<\/string>)/, "$1Miqat$2");
+      fs.writeFileSync(baseStringsPath, baseStr, "utf8");
+    }
+    const locStringsSpecs = [
+      { dir: "values-ar", name: "ميقات" },
+      { dir: "values-fr", name: "Miqat" },
+      { dir: "values-en", name: "Miqat" }
+    ];
+    for (const sp of locStringsSpecs) {
+      const ld = path.join(resDir, sp.dir);
+      fs.mkdirSync(ld, { recursive: true });
+      fs.writeFileSync(
+        path.join(ld, "strings.xml"),
+        `<?xml version="1.0" encoding="utf-8"?>\n<resources>\n    <string name="app_name">${sp.name}</string>\n    <string name="title_activity_main">${sp.name}</string>\n</resources>\n`,
+        "utf8"
+      );
+    }
+    console.log("✔ تم ضبط اسم التطبيق متعدد اللغات في أندرويد (ميقات / Miqat).");
+  } catch (e) {
+    console.warn("⚠ تعذر كتابة ملفات strings.xml المترجمة:", e.message);
+  }
+
   fs.writeFileSync(
     path.join(valuesDir, "miqat_widget_strings.xml"),
     `<?xml version="1.0" encoding="utf-8"?>
@@ -3092,8 +3121,18 @@ public class MiqatWidgetConfigActivity extends Activity {
     path.join(JAVA_PKG_DIR, "MiqatAdaptiveWidgetPlugin.java"),
     `package com.miqat.app;
 
+import android.Manifest;
+import android.app.Activity;
+import android.appwidget.AppWidgetManager;
+import android.content.ComponentName;
 import android.content.Context;
+import android.content.Intent;
 import android.content.SharedPreferences;
+import android.content.pm.PackageManager;
+import android.os.Build;
+import androidx.core.app.ActivityCompat;
+import androidx.core.content.ContextCompat;
+import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
@@ -3136,8 +3175,71 @@ public class MiqatAdaptiveWidgetPlugin extends Plugin {
             }
             ed.apply();
             MiqatAdaptiveWidgetProvider.updateAllWidgets(ctx);
+
+            // مزامنة البيانات الحية مع الويجتين الجديدين (ميقات – كلاسيكي و ميقات – لمسة ناعمة)
+            try {
+                SharedPreferences.Editor wEd = ctx.getSharedPreferences("MiqatWidgetPrefs", Context.MODE_PRIVATE).edit();
+                wEd.putString("fajr", call.getString("fajr", "05:31"))
+                   .putString("sunrise", call.getString("sunrise", "07:02"))
+                   .putString("dhuhr", call.getString("dhuhr", "12:18"))
+                   .putString("asr", call.getString("asr", "15:22"))
+                   .putString("maghrib", call.getString("maghrib", "17:43"))
+                   .putString("isha", call.getString("isha", "19:13"));
+                if (call.hasOption("locationDate")) wEd.putString("location_date", call.getString("locationDate", shortCity));
+                else wEd.putString("location_date", shortCity);
+                if (call.hasOption("hijriDate")) wEd.putString("hijri_date", call.getString("hijriDate", call.getString("dateText", "")));
+                else wEd.putString("hijri_date", call.getString("dateText", ""));
+                if (call.hasOption("nextName")) wEd.putString("next_name", call.getString("nextName", "العصر"));
+                if (call.hasOption("nextTime")) wEd.putString("next_time", call.getString("nextTime", "15:13"));
+                if (call.hasOption("remainingTime")) wEd.putString("remaining_time", call.getString("remainingTime", "00:00"));
+                if (call.hasOption("progressPct")) {
+                    Integer pct = call.getInt("progressPct", 50);
+                    if (pct != null) wEd.putInt("progress_pct", Math.max(0, Math.min(100, pct)));
+                }
+                if (call.hasOption("activePrayer")) wEd.putString("active_prayer", call.getString("activePrayer", "asr"));
+                wEd.apply();
+
+                AppWidgetManager awm = AppWidgetManager.getInstance(ctx);
+                String[] customProviders = new String[] {
+                    ctx.getPackageName() + ".MiqatWidgetClassicProvider",
+                    ctx.getPackageName() + ".MiqatWidgetSoftProvider"
+                };
+                for (String clsName : customProviders) {
+                    try {
+                        Class<?> pCls = Class.forName(clsName);
+                        int[] ids = awm.getAppWidgetIds(new ComponentName(ctx, pCls));
+                        if (ids != null && ids.length > 0) {
+                            Intent upd = new Intent(ctx, pCls);
+                            upd.setAction(AppWidgetManager.ACTION_APPWIDGET_UPDATE);
+                            upd.putExtra(AppWidgetManager.EXTRA_APPWIDGET_IDS, ids);
+                            ctx.sendBroadcast(upd);
+                        }
+                    } catch (Throwable ignored) {}
+                }
+            } catch (Throwable ignored) {}
         }
         call.resolve();
+    }
+
+    @PluginMethod
+    public void requestNotificationPermission(PluginCall call) {
+        Context ctx = getContext();
+        Activity act = getActivity();
+        JSObject res = new JSObject();
+        if (ctx != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            boolean granted = ContextCompat.checkSelfPermission(ctx, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED;
+            if (!granted && act != null) {
+                ActivityCompat.requestPermissions(act, new String[] { Manifest.permission.POST_NOTIFICATIONS }, 9155);
+                res.put("requested", true);
+                res.put("granted", false);
+                call.resolve(res);
+                return;
+            }
+            res.put("granted", granted);
+        } else {
+            res.put("granted", true);
+        }
+        call.resolve(res);
     }
 
     @PluginMethod
@@ -5794,6 +5896,34 @@ import androidx.activity.OnBackPressedCallback;
 import com.getcapacitor.BridgeActivity;
 
 public class MainActivity extends BridgeActivity {
+    private void dispatchWidgetTargetPageIfNeeded(Intent intent) {
+        if (intent == null) return;
+        String target = intent.getStringExtra("miqat_target_page");
+        if ((target == null || target.isEmpty()) && intent.getData() != null) {
+            android.net.Uri u = intent.getData();
+            if ("miqat".equals(u.getScheme()) && "open".equals(u.getHost())) {
+                String seg = u.getLastPathSegment();
+                if (seg != null && !seg.isEmpty()) target = seg;
+            }
+        }
+        if (target == null || target.isEmpty()) return;
+        final String safeTarget = target.replaceAll("[^a-zA-Z0-9_-]", "");
+        intent.removeExtra("miqat_target_page");
+        Handler h = new Handler(Looper.getMainLooper());
+        Runnable runner = () -> {
+            try {
+                if (getBridge() != null && getBridge().getWebView() != null) {
+                    getBridge().getWebView().evaluateJavascript(
+                        "(function(){ try { if (typeof window.__miqatOpenTargetPage === 'function') window.__miqatOpenTargetPage('" + safeTarget + "'); } catch(e){} })()",
+                        null
+                    );
+                }
+            } catch (Exception ignored) {}
+        };
+        h.postDelayed(runner, 550);
+        h.postDelayed(runner, 1450);
+    }
+
     private void dispatchDailyReminderOpenIfNeeded(Intent intent) {
         if (intent == null || !intent.getBooleanExtra("open_daily_reminder", false)) return;
         intent.removeExtra("open_daily_reminder");
@@ -5818,6 +5948,7 @@ public class MainActivity extends BridgeActivity {
         super.onNewIntent(intent);
         setIntent(intent);
         dispatchDailyReminderOpenIfNeeded(intent);
+        dispatchWidgetTargetPageIfNeeded(intent);
     }
 
     @Override
@@ -5847,6 +5978,7 @@ public class MainActivity extends BridgeActivity {
             MiqatDailyReminderReceiver.ensureScheduledIfEnabled(this);
         } catch (Exception ignored) {}
         dispatchDailyReminderOpenIfNeeded(getIntent());
+        dispatchWidgetTargetPageIfNeeded(getIntent());
 
         getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
             @Override
@@ -8312,7 +8444,45 @@ if (fs.existsSync(WEB_DIR)) {
           }
         } catch (_) {}
         const hijriEl = document.getElementById("hijriDateTxt");
+        const gregEl = document.getElementById("gregorianDateTxt");
         const dateText = hijriEl ? hijriEl.textContent.trim() : "";
+        const gregText = gregEl ? gregEl.textContent.trim() : "";
+        const locationDate = gregText ? (resolvedTown + " • " + gregText) : resolvedTown;
+
+        const pOrder = [
+          { key: "fajr",    api: "Fajr",    ar: "الفجر",  fr: "Fajr",    en: "Fajr" },
+          { key: "sunrise", api: "Sunrise", ar: "الشروق", fr: "Chorouq", en: "Sunrise" },
+          { key: "dhuhr",   api: "Dhuhr",   ar: "الظهر",  fr: "Dhuhr",   en: "Dhuhr" },
+          { key: "asr",     api: "Asr",     ar: "العصر",  fr: "Asr",     en: "Asr" },
+          { key: "maghrib", api: "Maghrib", ar: "المغرب", fr: "Maghrib", en: "Maghrib" },
+          { key: "isha",    api: "Isha",    ar: "العشاء", fr: "Isha",    en: "Isha" }
+        ];
+        const curLang = (typeof lang !== "undefined" && lang) ? lang : "ar";
+        const nowD = new Date();
+        const nowMin = nowD.getHours() * 60 + nowD.getMinutes();
+        const toMin = (str) => {
+          const p = String(str || "00:00").split(":");
+          return (parseInt(p[0], 10) || 0) * 60 + (parseInt(p[1], 10) || 0);
+        };
+        let nextIdx = 0;
+        let prevMin = toMin(clean("Isha")) - 1440;
+        let nextMin = toMin(clean("Fajr")) + 1440;
+        for (let i = 0; i < pOrder.length; i++) {
+          const pm = toMin(clean(pOrder[i].api));
+          if (pm > nowMin) {
+            nextIdx = i;
+            nextMin = pm;
+            prevMin = i > 0 ? toMin(clean(pOrder[i - 1].api)) : (toMin(clean("Isha")) - 1440);
+            break;
+          }
+        }
+        const remMin = Math.max(0, nextMin - nowMin);
+        const remH = String(Math.floor(remMin / 60)).padStart(2, "0");
+        const remM = String(remMin % 60).padStart(2, "0");
+        const spanMin = Math.max(1, nextMin - prevMin);
+        const progressPct = Math.max(5, Math.min(100, Math.round(((nowMin - prevMin) / spanMin) * 100)));
+        const nextObj = pOrder[nextIdx];
+
         const widgetPayload = {
           fajr: clean("Fajr"),
           sunrise: clean("Sunrise"),
@@ -8322,7 +8492,14 @@ if (fs.existsSync(WEB_DIR)) {
           isha: clean("Isha"),
           city: resolvedTown,
           dateText,
-          lang: (typeof lang !== "undefined" && lang) ? lang : "ar"
+          locationDate,
+          hijriDate: dateText,
+          nextName: nextObj[curLang] || nextObj.ar,
+          nextTime: clean(nextObj.api),
+          remainingTime: remH + ":" + remM,
+          progressPct,
+          activePrayer: nextObj.key,
+          lang: curLang
         };
         M.syncAllWidgets(widgetPayload).catch(() => {});
         if (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.MiqatAdaptiveWidget) {
@@ -8423,24 +8600,28 @@ if (fs.existsSync(WEB_DIR)) {
       if (cSel) cSel.value = countryObj.code;
       const sSel = document.getElementById("stateSelect");
       if (sSel && matchedIdx >= 0) sSel.value = String(matchedIdx);
+      window.__miqatGpsAcquired = true;
+      if (typeof window.__miqatOnGpsCountryResolved === "function") {
+        window.__miqatOnGpsCountryResolved(code);
+      }
       if (typeof applyLanguageUI === "function") applyLanguageUI();
       if (typeof fetchAndRenderTimings === "function") fetchAndRenderTimings();
     }
 
-    async function runFullNativeGps(actionType) {
+    async function runFullNativeGps(actionType, silentOnFail) {
       const s = (typeof UI_STRINGS !== "undefined" && UI_STRINGS[lang]) ? UI_STRINGS[lang] : {};
       try {
-        if (typeof setGpsModalStatus === "function") {
+        if (!silentOnFail && typeof setGpsModalStatus === "function") {
           setGpsModalStatus("info", s.gpsModalLocating || "جاري تحديد الموقع...");
         }
         const res = await M.detectGPSAutomatically({
           lang: (typeof lang !== "undefined" ? lang : "ar")
         });
         applyResolvedGpsToMiqat(res);
-        if (typeof setGpsModalStatus === "function") {
+        if (!silentOnFail && typeof setGpsModalStatus === "function") {
           setGpsModalStatus("ok", s.gpsModalSuccess || "تم تحديد الموقع بنجاح");
         }
-        if (typeof closeGpsPromptModal === "function") {
+        if (!silentOnFail && typeof closeGpsPromptModal === "function") {
           setTimeout(() => {
             closeGpsPromptModal();
             if (actionType === "mosques" && typeof openMosquesOnGoogleMaps === "function") {
@@ -8450,12 +8631,16 @@ if (fs.existsSync(WEB_DIR)) {
         } else if (actionType === "mosques" && typeof openMosquesOnGoogleMaps === "function") {
           openMosquesOnGoogleMaps(res.lat, res.lng);
         }
+        return res;
       } catch (err) {
         const msg = (err && err.message) ? err.message : "يرجى الموافقة على إذن الموقع وتشغيل GPS";
+        if (silentOnFail) return null;
         if (typeof setGpsModalStatus === "function") setGpsModalStatus("err", msg);
         else alert(msg);
+        return null;
       }
     }
+    window.__miqatRunNativeGps = runFullNativeGps;
 
     const gpsBtn = document.getElementById("gpsBtn");
     if (gpsBtn) {
@@ -8617,7 +8802,6 @@ if (fs.existsSync(WEB_DIR)) {
     <div class="mq-splash-img-wrap">
       <img class="mq-splash-img" src="./icon-512.png" alt="ميقات" />
     </div>
-    <div class="mq-splash-name">مِيقَاتْ</div>
   </div>
 </div>
 <script>
