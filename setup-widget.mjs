@@ -134,6 +134,25 @@ fs.writeFileSync(path.join(drawableDir, 'widget_btn_theme_light.xml'), `<?xml ve
 </shape>
 `);
 
+
+// خلفية أزرار الاختصارات السفلية (المسبحة، التقويم، الأذكار، القبلة) للثيمات الداكنة
+fs.writeFileSync(path.join(drawableDir, 'widget_nav_chip.xml'), `<?xml version="1.0" encoding="utf-8"?>
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <solid android:color="#2EFFFFFF" />
+    <stroke android:width="0.8dp" android:color="#40FFFFFF" />
+    <corners android:radius="14dp" />
+</shape>
+`);
+
+// خلفية أزرار الاختصارات السفلية للثيم اللؤلؤي الفاتح
+fs.writeFileSync(path.join(drawableDir, 'widget_nav_chip_light.xml'), `<?xml version="1.0" encoding="utf-8"?>
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <solid android:color="#D9FFFFFF" />
+    <stroke android:width="0.8dp" android:color="#4DA96E72" />
+    <corners android:radius="14dp" />
+</shape>
+`);
+
 // شريط التقدم الذهبي
 fs.writeFileSync(path.join(drawableDir, 'widget_progress_gold.xml'), `<?xml version="1.0" encoding="utf-8"?>
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
@@ -192,6 +211,7 @@ function buildWidgetLayoutXml({ bgDrawable, pillDrawable, isLight }) {
   const navText       = isLight ? '#4A2E37' : '#F0FFFFFF';
   const accentColor   = isLight ? '#A96E72' : '#E5B85B';
   const btnBg         = isLight ? '@drawable/widget_btn_theme_light' : '@drawable/widget_btn_theme';
+  const navChipBg     = isLight ? '@drawable/widget_nav_chip_light' : '@drawable/widget_nav_chip';
 
   return `<?xml version="1.0" encoding="utf-8"?>
 <RelativeLayout xmlns:android="http://schemas.android.com/apk/res/android"
@@ -311,11 +331,11 @@ function buildWidgetLayoutXml({ bgDrawable, pillDrawable, isLight }) {
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="0dp"
-            android:layout_weight="1.05"
+            android:layout_weight="0.92"
             android:gravity="center_vertical"
             android:orientation="horizontal"
-            android:paddingTop="4dp"
-            android:paddingBottom="8dp">
+            android:paddingTop="2dp"
+            android:paddingBottom="4dp">
 
             <LinearLayout
                 android:layout_width="0dp"
@@ -382,8 +402,8 @@ function buildWidgetLayoutXml({ bgDrawable, pillDrawable, isLight }) {
             style="?android:attr/progressBarStyleHorizontal"
             android:layout_width="match_parent"
             android:layout_height="6dp"
-            android:layout_marginTop="4dp"
-            android:layout_marginBottom="8dp"
+            android:layout_marginTop="2dp"
+            android:layout_marginBottom="6dp"
             android:max="100"
             android:progress="65"
             android:progressDrawable="@drawable/widget_progress_gold" />
@@ -393,7 +413,7 @@ function buildWidgetLayoutXml({ bgDrawable, pillDrawable, isLight }) {
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="0dp"
-            android:layout_weight="0.95"
+            android:layout_weight="0.90"
             android:orientation="horizontal">
 
             <!-- العمود الأيمن: الفجر، الشروق، الظهر -->
@@ -506,18 +526,18 @@ function buildWidgetLayoutXml({ bgDrawable, pillDrawable, isLight }) {
             </LinearLayout>
         </LinearLayout>
 
-        <!-- شريط الاختصارات السفلي: سطر واحد متناسق بدون التفاف -->
+        <!-- شريط الاختصارات السفلي: أزرار واضحة ومكبّرة تفتح صفحاتها المخصصة مباشرة -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="6dp"
+            android:layout_marginTop="8dp"
             android:gravity="center"
             android:orientation="horizontal">
 
-            <TextView android:id="@+id/nav_tasbih" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:maxLines="1" android:singleLine="true" android:text="📿 المسبحة" android:textColor="${navText}" android:textSize="11.5sp" android:textStyle="bold" />
-            <TextView android:id="@+id/nav_calendar" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:maxLines="1" android:singleLine="true" android:text="📅 التقويم" android:textColor="${navText}" android:textSize="11.5sp" android:textStyle="bold" />
-            <TextView android:id="@+id/nav_adhkar" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:maxLines="1" android:singleLine="true" android:text="🌙 الأذكار" android:textColor="${navText}" android:textSize="11.5sp" android:textStyle="bold" />
-            <TextView android:id="@+id/nav_qibla" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:maxLines="1" android:singleLine="true" android:text="🧭 القبلة" android:textColor="${navText}" android:textSize="11.5sp" android:textStyle="bold" />
+            <TextView android:id="@+id/nav_tasbih" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:layout_margin="2dp" android:background="${navChipBg}" android:gravity="center" android:maxLines="1" android:singleLine="true" android:paddingTop="7dp" android:paddingBottom="7dp" android:paddingStart="3dp" android:paddingEnd="3dp" android:text="📿 المسبحة" android:textColor="${navText}" android:textSize="12.5sp" android:textStyle="bold" />
+            <TextView android:id="@+id/nav_calendar" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:layout_margin="2dp" android:background="${navChipBg}" android:gravity="center" android:maxLines="1" android:singleLine="true" android:paddingTop="7dp" android:paddingBottom="7dp" android:paddingStart="3dp" android:paddingEnd="3dp" android:text="📅 التقويم" android:textColor="${navText}" android:textSize="12.5sp" android:textStyle="bold" />
+            <TextView android:id="@+id/nav_adhkar" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:layout_margin="2dp" android:background="${navChipBg}" android:gravity="center" android:maxLines="1" android:singleLine="true" android:paddingTop="7dp" android:paddingBottom="7dp" android:paddingStart="3dp" android:paddingEnd="3dp" android:text="🌙 الأذكار" android:textColor="${navText}" android:textSize="12.5sp" android:textStyle="bold" />
+            <TextView android:id="@+id/nav_qibla" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:layout_margin="2dp" android:background="${navChipBg}" android:gravity="center" android:maxLines="1" android:singleLine="true" android:paddingTop="7dp" android:paddingBottom="7dp" android:paddingStart="3dp" android:paddingEnd="3dp" android:text="🧭 القبلة" android:textColor="${navText}" android:textSize="12.5sp" android:textStyle="bold" />
         </LinearLayout>
     </LinearLayout>
 </RelativeLayout>
@@ -588,6 +608,7 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.graphics.Color;
+import android.net.Uri;
 import android.widget.RemoteViews;
 
 public class MiqatWidgetHelper {
@@ -670,8 +691,11 @@ public class MiqatWidgetHelper {
 
         // شريط الاختصارات السفلي
         int[] navIds = {R.id.nav_tasbih, R.id.nav_calendar, R.id.nav_adhkar, R.id.nav_qibla};
+        String[] navTargets = {"tasbih", "calendar", "adhkar", "qibla"};
+        int navChipRes = isLightMode ? R.drawable.widget_nav_chip_light : R.drawable.widget_nav_chip;
         for (int navId : navIds) {
             views.setTextColor(navId, navText);
+            views.setInt(navId, "setBackgroundResource", navChipRes);
         }
 
         // ربط زر "غير اللون" والسهم الأيسر (التالي)
@@ -691,14 +715,17 @@ public class MiqatWidgetHelper {
         );
         views.setOnClickPendingIntent(R.id.btn_prev_theme, prevPending);
 
-        // ربط فتح التطبيق عند الضغط على الاختصارات السفلية
-        Intent openIntent = context.getPackageManager().getLaunchIntentForPackage(context.getPackageName());
-        if (openIntent != null) {
-            PendingIntent openPending = PendingIntent.getActivity(
-                context, requestCodeBase + 2, openIntent, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
-            );
-            for (int navId : navIds) {
-                views.setOnClickPendingIntent(navId, openPending);
+        // ربط كل اختصار سفلي بفتح صفحته المخصصة مباشرة داخل التطبيق (Deep Link)
+        for (int i = 0; i < navIds.length; i++) {
+            Intent openIntent = context.getPackageManager().getLaunchIntentForPackage(context.getPackageName());
+            if (openIntent != null) {
+                openIntent.setData(Uri.parse("miqat://open/" + navTargets[i]));
+                openIntent.putExtra("miqat_target_page", navTargets[i]);
+                openIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+                PendingIntent openPending = PendingIntent.getActivity(
+                    context, requestCodeBase + 10 + i, openIntent, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
+                );
+                views.setOnClickPendingIntent(navIds[i], openPending);
             }
         }
 
