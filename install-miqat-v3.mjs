@@ -1265,15 +1265,34 @@ public class MiqatAdaptiveWidgetProvider extends AppWidgetProvider {
         context.getSharedPreferences(PREFS_CFG, Context.MODE_PRIVATE).edit()
                 .putString("theme_" + appWidgetId, theme)
                 .putString("font_" + appWidgetId, fontWeight)
+                .putString("default_theme", theme)
+                .putString("default_font", fontWeight)
                 .apply();
     }
 
+    public static void saveDefaultWidgetConfig(Context context, String theme, String fontWeight) {
+        SharedPreferences.Editor ed = context.getSharedPreferences(PREFS_CFG, Context.MODE_PRIVATE).edit();
+        ed.putString("default_theme", theme).putString("default_font", fontWeight);
+        try {
+            AppWidgetManager mgr = AppWidgetManager.getInstance(context);
+            int[] ids = mgr.getAppWidgetIds(new ComponentName(context, MiqatAdaptiveWidgetProvider.class));
+            if (ids != null) {
+                for (int id : ids) {
+                    ed.putString("theme_" + id, theme).putString("font_" + id, fontWeight);
+                }
+            }
+        } catch (Exception ignored) {}
+        ed.apply();
+    }
+
     public static String getTheme(Context ctx, int id) {
-        return ctx.getSharedPreferences(PREFS_CFG, Context.MODE_PRIVATE).getString("theme_" + id, "gold");
+        SharedPreferences sp = ctx.getSharedPreferences(PREFS_CFG, Context.MODE_PRIVATE);
+        return sp.getString("theme_" + id, sp.getString("default_theme", "gold"));
     }
 
     public static String getFontWeight(Context ctx, int id) {
-        return ctx.getSharedPreferences(PREFS_CFG, Context.MODE_PRIVATE).getString("font_" + id, "thin");
+        SharedPreferences sp = ctx.getSharedPreferences(PREFS_CFG, Context.MODE_PRIVATE);
+        return sp.getString("font_" + id, sp.getString("default_font", "thin"));
     }
 
     // إدارة الفترة التجريبية وحالة PRO (تُضبط عن بُعد من ads.json أو من Google Play Billing لاحقاً)
@@ -1934,6 +1953,7 @@ import android.animation.ValueAnimator;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.appwidget.AppWidgetManager;
+import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
@@ -1973,6 +1993,7 @@ import java.util.List;
 
 public class MiqatWidgetConfigActivity extends Activity {
     private int appWidgetId = AppWidgetManager.INVALID_APPWIDGET_ID;
+    private boolean launchedFromApp = false;
     private String selTheme = "gold";
     private String selFont = "thin";
     private String lang = "ar";
@@ -2112,8 +2133,9 @@ public class MiqatWidgetConfigActivity extends Activity {
                     AppWidgetManager.EXTRA_APPWIDGET_ID,
                     AppWidgetManager.INVALID_APPWIDGET_ID
             );
+            launchedFromApp = intent.getBooleanExtra("miqat_from_app", false);
         }
-        if (appWidgetId == AppWidgetManager.INVALID_APPWIDGET_ID) {
+        if (appWidgetId == AppWidgetManager.INVALID_APPWIDGET_ID && !launchedFromApp) {
             finish();
             return;
         }
@@ -2493,20 +2515,40 @@ public class MiqatWidgetConfigActivity extends Activity {
                         tr("ميزة الاشتراك PRO عبر Google Play ستتوفّر قريباً", "L'abonnement PRO Google Play sera bientôt disponible", "Google Play PRO subscription coming soon"),
                         Toast.LENGTH_LONG
                 ).show();
+                if (appWidgetId != AppWidgetManager.INVALID_APPWIDGET_ID) {
+                    AppWidgetManager mgr = AppWidgetManager.getInstance(this);
+                    MiqatAdaptiveWidgetProvider.updateSingleWidget(this, mgr, appWidgetId, null);
+                    Intent resultValue = new Intent();
+                    resultValue.putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId);
+                    setResult(RESULT_OK, resultValue);
+                }
+                finish();
+                return;
+            }
+            if (appWidgetId != AppWidgetManager.INVALID_APPWIDGET_ID) {
+                MiqatAdaptiveWidgetProvider.saveWidgetConfig(this, appWidgetId, selTheme, selFont);
                 AppWidgetManager mgr = AppWidgetManager.getInstance(this);
                 MiqatAdaptiveWidgetProvider.updateSingleWidget(this, mgr, appWidgetId, null);
                 Intent resultValue = new Intent();
                 resultValue.putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId);
                 setResult(RESULT_OK, resultValue);
-                finish();
-                return;
+            } else {
+                MiqatAdaptiveWidgetProvider.saveDefaultWidgetConfig(this, selTheme, selFont);
+                MiqatAdaptiveWidgetProvider.updateAllWidgets(this);
+                try {
+                    AppWidgetManager mgr = AppWidgetManager.getInstance(this);
+                    int[] existing = mgr.getAppWidgetIds(new ComponentName(this, MiqatAdaptiveWidgetProvider.class));
+                    if ((existing == null || existing.length == 0) && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && mgr.isRequestPinAppWidgetSupported()) {
+                        mgr.requestPinAppWidget(new ComponentName(this, MiqatAdaptiveWidgetProvider.class), null, null);
+                    } else {
+                        Toast.makeText(
+                                this,
+                                tr("تم حفظ إعدادات الويجت بنجاح", "Réglages du widget enregistrés", "Widget settings saved"),
+                                Toast.LENGTH_SHORT
+                        ).show();
+                    }
+                } catch (Exception ignored) {}
             }
-            MiqatAdaptiveWidgetProvider.saveWidgetConfig(this, appWidgetId, selTheme, selFont);
-            AppWidgetManager mgr = AppWidgetManager.getInstance(this);
-            MiqatAdaptiveWidgetProvider.updateSingleWidget(this, mgr, appWidgetId, null);
-            Intent resultValue = new Intent();
-            resultValue.putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId);
-            setResult(RESULT_OK, resultValue);
             finish();
         });
         root.addView(saveBtn, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(48)));
@@ -3275,6 +3317,83 @@ public class MiqatAdaptiveWidgetPlugin extends Plugin {
             MiqatAdaptiveWidgetProvider.updateAllWidgets(ctx);
         }
         call.resolve();
+    }
+
+    @PluginMethod
+    public void pinWidget(PluginCall call) {
+        Context ctx = getContext();
+        JSObject res = new JSObject();
+        String type = call.getString("type", "adaptive");
+        res.put("type", type);
+        if (ctx == null) {
+            res.put("supported", false);
+            res.put("requested", false);
+            call.resolve(res);
+            return;
+        }
+        try {
+            ComponentName provider;
+            if ("classic".equalsIgnoreCase(type)) {
+                provider = new ComponentName(ctx.getPackageName(), ctx.getPackageName() + ".MiqatWidgetClassicProvider");
+            } else if ("soft".equalsIgnoreCase(type)) {
+                provider = new ComponentName(ctx.getPackageName(), ctx.getPackageName() + ".MiqatWidgetSoftProvider");
+            } else {
+                provider = new ComponentName(ctx, MiqatAdaptiveWidgetProvider.class);
+            }
+            // التحقق من وجود الـ Receiver في التطبيق قبل طلب التثبيت
+            try {
+                ctx.getPackageManager().getReceiverInfo(provider, 0);
+            } catch (Exception notFound) {
+                provider = new ComponentName(ctx, MiqatAdaptiveWidgetProvider.class);
+            }
+
+            AppWidgetManager awm = AppWidgetManager.getInstance(ctx);
+            boolean supported = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && awm != null && awm.isRequestPinAppWidgetSupported();
+            res.put("supported", supported);
+            if (supported) {
+                boolean requested = awm.requestPinAppWidget(provider, null, null);
+                res.put("requested", requested);
+            } else {
+                res.put("requested", false);
+            }
+        } catch (Throwable t) {
+            res.put("supported", false);
+            res.put("requested", false);
+        }
+        call.resolve(res);
+    }
+
+    @PluginMethod
+    public void openWidgetCustomizer(PluginCall call) {
+        Context ctx = getContext();
+        Activity act = getActivity();
+        JSObject res = new JSObject();
+        if (ctx == null) {
+            res.put("opened", false);
+            call.resolve(res);
+            return;
+        }
+        try {
+            Intent intent = new Intent(ctx, MiqatWidgetConfigActivity.class);
+            intent.putExtra("miqat_from_app", true);
+            try {
+                AppWidgetManager awm = AppWidgetManager.getInstance(ctx);
+                int[] ids = awm != null ? awm.getAppWidgetIds(new ComponentName(ctx, MiqatAdaptiveWidgetProvider.class)) : null;
+                if (ids != null && ids.length > 0) {
+                    intent.putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, ids[0]);
+                }
+            } catch (Exception ignored) {}
+            if (act != null) {
+                act.startActivity(intent);
+            } else {
+                intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                ctx.startActivity(intent);
+            }
+            res.put("opened", true);
+        } catch (Throwable t) {
+            res.put("opened", false);
+        }
+        call.resolve(res);
     }
 }
 `,
