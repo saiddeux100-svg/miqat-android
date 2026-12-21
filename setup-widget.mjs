@@ -116,21 +116,21 @@ console.log(`✅ إجمالي الخلفيات المنسوخة من widget-asse
 const drawableDir = path.join(resDir, 'drawable');
 ensureDir(drawableDir);
 
-// زر "غير اللون" واضح وعالي التباين للثيمات الداكنة (خلفية داكنة شبه شفافة + إطار ذهبي)
+// زر "غير اللون" أنيق وعالي التباين للثيمات الداكنة
 fs.writeFileSync(path.join(drawableDir, 'widget_btn_theme.xml'), `<?xml version="1.0" encoding="utf-8"?>
 <shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
-    <solid android:color="#8C000000" />
-    <stroke android:width="1.5dp" android:color="#E5B85B" />
-    <corners android:radius="22dp" />
+    <solid android:color="#80000000" />
+    <stroke android:width="1.2dp" android:color="#E5B85B" />
+    <corners android:radius="18dp" />
 </shape>
 `);
 
-// زر "غير اللون" واضح وعالي التباين للثيم اللؤلؤي الفاتح (خلفية بيضاء لؤلؤية + إطار وردي)
+// زر "غير اللون" أنيق وعالي التباين للثيم اللؤلؤي الفاتح
 fs.writeFileSync(path.join(drawableDir, 'widget_btn_theme_light.xml'), `<?xml version="1.0" encoding="utf-8"?>
 <shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
-    <solid android:color="#E6FFFFFF" />
-    <stroke android:width="1.5dp" android:color="#B85E69" />
-    <corners android:radius="22dp" />
+    <solid android:color="#EBFFFFFF" />
+    <stroke android:width="1.2dp" android:color="#B85E69" />
+    <corners android:radius="18dp" />
 </shape>
 `);
 
@@ -140,7 +140,7 @@ fs.writeFileSync(path.join(drawableDir, 'widget_progress_gold.xml'), `<?xml vers
     <item android:id="@android:id/background">
         <shape android:shape="rectangle">
             <corners android:radius="4dp" />
-            <solid android:color="#40999999" />
+            <solid android:color="#38999999" />
         </shape>
     </item>
     <item android:id="@android:id/progress">
@@ -158,7 +158,7 @@ fs.writeFileSync(path.join(drawableDir, 'widget_progress_gold.xml'), `<?xml vers
 </layer-list>
 `);
 
-// خلفيات خانة الصلاة القادمة للثيمات السبعة
+// خلفيات خانة الصلاة القادمة للثيمات السبعة (حواف ناعمة ومتناسقة)
 const pills = {
   // كلاسيكي
   widget_pill_emerald:  ['#16A34A', '#15803D'],
@@ -175,13 +175,13 @@ for (const [name, [start, end]] of Object.entries(pills)) {
   fs.writeFileSync(path.join(drawableDir, `${name}.xml`), `<?xml version="1.0" encoding="utf-8"?>
 <shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
     <gradient android:startColor="${start}" android:endColor="${end}" android:angle="0" />
-    <corners android:radius="14dp" />
+    <corners android:radius="10dp" />
 </shape>
 `);
 }
 
 // ============================================================
-// 3. دالة توليد واجهة الويجت (تُستخدم للويجت الحي ولمعاينة صفحة اختيار الويجت)
+// 3. دالة توليد واجهة الويجت المتناسقة (بدون أي تداخل أو قصّ للنصوص)
 // ============================================================
 const layoutDir = path.join(resDir, 'layout');
 ensureDir(layoutDir);
@@ -217,97 +217,105 @@ function buildWidgetLayoutXml({ bgDrawable, pillDrawable, isLight }) {
         android:paddingTop="10dp"
         android:paddingBottom="10dp">
 
-        <!-- الشريط العلوي: الموقع والتاريخ يميناً + شريط تبديل اللون بالأسهم يساراً -->
-        <RelativeLayout
+        <!-- الشريط العلوي: LinearLayout أفقي يمنع أي تداخل بين النص والزر -->
+        <LinearLayout
             android:layout_width="match_parent"
-            android:layout_height="wrap_content">
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
 
             <LinearLayout
-                android:layout_width="wrap_content"
+                android:layout_width="0dp"
                 android:layout_height="wrap_content"
-                android:layout_alignParentStart="true"
+                android:layout_weight="1"
+                android:layout_marginEnd="6dp"
                 android:orientation="vertical">
 
                 <TextView
                     android:id="@+id/txt_location_date"
-                    android:layout_width="wrap_content"
+                    android:layout_width="match_parent"
                     android:layout_height="wrap_content"
+                    android:ellipsize="end"
+                    android:maxLines="1"
+                    android:singleLine="true"
                     android:text="ميقات • مواقيت الصلاة"
                     android:textColor="${primaryText}"
-                    android:textSize="16sp"
+                    android:textSize="13sp"
                     android:textStyle="bold" />
 
                 <TextView
                     android:id="@+id/txt_hijri_date"
-                    android:layout_width="wrap_content"
+                    android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="1dp"
+                    android:ellipsize="end"
+                    android:maxLines="1"
+                    android:singleLine="true"
                     android:text="٢٤ جمادى الآخرة ١٤٤٨ هـ"
                     android:textColor="${secondaryText}"
-                    android:textSize="13.5sp"
-                    android:textStyle="bold" />
+                    android:textSize="11.5sp" />
             </LinearLayout>
 
-            <!-- زر غير اللون مع سهمين للتنقل يميناً ويساراً بين الثيمات -->
+            <!-- زر غير اللون مع سهمين ناعمين للتنقل بين الثيمات -->
             <LinearLayout
                 android:id="@+id/btn_theme_container"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_alignParentEnd="true"
-                android:layout_centerVertical="true"
                 android:background="${btnBg}"
                 android:gravity="center_vertical"
                 android:orientation="horizontal"
                 android:paddingStart="4dp"
                 android:paddingEnd="4dp"
-                android:paddingTop="4dp"
-                android:paddingBottom="4dp">
+                android:paddingTop="3dp"
+                android:paddingBottom="3dp">
 
                 <TextView
                     android:id="@+id/btn_prev_theme"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:paddingStart="7dp"
-                    android:paddingEnd="7dp"
+                    android:paddingStart="5dp"
+                    android:paddingEnd="5dp"
                     android:text="‹"
                     android:textColor="${accentColor}"
-                    android:textSize="18sp"
+                    android:textSize="15sp"
                     android:textStyle="bold" />
 
                 <TextView
                     android:id="@+id/btn_change_theme"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
+                    android:maxLines="1"
+                    android:singleLine="true"
                     android:paddingStart="2dp"
                     android:paddingEnd="2dp"
                     android:text="🎨 غير اللون"
                     android:textColor="${primaryText}"
-                    android:textSize="13.5sp"
+                    android:textSize="11.5sp"
                     android:textStyle="bold" />
 
                 <TextView
                     android:id="@+id/btn_next_theme"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:paddingStart="7dp"
-                    android:paddingEnd="7dp"
+                    android:paddingStart="5dp"
+                    android:paddingEnd="5dp"
                     android:text="›"
                     android:textColor="${accentColor}"
-                    android:textSize="18sp"
+                    android:textSize="15sp"
                     android:textStyle="bold" />
             </LinearLayout>
-        </RelativeLayout>
+        </LinearLayout>
 
-        <!-- القسم العلوي: الصلاة القادمة يميناً + مساحة المسجد وسطاً + المتبقي يساراً -->
-        <!-- الوزن 0.78 يضع الشريط الذهبي مباشرة أسفل عبارة ميقات بدون فراغ زائد -->
+        <!-- القسم العلوي: الصلاة القادمة يميناً + مساحة المسجد وعبارة ميقات وسطاً + المتبقي يساراً -->
+        <!-- الوزن 1.05 يضمن استقرار الشريط الذهبي أسفل عبارة ميقات تماماً بدون تداخل -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="0dp"
-            android:layout_weight="0.78"
+            android:layout_weight="1.05"
             android:gravity="center_vertical"
             android:orientation="horizontal"
-            android:paddingTop="2dp"
-            android:paddingBottom="2dp">
+            android:paddingTop="4dp"
+            android:paddingBottom="8dp">
 
             <LinearLayout
                 android:layout_width="0dp"
@@ -322,7 +330,7 @@ function buildWidgetLayoutXml({ bgDrawable, pillDrawable, isLight }) {
                     android:layout_height="wrap_content"
                     android:text="العصر"
                     android:textColor="${accentColor}"
-                    android:textSize="20sp"
+                    android:textSize="17sp"
                     android:textStyle="bold" />
 
                 <TextView
@@ -331,11 +339,11 @@ function buildWidgetLayoutXml({ bgDrawable, pillDrawable, isLight }) {
                     android:layout_height="wrap_content"
                     android:text="15:13"
                     android:textColor="${primaryText}"
-                    android:textSize="25sp"
+                    android:textSize="22sp"
                     android:textStyle="bold" />
             </LinearLayout>
 
-            <!-- مساحة فارغة لإظهار المسجد وعبارة ميقات من الخلفية -->
+            <!-- مساحة فارغة لإظهار المسجد وعبارة ميقات من الخلفية بوضوح تام -->
             <TextView
                 android:layout_width="0dp"
                 android:layout_height="match_parent"
@@ -354,7 +362,7 @@ function buildWidgetLayoutXml({ bgDrawable, pillDrawable, isLight }) {
                     android:layout_height="wrap_content"
                     android:text="متبقي"
                     android:textColor="${accentColor}"
-                    android:textSize="20sp"
+                    android:textSize="17sp"
                     android:textStyle="bold" />
 
                 <TextView
@@ -363,29 +371,29 @@ function buildWidgetLayoutXml({ bgDrawable, pillDrawable, isLight }) {
                     android:layout_height="wrap_content"
                     android:text="02:38"
                     android:textColor="${primaryText}"
-                    android:textSize="25sp"
+                    android:textSize="22sp"
                     android:textStyle="bold" />
             </LinearLayout>
         </LinearLayout>
 
-        <!-- شريط التقدم الذهبي في منتصف الويجت مباشرة أسفل عبارة ميقات -->
+        <!-- شريط التقدم الذهبي بمسافة مريحة أسفل عبارة ميقات -->
         <ProgressBar
             android:id="@+id/widget_progress"
             style="?android:attr/progressBarStyleHorizontal"
             android:layout_width="match_parent"
-            android:layout_height="7dp"
-            android:layout_marginTop="2dp"
+            android:layout_height="6dp"
+            android:layout_marginTop="4dp"
             android:layout_marginBottom="8dp"
             android:max="100"
             android:progress="65"
             android:progressDrawable="@drawable/widget_progress_gold" />
 
-        <!-- جدول الصلوات (عمودان) بوزن أكبر (1.35) لإتاحة مساحة واسعة وخطوط كبيرة -->
+        <!-- جدول الصلوات (عمودان) بوزن متوازن (0.95) وخط واضح 14.5sp بدون قصّ -->
         <!-- من اليمين إلى اليسار: الفجر، الشروق، الظهر يميناً | العصر، المغرب، العشاء يساراً -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="0dp"
-            android:layout_weight="1.35"
+            android:layout_weight="0.95"
             android:orientation="horizontal">
 
             <!-- العمود الأيمن: الفجر، الشروق، الظهر -->
@@ -393,7 +401,7 @@ function buildWidgetLayoutXml({ bgDrawable, pillDrawable, isLight }) {
                 android:layout_width="0dp"
                 android:layout_height="match_parent"
                 android:layout_weight="1"
-                android:layout_marginEnd="6dp"
+                android:layout_marginEnd="4dp"
                 android:orientation="vertical">
 
                 <LinearLayout
@@ -405,10 +413,10 @@ function buildWidgetLayoutXml({ bgDrawable, pillDrawable, isLight }) {
                     android:layout_marginBottom="2dp"
                     android:gravity="center_vertical"
                     android:orientation="horizontal"
-                    android:paddingStart="10dp"
-                    android:paddingEnd="10dp">
-                    <TextView android:id="@+id/lbl_fajr" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="الفجر" android:textColor="${primaryText}" android:textSize="17.5sp" android:textStyle="bold" />
-                    <TextView android:id="@+id/time_fajr" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="05:42" android:textColor="${primaryText}" android:textSize="17.5sp" android:textStyle="bold" />
+                    android:paddingStart="8dp"
+                    android:paddingEnd="8dp">
+                    <TextView android:id="@+id/lbl_fajr" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:maxLines="1" android:singleLine="true" android:text="الفجر" android:textColor="${primaryText}" android:textSize="14.5sp" android:textStyle="bold" />
+                    <TextView android:id="@+id/time_fajr" android:layout_width="wrap_content" android:layout_height="wrap_content" android:maxLines="1" android:singleLine="true" android:text="05:42" android:textColor="${primaryText}" android:textSize="14.5sp" android:textStyle="bold" />
                 </LinearLayout>
 
                 <LinearLayout
@@ -420,10 +428,10 @@ function buildWidgetLayoutXml({ bgDrawable, pillDrawable, isLight }) {
                     android:layout_marginBottom="2dp"
                     android:gravity="center_vertical"
                     android:orientation="horizontal"
-                    android:paddingStart="10dp"
-                    android:paddingEnd="10dp">
-                    <TextView android:id="@+id/lbl_sunrise" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="الشروق" android:textColor="${primaryText}" android:textSize="17.5sp" android:textStyle="bold" />
-                    <TextView android:id="@+id/time_sunrise" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="07:18" android:textColor="${primaryText}" android:textSize="17.5sp" android:textStyle="bold" />
+                    android:paddingStart="8dp"
+                    android:paddingEnd="8dp">
+                    <TextView android:id="@+id/lbl_sunrise" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:maxLines="1" android:singleLine="true" android:text="الشروق" android:textColor="${primaryText}" android:textSize="14.5sp" android:textStyle="bold" />
+                    <TextView android:id="@+id/time_sunrise" android:layout_width="wrap_content" android:layout_height="wrap_content" android:maxLines="1" android:singleLine="true" android:text="07:18" android:textColor="${primaryText}" android:textSize="14.5sp" android:textStyle="bold" />
                 </LinearLayout>
 
                 <LinearLayout
@@ -435,10 +443,10 @@ function buildWidgetLayoutXml({ bgDrawable, pillDrawable, isLight }) {
                     android:layout_marginBottom="2dp"
                     android:gravity="center_vertical"
                     android:orientation="horizontal"
-                    android:paddingStart="10dp"
-                    android:paddingEnd="10dp">
-                    <TextView android:id="@+id/lbl_dhuhr" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="الظهر" android:textColor="${primaryText}" android:textSize="17.5sp" android:textStyle="bold" />
-                    <TextView android:id="@+id/time_dhuhr" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="12:35" android:textColor="${primaryText}" android:textSize="17.5sp" android:textStyle="bold" />
+                    android:paddingStart="8dp"
+                    android:paddingEnd="8dp">
+                    <TextView android:id="@+id/lbl_dhuhr" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:maxLines="1" android:singleLine="true" android:text="الظهر" android:textColor="${primaryText}" android:textSize="14.5sp" android:textStyle="bold" />
+                    <TextView android:id="@+id/time_dhuhr" android:layout_width="wrap_content" android:layout_height="wrap_content" android:maxLines="1" android:singleLine="true" android:text="12:35" android:textColor="${primaryText}" android:textSize="14.5sp" android:textStyle="bold" />
                 </LinearLayout>
             </LinearLayout>
 
@@ -447,7 +455,7 @@ function buildWidgetLayoutXml({ bgDrawable, pillDrawable, isLight }) {
                 android:layout_width="0dp"
                 android:layout_height="match_parent"
                 android:layout_weight="1"
-                android:layout_marginStart="6dp"
+                android:layout_marginStart="4dp"
                 android:orientation="vertical">
 
                 <LinearLayout
@@ -460,10 +468,10 @@ function buildWidgetLayoutXml({ bgDrawable, pillDrawable, isLight }) {
                     android:background="${pillDrawable}"
                     android:gravity="center_vertical"
                     android:orientation="horizontal"
-                    android:paddingStart="10dp"
-                    android:paddingEnd="10dp">
-                    <TextView android:id="@+id/lbl_asr" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="العصر" android:textColor="#FFFFFF" android:textSize="17.5sp" android:textStyle="bold" />
-                    <TextView android:id="@+id/time_asr" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="15:13" android:textColor="#FFFFFF" android:textSize="17.5sp" android:textStyle="bold" />
+                    android:paddingStart="8dp"
+                    android:paddingEnd="8dp">
+                    <TextView android:id="@+id/lbl_asr" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:maxLines="1" android:singleLine="true" android:text="العصر" android:textColor="#FFFFFF" android:textSize="14.5sp" android:textStyle="bold" />
+                    <TextView android:id="@+id/time_asr" android:layout_width="wrap_content" android:layout_height="wrap_content" android:maxLines="1" android:singleLine="true" android:text="15:13" android:textColor="#FFFFFF" android:textSize="14.5sp" android:textStyle="bold" />
                 </LinearLayout>
 
                 <LinearLayout
@@ -475,10 +483,10 @@ function buildWidgetLayoutXml({ bgDrawable, pillDrawable, isLight }) {
                     android:layout_marginBottom="2dp"
                     android:gravity="center_vertical"
                     android:orientation="horizontal"
-                    android:paddingStart="10dp"
-                    android:paddingEnd="10dp">
-                    <TextView android:id="@+id/lbl_maghrib" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="المغرب" android:textColor="${primaryText}" android:textSize="17.5sp" android:textStyle="bold" />
-                    <TextView android:id="@+id/time_maghrib" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="17:38" android:textColor="${primaryText}" android:textSize="17.5sp" android:textStyle="bold" />
+                    android:paddingStart="8dp"
+                    android:paddingEnd="8dp">
+                    <TextView android:id="@+id/lbl_maghrib" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:maxLines="1" android:singleLine="true" android:text="المغرب" android:textColor="${primaryText}" android:textSize="14.5sp" android:textStyle="bold" />
+                    <TextView android:id="@+id/time_maghrib" android:layout_width="wrap_content" android:layout_height="wrap_content" android:maxLines="1" android:singleLine="true" android:text="17:38" android:textColor="${primaryText}" android:textSize="14.5sp" android:textStyle="bold" />
                 </LinearLayout>
 
                 <LinearLayout
@@ -490,26 +498,26 @@ function buildWidgetLayoutXml({ bgDrawable, pillDrawable, isLight }) {
                     android:layout_marginBottom="2dp"
                     android:gravity="center_vertical"
                     android:orientation="horizontal"
-                    android:paddingStart="10dp"
-                    android:paddingEnd="10dp">
-                    <TextView android:id="@+id/lbl_isha" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="العشاء" android:textColor="${primaryText}" android:textSize="17.5sp" android:textStyle="bold" />
-                    <TextView android:id="@+id/time_isha" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="19:05" android:textColor="${primaryText}" android:textSize="17.5sp" android:textStyle="bold" />
+                    android:paddingStart="8dp"
+                    android:paddingEnd="8dp">
+                    <TextView android:id="@+id/lbl_isha" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:maxLines="1" android:singleLine="true" android:text="العشاء" android:textColor="${primaryText}" android:textSize="14.5sp" android:textStyle="bold" />
+                    <TextView android:id="@+id/time_isha" android:layout_width="wrap_content" android:layout_height="wrap_content" android:maxLines="1" android:singleLine="true" android:text="19:05" android:textColor="${primaryText}" android:textSize="14.5sp" android:textStyle="bold" />
                 </LinearLayout>
             </LinearLayout>
         </LinearLayout>
 
-        <!-- شريط الاختصارات السفلي -->
+        <!-- شريط الاختصارات السفلي: سطر واحد متناسق بدون التفاف -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
+            android:layout_marginTop="6dp"
             android:gravity="center"
             android:orientation="horizontal">
 
-            <TextView android:id="@+id/nav_tasbih" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:text="📿 المسبحة" android:textColor="${navText}" android:textSize="13.5sp" android:textStyle="bold" />
-            <TextView android:id="@+id/nav_calendar" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:text="📅 التقويم" android:textColor="${navText}" android:textSize="13.5sp" android:textStyle="bold" />
-            <TextView android:id="@+id/nav_adhkar" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:text="🌙 الأذكار" android:textColor="${navText}" android:textSize="13.5sp" android:textStyle="bold" />
-            <TextView android:id="@+id/nav_qibla" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:text="🧭 القبلة" android:textColor="${navText}" android:textSize="13.5sp" android:textStyle="bold" />
+            <TextView android:id="@+id/nav_tasbih" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:maxLines="1" android:singleLine="true" android:text="📿 المسبحة" android:textColor="${navText}" android:textSize="11.5sp" android:textStyle="bold" />
+            <TextView android:id="@+id/nav_calendar" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:maxLines="1" android:singleLine="true" android:text="📅 التقويم" android:textColor="${navText}" android:textSize="11.5sp" android:textStyle="bold" />
+            <TextView android:id="@+id/nav_adhkar" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:maxLines="1" android:singleLine="true" android:text="🌙 الأذكار" android:textColor="${navText}" android:textSize="11.5sp" android:textStyle="bold" />
+            <TextView android:id="@+id/nav_qibla" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:maxLines="1" android:singleLine="true" android:text="🧭 القبلة" android:textColor="${navText}" android:textSize="11.5sp" android:textStyle="bold" />
         </LinearLayout>
     </LinearLayout>
 </RelativeLayout>
@@ -523,7 +531,7 @@ fs.writeFileSync(path.join(layoutDir, 'widget_miqat_large.xml'), buildWidgetLayo
   isLight: false
 }));
 
-// تخطيط المعاينة الكاملة للويجت الناعم في صفحة اختيار الويجت (يظهر المواقيت والأزرار وكل شيء)
+// تخطيط المعاينة الكاملة للويجت الناعم في صفحة اختيار الويجت
 fs.writeFileSync(path.join(layoutDir, 'widget_miqat_soft_preview.xml'), buildWidgetLayoutXml({
   bgDrawable: '@drawable/widget_bg_pearl',
   pillDrawable: '@drawable/widget_pill_pearl',
@@ -531,7 +539,7 @@ fs.writeFileSync(path.join(layoutDir, 'widget_miqat_soft_preview.xml'), buildWid
 }));
 
 // ============================================================
-// 4. إنشاء ملفات إعدادات الويجتين (مع previewLayout لإظهار المواقيت والأزرار في صفحة الاختيار)
+// 4. إنشاء ملفات إعدادات الويجتين (مع previewLayout)
 // ============================================================
 const xmlDir = path.join(resDir, 'xml');
 ensureDir(xmlDir);
@@ -899,4 +907,4 @@ if (!manifest.includes('MiqatWidgetSoftProvider')) {
 }
 
 fs.writeFileSync(manifestPath, manifest, 'utf8');
-console.log('🎉 تم إعداد ويجت ميقات (كلاسيكي + لمسة ناعمة) بالمعاينة الكاملة وأسهم التنقل بنجاح تام!');
+console.log('🎉 تم إعداد ويجت ميقات (كلاسيكي + لمسة ناعمة) بتصميم متناسق وأنيق بنجاح تام!');
