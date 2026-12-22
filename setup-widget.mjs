@@ -178,24 +178,42 @@ fs.writeFileSync(path.join(drawableDir, 'widget_progress_gold.xml'), `<?xml vers
 </layer-list>
 `);
 
-// خلفيات خانة الصلاة القادمة للثيمات السبعة (حواف ناعمة ومتناسقة)
+// إطارات صفوف الصلوات العادية (متطابقة مع نماذج التصميم الكلاسيكي والناعم)
+fs.writeFileSync(path.join(drawableDir, 'widget_row_dark.xml'), `<?xml version="1.0" encoding="utf-8"?>
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <solid android:color="#1AFFFFFF" />
+    <stroke android:width="0.9dp" android:color="#38FFFFFF" />
+    <corners android:radius="10dp" />
+</shape>
+`);
+
+fs.writeFileSync(path.join(drawableDir, 'widget_row_light.xml'), `<?xml version="1.0" encoding="utf-8"?>
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <solid android:color="#40FFFFFF" />
+    <stroke android:width="0.9dp" android:color="#553D242C" />
+    <corners android:radius="10dp" />
+</shape>
+`);
+
+// خلفيات خانة الصلاة القادمة للثيمات الثمانية (4 كلاسيكي بإطار متوهّج + 4 ناعم بألوان متناسقة)
 const pills = {
-  // كلاسيكي
-  widget_pill_emerald:  ['#16A34A', '#15803D'],
-  widget_pill_lapis:    ['#2563EB', '#1D4ED8'],
-  widget_pill_burgundy: ['#BE123C', '#881337'],
-  widget_pill_kiswah:   ['#D99B26', '#B47B15'],
-  // لمسة ناعمة (4 صور)
-  widget_pill_pearl:    ['#D17A84', '#B85E69'],
-  widget_pill_lavender: ['#9333EA', '#6B21A8'],
-  widget_pill_rose:     ['#C95B72', '#9A3B52'],
-  widget_pill_mint:     ['#0D9488', '#0F766E']
+  // كلاسيكي (خلفية شبه شفافة متناسقة + إطار متوهّج بارز مثل النماذج المرفقة)
+  widget_pill_emerald:  { start: '#CC16654B', end: '#CC0E4B37', stroke: '#4ADE80' },
+  widget_pill_lapis:    { start: '#CC23397A', end: '#CC18285C', stroke: '#F5C842' },
+  widget_pill_burgundy: { start: '#CC6B3420', end: '#CC4E2416', stroke: '#E5B85B' },
+  widget_pill_kiswah:   { start: '#CC166873', end: '#CC0E4D57', stroke: '#5EEAD4' },
+  // لمسة ناعمة (4 صور — بطاقة ممتلئة واضحة بنص أبيض ناصع)
+  widget_pill_pearl:    { start: '#A83834', end: '#8F2D2A', stroke: '#B84B46' },
+  widget_pill_lavender: { start: '#9333EA', end: '#7E22CE', stroke: '#A855F7' },
+  widget_pill_rose:     { start: '#2563EB', end: '#1D4ED8', stroke: '#60A5FA' },
+  widget_pill_mint:     { start: '#F46B7A', end: '#E65466', stroke: '#FDA4AF' }
 };
 
-for (const [name, [start, end]] of Object.entries(pills)) {
+for (const [name, cfg] of Object.entries(pills)) {
   fs.writeFileSync(path.join(drawableDir, `${name}.xml`), `<?xml version="1.0" encoding="utf-8"?>
 <shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
-    <gradient android:startColor="${start}" android:endColor="${end}" android:angle="0" />
+    <gradient android:startColor="${cfg.start}" android:endColor="${cfg.end}" android:angle="0" />
+    <stroke android:width="1.6dp" android:color="${cfg.stroke}" />
     <corners android:radius="10dp" />
 </shape>
 `);
@@ -683,9 +701,10 @@ public class MiqatWidgetHelper {
         int[] timeIds = {R.id.time_fajr, R.id.time_sunrise, R.id.time_dhuhr, R.id.time_asr, R.id.time_maghrib, R.id.time_isha};
         String[] keys = {"fajr", "sunrise", "dhuhr", "asr", "maghrib", "isha"};
 
+        int inactiveRowBg = isLightMode ? R.drawable.widget_row_light : R.drawable.widget_row_dark;
         for (int i = 0; i < rowIds.length; i++) {
             boolean isActive = keys[i].equals(activeKey);
-            views.setInt(rowIds[i], "setBackgroundResource", isActive ? pillResId : 0);
+            views.setInt(rowIds[i], "setBackgroundResource", isActive ? pillResId : inactiveRowBg);
             int rowTextColor = isActive ? Color.WHITE : primaryText;
             views.setTextColor(lblIds[i], rowTextColor);
             views.setTextColor(timeIds[i], rowTextColor);
@@ -884,17 +903,17 @@ public class MiqatWidgetSoftProvider extends AppWidgetProvider {
     };
 
     private static final boolean[] IS_LIGHT = new boolean[]{
-        true,   // اللؤلؤي الوردي الفاتح
-        false,  // البنفسجي اللافندر
-        false,  // الوردي المخملي
-        true    // النعناعي الهادئ
+        true,   // اللؤلؤي الناعم (خلفية فاتحة)
+        true,   // اللافندر الناعم (خلفية فاتحة)
+        true,   // العسلي الذهبي الناعم (خلفية فاتحة)
+        true    // السماوي الناعم (خلفية فاتحة)
     };
 
     private static final String[] ACCENT_COLORS = new String[]{
-        "#A96E72", // ذهب وردي دافئ للوضع الفاتح
-        "#E5B85B", // ذهبي للبنفسجي
-        "#E8B4B8", // ذهب وردي ناعم للوردي المخملي
-        "#0F766E"  // أخضر زمردي ناعم للنعناعي
+        "#7C2D2B", // عنابي دافئ للؤلؤي
+        "#5B21B6", // بنفسجي داكن للافندر
+        "#1E3A8A", // كحلي ملكي للعسلي الذهبي
+        "#0F5257"  // فيروزي داكن للسماوي الناعم
     };
 
     private static int[] getAllowedIndices(SharedPreferences prefs) {
