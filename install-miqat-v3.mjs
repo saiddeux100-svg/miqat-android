@@ -3740,10 +3740,10 @@ public class MiqatWidgetConfigActivity extends Activity {
         leftStat.addView(lLbl);
         if (pFree) {
             ImageView bIv = new ImageView(this);
-            bIv.setImageBitmap(MiqatAdaptiveWidgetProvider.createBlurredTextBitmap("00:45", 110, 34, primaryTxt));
+            bIv.setImageBitmap(MiqatAdaptiveWidgetProvider.createBlurredTextBitmap("-00:45", 110, 34, primaryTxt));
             leftStat.addView(bIv, new LinearLayout.LayoutParams(dp(56), dp(18)));
         } else {
-            TextView lVal = new TextView(this); lVal.setText("00:45"); lVal.setTextColor(primaryTxt); lVal.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f); lVal.setTypeface(null, Typeface.BOLD);
+            TextView lVal = new TextView(this); lVal.setText("-00:45"); lVal.setLayoutDirection(View.LAYOUT_DIRECTION_LTR); lVal.setTextDirection(View.TEXT_DIRECTION_LTR); lVal.setTextColor(primaryTxt); lVal.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f); lVal.setTypeface(null, Typeface.BOLD);
             leftStat.addView(lVal);
         }
         mid.addView(leftStat, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
@@ -4371,8 +4371,18 @@ import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
+import com.getcapacitor.annotation.Permission;
+import com.getcapacitor.annotation.PermissionCallback;
 
-@CapacitorPlugin(name = "MiqatAdaptiveWidget")
+@CapacitorPlugin(
+    name = "MiqatAdaptiveWidget",
+    permissions = {
+        @Permission(
+            alias = "notifications",
+            strings = { "android.permission.POST_NOTIFICATIONS" }
+        )
+    }
+)
 public class MiqatAdaptiveWidgetPlugin extends Plugin {
     @PluginMethod
     public void syncWidgetData(PluginCall call) {
@@ -4425,7 +4435,13 @@ public class MiqatAdaptiveWidgetPlugin extends Plugin {
                 else wEd.putString("hijri_date", call.getString("dateText", ""));
                 if (call.hasOption("nextName")) wEd.putString("next_name", call.getString("nextName", "العصر"));
                 if (call.hasOption("nextTime")) wEd.putString("next_time", call.getString("nextTime", "15:13"));
-                if (call.hasOption("remainingTime")) wEd.putString("remaining_time", call.getString("remainingTime", "00:00"));
+                if (call.hasOption("remainingTime")) {
+                    String remVal = call.getString("remainingTime", "-00:00");
+                    if (remVal != null && !remVal.isEmpty() && !remVal.startsWith("-") && !remVal.startsWith("−")) {
+                        remVal = "-" + remVal;
+                    }
+                    wEd.putString("remaining_time", remVal != null ? remVal : "-00:00");
+                }
                 if (call.hasOption("progressPct")) {
                     Integer pct = call.getInt("progressPct", 50);
                     if (pct != null) wEd.putInt("progress_pct", Math.max(0, Math.min(100, pct)));
@@ -4458,21 +4474,29 @@ public class MiqatAdaptiveWidgetPlugin extends Plugin {
     @PluginMethod
     public void requestNotificationPermission(PluginCall call) {
         Context ctx = getContext();
-        Activity act = getActivity();
         JSObject res = new JSObject();
         if (ctx != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             boolean granted = ContextCompat.checkSelfPermission(ctx, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED;
-            if (!granted && act != null) {
-                ActivityCompat.requestPermissions(act, new String[] { Manifest.permission.POST_NOTIFICATIONS }, 9155);
-                res.put("requested", true);
-                res.put("granted", false);
-                call.resolve(res);
+            if (!granted) {
+                requestPermissionForAlias("notifications", call, "notifPermCallback");
                 return;
             }
-            res.put("granted", granted);
+            res.put("granted", true);
         } else {
             res.put("granted", true);
         }
+        call.resolve(res);
+    }
+
+    @PermissionCallback
+    private void notifPermCallback(PluginCall call) {
+        Context ctx = getContext();
+        boolean granted = true;
+        if (ctx != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            granted = ContextCompat.checkSelfPermission(ctx, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED;
+        }
+        JSObject res = new JSObject();
+        res.put("granted", granted);
         call.resolve(res);
     }
 
@@ -8019,7 +8043,12 @@ if (fs.existsSync(WEB_DIR)) {
         const hh = String(Math.floor(remSec / 3600)).padStart(2, "0");
         const mm = String(Math.floor((remSec % 3600) / 60)).padStart(2, "0");
         const ss = String(remSec % 60).padStart(2, "0");
-        tagNum.textContent = hh + ":" + mm + ":" + ss;
+        const cdStr = hh + ":" + mm + ":" + ss;
+        tagNum.textContent = "− " + cdStr;
+        const heroCd = document.getElementById("nextHeroCountdown");
+        if (heroCd) heroCd.textContent = "− " + cdStr;
+        const homeCd = document.getElementById("homeNextCountdown");
+        if (homeCd) homeCd.textContent = cdStr;
       }
 
       const origRenderPrayers = window.renderPrayersList;
@@ -9895,7 +9924,7 @@ if (fs.existsSync(WEB_DIR)) {
           hijriDate: dateText,
           nextName: nextObj[curLang] || nextObj.ar,
           nextTime: clean(nextObj.api),
-          remainingTime: remH + ":" + remM,
+          remainingTime: "-" + remH + ":" + remM,
           progressPct,
           activePrayer: nextObj.key,
           lang: curLang

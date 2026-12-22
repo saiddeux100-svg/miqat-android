@@ -64,7 +64,7 @@ const expectedThemes = [
 
 let availableFiles = [];
 if (fs.existsSync(assetsSrcDir)) {
-  availableFiles = fs.readdirSync(assetsSrcDir).filter(f => !f.startsWith('.'));
+  availableFiles = fs.readdirSync(assetsSrcDir).filter(f => !f.startsWith('.') && !f.toLowerCase().includes('smart_demo'));
   console.log('📂 الملفات الموجودة في widget-assets:', JSON.stringify(availableFiles));
 } else {
   console.error('❌ مجلد widget-assets غير موجود في المستودع!');
@@ -381,6 +381,14 @@ function buildWidgetLayoutXml({ bgDrawable, pillDrawable, isLight }) {
                     android:textColor="${primaryText}"
                     android:textSize="21sp"
                     android:textStyle="bold" />
+
+                <ImageView
+                    android:id="@+id/iv_next_time_blur"
+                    android:layout_width="64dp"
+                    android:layout_height="22dp"
+                    android:contentDescription="@null"
+                    android:scaleType="fitCenter"
+                    android:visibility="gone" />
             </LinearLayout>
 
             <!-- مساحة فارغة لإظهار المسجد وعبارة ميقات من الخلفية بالكامل دون أي تغطية -->
@@ -409,10 +417,20 @@ function buildWidgetLayoutXml({ bgDrawable, pillDrawable, isLight }) {
                     android:id="@+id/txt_remaining_time"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="02:38"
+                    android:layoutDirection="ltr"
+                    android:text="-02:38"
                     android:textColor="${primaryText}"
+                    android:textDirection="ltr"
                     android:textSize="21sp"
                     android:textStyle="bold" />
+
+                <ImageView
+                    android:id="@+id/iv_remaining_time_blur"
+                    android:layout_width="64dp"
+                    android:layout_height="22dp"
+                    android:contentDescription="@null"
+                    android:scaleType="fitCenter"
+                    android:visibility="gone" />
             </LinearLayout>
         </LinearLayout>
 
@@ -457,6 +475,7 @@ function buildWidgetLayoutXml({ bgDrawable, pillDrawable, isLight }) {
                     android:paddingEnd="8dp">
                     <TextView android:id="@+id/lbl_fajr" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:maxLines="1" android:singleLine="true" android:text="الفجر" android:textColor="${primaryText}" android:textSize="13.5sp" android:textStyle="bold" />
                     <TextView android:id="@+id/time_fajr" android:layout_width="wrap_content" android:layout_height="wrap_content" android:maxLines="1" android:singleLine="true" android:text="05:42" android:textColor="${primaryText}" android:textSize="13.5sp" android:textStyle="bold" />
+                    <ImageView android:id="@+id/iv_time_fajr_blur" android:layout_width="46dp" android:layout_height="16dp" android:contentDescription="@null" android:scaleType="fitCenter" android:visibility="gone" />
                 </LinearLayout>
 
                 <LinearLayout
@@ -472,6 +491,7 @@ function buildWidgetLayoutXml({ bgDrawable, pillDrawable, isLight }) {
                     android:paddingEnd="8dp">
                     <TextView android:id="@+id/lbl_sunrise" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:maxLines="1" android:singleLine="true" android:text="الشروق" android:textColor="${primaryText}" android:textSize="13.5sp" android:textStyle="bold" />
                     <TextView android:id="@+id/time_sunrise" android:layout_width="wrap_content" android:layout_height="wrap_content" android:maxLines="1" android:singleLine="true" android:text="07:18" android:textColor="${primaryText}" android:textSize="13.5sp" android:textStyle="bold" />
+                    <ImageView android:id="@+id/iv_time_sunrise_blur" android:layout_width="46dp" android:layout_height="16dp" android:contentDescription="@null" android:scaleType="fitCenter" android:visibility="gone" />
                 </LinearLayout>
 
                 <LinearLayout
@@ -487,6 +507,7 @@ function buildWidgetLayoutXml({ bgDrawable, pillDrawable, isLight }) {
                     android:paddingEnd="8dp">
                     <TextView android:id="@+id/lbl_dhuhr" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:maxLines="1" android:singleLine="true" android:text="الظهر" android:textColor="${primaryText}" android:textSize="13.5sp" android:textStyle="bold" />
                     <TextView android:id="@+id/time_dhuhr" android:layout_width="wrap_content" android:layout_height="wrap_content" android:maxLines="1" android:singleLine="true" android:text="12:35" android:textColor="${primaryText}" android:textSize="13.5sp" android:textStyle="bold" />
+                    <ImageView android:id="@+id/iv_time_dhuhr_blur" android:layout_width="46dp" android:layout_height="16dp" android:contentDescription="@null" android:scaleType="fitCenter" android:visibility="gone" />
                 </LinearLayout>
             </LinearLayout>
 
@@ -512,6 +533,7 @@ function buildWidgetLayoutXml({ bgDrawable, pillDrawable, isLight }) {
                     android:paddingEnd="8dp">
                     <TextView android:id="@+id/lbl_asr" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:maxLines="1" android:singleLine="true" android:text="العصر" android:textColor="#FFFFFF" android:textSize="13.5sp" android:textStyle="bold" />
                     <TextView android:id="@+id/time_asr" android:layout_width="wrap_content" android:layout_height="wrap_content" android:maxLines="1" android:singleLine="true" android:text="15:13" android:textColor="#FFFFFF" android:textSize="13.5sp" android:textStyle="bold" />
+                    <ImageView android:id="@+id/iv_time_asr_blur" android:layout_width="46dp" android:layout_height="16dp" android:contentDescription="@null" android:scaleType="fitCenter" android:visibility="gone" />
                 </LinearLayout>
 
                 <LinearLayout
@@ -527,6 +549,7 @@ function buildWidgetLayoutXml({ bgDrawable, pillDrawable, isLight }) {
                     android:paddingEnd="8dp">
                     <TextView android:id="@+id/lbl_maghrib" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:maxLines="1" android:singleLine="true" android:text="المغرب" android:textColor="${primaryText}" android:textSize="13.5sp" android:textStyle="bold" />
                     <TextView android:id="@+id/time_maghrib" android:layout_width="wrap_content" android:layout_height="wrap_content" android:maxLines="1" android:singleLine="true" android:text="17:38" android:textColor="${primaryText}" android:textSize="13.5sp" android:textStyle="bold" />
+                    <ImageView android:id="@+id/iv_time_maghrib_blur" android:layout_width="46dp" android:layout_height="16dp" android:contentDescription="@null" android:scaleType="fitCenter" android:visibility="gone" />
                 </LinearLayout>
 
                 <LinearLayout
@@ -542,6 +565,7 @@ function buildWidgetLayoutXml({ bgDrawable, pillDrawable, isLight }) {
                     android:paddingEnd="8dp">
                     <TextView android:id="@+id/lbl_isha" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:maxLines="1" android:singleLine="true" android:text="العشاء" android:textColor="${primaryText}" android:textSize="13.5sp" android:textStyle="bold" />
                     <TextView android:id="@+id/time_isha" android:layout_width="wrap_content" android:layout_height="wrap_content" android:maxLines="1" android:singleLine="true" android:text="19:05" android:textColor="${primaryText}" android:textSize="13.5sp" android:textStyle="bold" />
+                    <ImageView android:id="@+id/iv_time_isha_blur" android:layout_width="46dp" android:layout_height="16dp" android:contentDescription="@null" android:scaleType="fitCenter" android:visibility="gone" />
                 </LinearLayout>
             </LinearLayout>
         </LinearLayout>
@@ -587,6 +611,7 @@ ensureDir(xmlDir);
 // ويجت 1: ميقات – كلاسيكي
 fs.writeFileSync(path.join(xmlDir, 'miqat_widget_classic_info.xml'), `<?xml version="1.0" encoding="utf-8"?>
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    android:configure="com.miqat.app.MiqatWidgetConfigActivity"
     android:initialLayout="@layout/widget_miqat_large"
     android:previewLayout="@layout/widget_miqat_large"
     android:previewImage="@drawable/widget_bg_emerald"
@@ -596,12 +621,14 @@ fs.writeFileSync(path.join(xmlDir, 'miqat_widget_classic_info.xml'), `<?xml vers
     android:targetCellHeight="4"
     android:resizeMode="horizontal|vertical"
     android:updatePeriodMillis="1800000"
-    android:widgetCategory="home_screen" />
+    android:widgetCategory="home_screen"
+    android:widgetFeatures="reconfigurable" />
 `);
 
 // ويجت 2: ميقات – لمسة ناعمة
 fs.writeFileSync(path.join(xmlDir, 'miqat_widget_soft_info.xml'), `<?xml version="1.0" encoding="utf-8"?>
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    android:configure="com.miqat.app.MiqatWidgetConfigActivity"
     android:initialLayout="@layout/widget_miqat_soft_preview"
     android:previewLayout="@layout/widget_miqat_soft_preview"
     android:previewImage="@drawable/widget_bg_pearl"
@@ -611,7 +638,8 @@ fs.writeFileSync(path.join(xmlDir, 'miqat_widget_soft_info.xml'), `<?xml version
     android:targetCellHeight="4"
     android:resizeMode="horizontal|vertical"
     android:updatePeriodMillis="1800000"
-    android:widgetCategory="home_screen" />
+    android:widgetCategory="home_screen"
+    android:widgetFeatures="reconfigurable" />
 `);
 
 // ============================================================
@@ -627,8 +655,10 @@ import android.appwidget.AppWidgetManager;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.graphics.Bitmap;
 import android.graphics.Color;
 import android.net.Uri;
+import android.view.View;
 import android.widget.RemoteViews;
 
 public class MiqatWidgetHelper {
@@ -651,10 +681,16 @@ public class MiqatWidgetHelper {
         SharedPreferences prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
         RemoteViews views = new RemoteViews(context.getPackageName(), R.layout.widget_miqat_large);
 
+        int lockStage = 0;
+        try {
+            lockStage = MiqatAdaptiveWidgetProvider.getWidgetLockStage(context);
+        } catch (Throwable ignored) {}
+        boolean freeLocked = lockStage >= 1;
+        boolean fullTimeLocked = lockStage >= 2;
+
         // الخلفية
         views.setImageViewResource(R.id.widget_bg, bgResId);
 
-        // ألوان النصوص حسب الوضع (فاتح للؤلؤي، داكن للبقية)
         int primaryText = Color.parseColor(isLightMode ? "#3D242C" : "#FFFFFF");
         int secondaryText = Color.parseColor(isLightMode ? "#6B4E57" : "#D9FFFFFF");
         int navText = Color.parseColor(isLightMode ? "#4A2E37" : "#F0FFFFFF");
@@ -677,14 +713,40 @@ public class MiqatWidgetHelper {
         views.setTextViewText(R.id.txt_next_name, prefs.getString("next_name", "العصر"));
         views.setTextColor(R.id.txt_next_name, accentColor);
 
-        views.setTextViewText(R.id.txt_next_time, prefs.getString("next_time", "15:13"));
-        views.setTextColor(R.id.txt_next_time, primaryText);
-
         views.setTextColor(R.id.lbl_remaining, accentColor);
-        views.setTextViewText(R.id.txt_remaining_time, prefs.getString("remaining_time", "02:38"));
-        views.setTextColor(R.id.txt_remaining_time, primaryText);
-
         views.setProgressBar(R.id.widget_progress, 100, prefs.getInt("progress_pct", 65), false);
+
+        if (fullTimeLocked) {
+            views.setViewVisibility(R.id.txt_next_time, View.GONE);
+            views.setViewVisibility(R.id.iv_next_time_blur, View.VISIBLE);
+            try {
+                Bitmap bNext = MiqatAdaptiveWidgetProvider.createBlurredTextBitmap("12:41", 120, 38, primaryText);
+                views.setImageViewBitmap(R.id.iv_next_time_blur, bNext);
+            } catch (Throwable ignored) {}
+        } else {
+            views.setViewVisibility(R.id.txt_next_time, View.VISIBLE);
+            views.setViewVisibility(R.id.iv_next_time_blur, View.GONE);
+            views.setTextViewText(R.id.txt_next_time, prefs.getString("next_time", "15:13"));
+            views.setTextColor(R.id.txt_next_time, primaryText);
+        }
+
+        if (freeLocked) {
+            views.setViewVisibility(R.id.txt_remaining_time, View.GONE);
+            views.setViewVisibility(R.id.iv_remaining_time_blur, View.VISIBLE);
+            try {
+                Bitmap bRem = MiqatAdaptiveWidgetProvider.createBlurredTextBitmap("-00:45", 120, 38, primaryText);
+                views.setImageViewBitmap(R.id.iv_remaining_time_blur, bRem);
+            } catch (Throwable ignored) {}
+        } else {
+            views.setViewVisibility(R.id.txt_remaining_time, View.VISIBLE);
+            views.setViewVisibility(R.id.iv_remaining_time_blur, View.GONE);
+            String remTxt = prefs.getString("remaining_time", "-02:38");
+            if (remTxt != null && !remTxt.isEmpty() && !remTxt.startsWith("-") && !remTxt.startsWith("−")) {
+                remTxt = "-" + remTxt;
+            }
+            views.setTextViewText(R.id.txt_remaining_time, remTxt != null ? remTxt : "-02:38");
+            views.setTextColor(R.id.txt_remaining_time, primaryText);
+        }
 
         // أوقات الصلوات
         views.setTextViewText(R.id.time_fajr, prefs.getString("fajr", "05:42"));
@@ -694,12 +756,22 @@ public class MiqatWidgetHelper {
         views.setTextViewText(R.id.time_maghrib, prefs.getString("maghrib", "17:38"));
         views.setTextViewText(R.id.time_isha, prefs.getString("isha", "19:05"));
 
-        // تلوين صفوف الصلوات وتمييز الصلاة القادمة
+        // تلوين صفوف الصلوات وتمييز الصلاة القادمة + دعم التضبيب في المرحلة 2 و 3
         String activeKey = prefs.getString("active_prayer", "asr");
         int[] rowIds = {R.id.row_fajr, R.id.row_sunrise, R.id.row_dhuhr, R.id.row_asr, R.id.row_maghrib, R.id.row_isha};
         int[] lblIds = {R.id.lbl_fajr, R.id.lbl_sunrise, R.id.lbl_dhuhr, R.id.lbl_asr, R.id.lbl_maghrib, R.id.lbl_isha};
         int[] timeIds = {R.id.time_fajr, R.id.time_sunrise, R.id.time_dhuhr, R.id.time_asr, R.id.time_maghrib, R.id.time_isha};
+        int[] blurIds = {R.id.iv_time_fajr_blur, R.id.iv_time_sunrise_blur, R.id.iv_time_dhuhr_blur, R.id.iv_time_asr_blur, R.id.iv_time_maghrib_blur, R.id.iv_time_isha_blur};
         String[] keys = {"fajr", "sunrise", "dhuhr", "asr", "maghrib", "isha"};
+
+        Bitmap sharedBlurRow = null;
+        Bitmap sharedBlurActive = null;
+        if (freeLocked) {
+            try { sharedBlurRow = MiqatAdaptiveWidgetProvider.createBlurredTextBitmap("05:42", 104, 32, primaryText); } catch (Throwable ignored) {}
+        }
+        if (fullTimeLocked) {
+            try { sharedBlurActive = MiqatAdaptiveWidgetProvider.createBlurredTextBitmap("15:13", 104, 32, Color.WHITE); } catch (Throwable ignored) {}
+        }
 
         int inactiveRowBg = isLightMode ? R.drawable.widget_row_light : R.drawable.widget_row_dark;
         for (int i = 0; i < rowIds.length; i++) {
@@ -708,6 +780,17 @@ public class MiqatWidgetHelper {
             int rowTextColor = isActive ? Color.WHITE : primaryText;
             views.setTextColor(lblIds[i], rowTextColor);
             views.setTextColor(timeIds[i], rowTextColor);
+
+            boolean shouldBlur = (freeLocked && !isActive) || (fullTimeLocked && isActive);
+            if (shouldBlur) {
+                views.setViewVisibility(timeIds[i], View.GONE);
+                views.setViewVisibility(blurIds[i], View.VISIBLE);
+                Bitmap bmp = isActive ? sharedBlurActive : sharedBlurRow;
+                if (bmp != null) views.setImageViewBitmap(blurIds[i], bmp);
+            } else {
+                views.setViewVisibility(timeIds[i], View.VISIBLE);
+                views.setViewVisibility(blurIds[i], View.GONE);
+            }
         }
 
         // شريط الاختصارات السفلي
@@ -719,14 +802,32 @@ public class MiqatWidgetHelper {
             views.setInt(navId, "setBackgroundResource", navChipRes);
         }
 
+        // ربط فتح شاشة التخصيص الموحّدة عند النقر على الترويسة أو العناصر المقفولة
+        String wType = providerClass.getSimpleName().contains("Soft") ? "soft" : "classic";
+        Intent cfgIntent = new Intent(context, MiqatWidgetConfigActivity.class);
+        cfgIntent.setData(Uri.parse("miqat://widget/config/" + wType + "/" + appWidgetId));
+        cfgIntent.putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId);
+        cfgIntent.putExtra("miqat_widget_type", wType);
+        cfgIntent.putExtra("miqat_from_app", true);
+        cfgIntent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+        PendingIntent cfgPi = PendingIntent.getActivity(
+                context, requestCodeBase + 40, cfgIntent, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
+        );
+        views.setOnClickPendingIntent(R.id.txt_location_date, cfgPi);
+        views.setOnClickPendingIntent(R.id.iv_remaining_time_blur, cfgPi);
+        views.setOnClickPendingIntent(R.id.iv_next_time_blur, cfgPi);
+        for (int bId : blurIds) {
+            views.setOnClickPendingIntent(bId, cfgPi);
+        }
+
         // ربط زر "غير اللون" والسهم الأيسر (التالي)
         Intent nextIntent = new Intent(context, providerClass);
         nextIntent.setAction(nextAction);
         PendingIntent nextPending = PendingIntent.getBroadcast(
             context, requestCodeBase, nextIntent, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
         );
-        views.setOnClickPendingIntent(R.id.btn_change_theme, nextPending);
-        views.setOnClickPendingIntent(R.id.btn_next_theme, nextPending);
+        views.setOnClickPendingIntent(R.id.btn_change_theme, freeLocked ? cfgPi : nextPending);
+        views.setOnClickPendingIntent(R.id.btn_next_theme, freeLocked ? cfgPi : nextPending);
 
         // ربط السهم الأيمن (السابق)
         Intent prevIntent = new Intent(context, providerClass);
@@ -734,7 +835,7 @@ public class MiqatWidgetHelper {
         PendingIntent prevPending = PendingIntent.getBroadcast(
             context, requestCodeBase + 1, prevIntent, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
         );
-        views.setOnClickPendingIntent(R.id.btn_prev_theme, prevPending);
+        views.setOnClickPendingIntent(R.id.btn_prev_theme, freeLocked ? cfgPi : prevPending);
 
         // ربط كل اختصار سفلي بفتح صفحته المخصصة مباشرة داخل التطبيق (Deep Link)
         for (int i = 0; i < navIds.length; i++) {
