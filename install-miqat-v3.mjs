@@ -538,7 +538,7 @@ print(f"OK bg={bg_hex}")
   }
 })();
 
-// ---------- 1c) توليد الويجت الذكي المتأقلم (PRO + فترة تجريبية + وضع مجاني رمادي مضبّب + ذهبي بنص داكن + شعار كبير) ----------
+// ---------- 1c) توليد الويجت الذكي المتأقلم (PRO + فترة تجريبية + وضع مجاني وقفل كلي ذهبي مضبّب + ذهبي بنص داكن + شعار كبير) ----------
 console.log("==> [1c/6] توليد الويجت الذكي المتأقلم الموحّد (MiqatAdaptiveWidget PRO)...");
 (function installAdaptiveSmartWidget() {
   const resDir = path.join(ANDROID_MAIN, "res");
@@ -666,7 +666,7 @@ console.log("==> [1c/6] توليد الويجت الذكي المتأقلم ال
     android:viewportWidth="24"
     android:viewportHeight="24">
     <path
-        android:fillColor="#FDE047"
+        android:fillColor="#0A2463"
         android:pathData="M18,8h-1V6c0,-2.76 -2.24,-5 -5,-5S7,3.24 7,6v2H6c-1.1,0 -2,0.9 -2,2v10c0,1.1 0.9,2 2,2h12c1.1,0 2,-0.9 2,-2V10C20,8.9 19.1,8 18,8zM12,17c-1.1,0 -2,-0.9 -2,-2s0.9,-2 2,-2 2,0.9 2,2 -0.9,2 -2,2zM15.1,8H8.9V6c0,-1.71 1.39,-3.1 3.1,-3.1s3.1,1.39 3.1,3.1v2z" />
 </vector>
 `,
@@ -989,7 +989,7 @@ ${countdownElXml}
         android:layout_height="1dp"
         android:layout_marginTop="4dp"
         android:layout_marginBottom="3dp"
-        android:background="#28140E02"
+        android:background="#70140E02"
         android:contentDescription="@null" />
 
 ${rowsXml}
@@ -1222,7 +1222,7 @@ ${rowsXml}
         android:layout_height="1dp"
         android:layout_marginTop="3dp"
         android:layout_marginBottom="3dp"
-        android:background="#28140E02"
+        android:background="#70140E02"
         android:contentDescription="@null" />
 
     <LinearLayout
@@ -1326,7 +1326,7 @@ ${colsXml}
   );
 
   // فئة مزوّد الويجت المتأقلم (MiqatAdaptiveWidgetProvider.java)
-  // تتضمن: نظام الفترة التجريبية PRO + تضبيب حقيقي بالـ Bitmap للوضع المجاني الرمادي مع إبقاء الصلاة القادمة تعمل طبيعياً
+  // تتضمن: نظام الفترة التجريبية PRO + تضبيب حقيقي بالـ Bitmap للوضع المجاني والقفل الكلي باللون الذهبي مع إبقاء الصلاة القادمة تعمل طبيعياً
   fs.writeFileSync(
     path.join(JAVA_PKG_DIR, "MiqatAdaptiveWidgetProvider.java"),
     `package com.miqat.app;
@@ -1716,8 +1716,8 @@ public class MiqatAdaptiveWidgetProvider extends AppWidgetProvider {
     }
 
     // 0 = PRO / الفترة التجريبية الأولى (مفتوح بالكامل)
-    // 1 = الفترة التجريبية الثانية (رمادي + تضبيب العداد وبقية المواقيت مع إبقاء توقيت الصلاة القادمة واضحاً)
-    // 2 = القفل الكامل للتوقيت (رمادي + تضبيب حتى توقيت الصلاة القادمة مع إبقاء خانتها ملونة وباسم الصلاة)
+    // 1 = الفترة التجريبية الثانية (ذهبي + تضبيب العداد وبقية المواقيت مع إبقاء توقيت الصلاة القادمة واضحاً)
+    // 2 = القفل الكامل للتوقيت (ذهبي + تضبيب حتى توقيت الصلاة القادمة مع إبقاء خانتها ملونة وباسم الصلاة)
     public static int getWidgetLockStage(Context ctx) {
         int testStage = getTestLockStage(ctx);
         if (testStage == 1 || testStage == 2) return testStage;
@@ -1944,7 +1944,7 @@ public class MiqatAdaptiveWidgetProvider extends AppWidgetProvider {
                 Color.parseColor("#140E02"),
                 Color.parseColor("#2E2105"),
                 Color.parseColor("#0A2463"),
-                Color.parseColor("#28140E02"),
+                Color.parseColor("#70140E02"),
                 Color.parseColor("#FFFFFF")
             };
         }
@@ -1998,8 +1998,8 @@ public class MiqatAdaptiveWidgetProvider extends AppWidgetProvider {
             int lockStage = getWidgetLockStage(context);
             boolean freeLocked = lockStage >= 1;
             boolean fullTimeLocked = lockStage >= 2;
-            // في الوضع المجاني (بعد انتهاء التجربة الأولى) يكون اللون رمادياً والخط رقيقاً افتراضياً
-            String theme = freeLocked ? "gray" : getTheme(context, appWidgetId);
+            // في الوضع المجاني والقفل الكلي (بعد انتهاء التجربة الأولى) يكون اللون ذهبياً والخط رقيقاً افتراضياً
+            String theme = freeLocked ? "gold" : getTheme(context, appWidgetId);
             String fontWeight = freeLocked ? "thin" : getFontWeight(context, appWidgetId);
             boolean isBold = "bold".equals(fontWeight);
 
@@ -2065,12 +2065,13 @@ public class MiqatAdaptiveWidgetProvider extends AppWidgetProvider {
                 rowPadV = Math.round(clamp(usableH * 0.06f, 1f, 4f));
             } else {
                 float aspect = (float) effW / (float) effH;
+                boolean isNarrowVertical = aspect < 0.82f;
                 if (aspect > 1.20f) {
                     padH = Math.round(clamp(effW * 0.044f, 9f, 16f));
                     padV = Math.round(clamp(effH * 0.024f, 5f, 10f));
-                } else if (aspect < 0.82f) {
-                    padH = Math.round(clamp(effW * 0.040f, 8f, 14f));
-                    padV = Math.round(clamp(effH * 0.026f, 6f, 12f));
+                } else if (isNarrowVertical) {
+                    padH = Math.round(clamp(effW * 0.032f, 6f, 11f));
+                    padV = Math.round(clamp(effH * 0.024f, 6f, 11f));
                 } else {
                     padH = Math.round(clamp(effW * 0.040f, 8f, 14f));
                     padV = Math.round(clamp(effH * 0.025f, 5f, 11f));
@@ -2083,20 +2084,24 @@ public class MiqatAdaptiveWidgetProvider extends AppWidgetProvider {
                 float usableH = Math.max(78f, effH * 0.93f - (padV * 2f) - headerH - dividerH - pagerH);
                 float rowH = Math.max(13f, usableH / 6f);
 
-                rowPadH = Math.round(clamp(effW * 0.036f, 7f, 14f));
+                rowPadH = isNarrowVertical
+                        ? Math.round(clamp(effW * 0.028f, 5f, 10f))
+                        : Math.round(clamp(effW * 0.036f, 7f, 14f));
                 rowPadV = Math.round(clamp((rowH - 16f) * 0.12f, 0f, 4f));
                 float netRowH = Math.max(11f, rowH - (rowPadV * 2f) - 2f);
 
-                // ضمان تناسب الحروف العربية (مثل الشروق والمغرب) والأرقام مع الارتفاع والعرض دون قصّ
+                // ضمان تناسب الحروف العربية (مثل الشروق والمغرب) والأرقام مع الارتفاع والعرض دون قصّ، مع تكبير واضح في الشكل العمودي الضيق
                 float dpByH = netRowH * 0.56f;
-                float availRowW = Math.max(84f, effW - (padH * 2f) - (rowPadH * 2f) - 10f);
-                float dpByW = availRowW / 8.8f;
-                float prayerDp = clamp(Math.min(dpByH, dpByW), 9.0f, 19.5f);
+                float availRowW = Math.max(84f, effW - (padH * 2f) - (rowPadH * 2f) - (isNarrowVertical ? 6f : 10f));
+                float dpByW = availRowW / (isNarrowVertical ? 7.0f : 8.6f);
+                float prayerDp = clamp(Math.min(dpByH, dpByW), isNarrowVertical ? 13.0f : 9.0f, 19.5f);
 
                 lblDp = prayerDp;
-                timeDp = clamp(prayerDp * 1.02f, 9.0f, 20.0f);
+                timeDp = clamp(prayerDp * 1.02f, isNarrowVertical ? 13.0f : 9.0f, 20.0f);
                 cityDp = clamp(Math.min(prayerDp * 1.04f, Math.max(10.5f, (effW - 104f) / 7.5f)), 10.5f, 19.0f);
-                countDp = clamp(Math.min(prayerDp * 0.90f, Math.max(9.5f, (effW - 104f) / 8.8f)), 9.5f, 16.0f);
+                countDp = isNarrowVertical
+                        ? clamp(Math.min(prayerDp * 0.85f, Math.max(11.5f, (effW - 76f) / 6.2f)), 11.5f, 15.0f)
+                        : clamp(Math.min(prayerDp * 0.90f, Math.max(9.5f, (effW - 104f) / 8.8f)), 9.5f, 16.0f);
             }
 
             rv.setViewPadding(R.id.widget_root, dp(context, padH), dp(context, padV), dp(context, padH), dp(context, padV));
@@ -2121,6 +2126,7 @@ public class MiqatAdaptiveWidgetProvider extends AppWidgetProvider {
 
             int ctrlTint = "gold".equals(theme) ? accentTxt : mutedTxt;
             rv.setInt(R.id.btn_config, "setColorFilter", ctrlTint);
+            rv.setInt(R.id.iv_lock_badge, "setColorFilter", ctrlTint);
             rv.setViewVisibility(R.id.layout_theme_pager, showPager ? View.VISIBLE : View.GONE);
             if (showPager) {
                 int curIdx = context.getSharedPreferences(PREFS_CFG, Context.MODE_PRIVATE).getInt("theme_idx_" + appWidgetId, 0);
@@ -2149,7 +2155,7 @@ public class MiqatAdaptiveWidgetProvider extends AppWidgetProvider {
                 rv.setViewVisibility(R.id.iv_lock_badge, View.VISIBLE);
                 rv.setViewVisibility(R.id.tv_countdown, View.GONE);
                 rv.setViewVisibility(R.id.iv_countdown_blur, View.VISIBLE);
-                Bitmap blurCd = createBlurredTextBitmap("-03:45", 130, 34, Color.parseColor("#E2E8F0"));
+                Bitmap blurCd = createBlurredTextBitmap("-03:45", 130, 34, accentTxt);
                 rv.setImageViewBitmap(R.id.iv_countdown_blur, blurCd);
             } else {
                 rv.setViewVisibility(R.id.iv_lock_badge, View.GONE);
@@ -2176,10 +2182,10 @@ public class MiqatAdaptiveWidgetProvider extends AppWidgetProvider {
             int[] blurTimeIds = new int[] { R.id.iv_fajr_time_blur, R.id.iv_sunrise_time_blur, R.id.iv_dhuhr_time_blur, R.id.iv_asr_time_blur, R.id.iv_maghrib_time_blur, R.id.iv_isha_time_blur };
 
             Bitmap sharedBlurTime = freeLocked
-                    ? createBlurredTextBitmap("05:30", 110, 34, Color.parseColor("#CBD5E1"))
+                    ? createBlurredTextBitmap("05:30", 110, 34, primaryTxt)
                     : null;
             Bitmap sharedBlurOnPill = fullTimeLocked
-                    ? createBlurredTextBitmap("05:30", 110, 34, Color.parseColor("#1E293B"))
+                    ? createBlurredTextBitmap("05:30", 110, 34, pillTxt)
                     : null;
 
             for (int i = 0; i < 6; i++) {
@@ -3417,11 +3423,11 @@ public class MiqatWidgetConfigActivity extends Activity {
 
             boolean pFreeChips = isPreviewFree();
             for (final String[] t : row1) {
-                boolean actChip = pFreeChips ? "gray".equals(t[0]) : selSmartThemes.contains(t[0]);
+                boolean actChip = pFreeChips ? "gold".equals(t[0]) : selSmartThemes.contains(t[0]);
                 addColorChip(themeRow1, t[0], t[1], actChip, v -> onColorClick(t[0]));
             }
             for (final String[] t : row2) {
-                boolean actChip = pFreeChips ? "gray".equals(t[0]) : selSmartThemes.contains(t[0]);
+                boolean actChip = pFreeChips ? "gold".equals(t[0]) : selSmartThemes.contains(t[0]);
                 addColorChip(themeRow2, t[0], t[1], actChip, v -> onColorClick(t[0]));
             }
 
@@ -3555,7 +3561,7 @@ public class MiqatWidgetConfigActivity extends Activity {
         boolean pFree = isPreviewFree();
         boolean pFullLock = isPreviewFullLocked();
         if (previewColorCursor >= selSmartThemes.size()) previewColorCursor = 0;
-        String activeTheme = pFree ? "gray" : selSmartThemes.get(previewColorCursor);
+        String activeTheme = pFree ? "gold" : selSmartThemes.get(previewColorCursor);
 
         int[] vis = getThemeVisuals(activeTheme);
         int[] pal = MiqatAdaptiveWidgetProvider.resolveThemePalette(activeTheme);
@@ -3599,8 +3605,8 @@ public class MiqatWidgetConfigActivity extends Activity {
         divLp.bottomMargin = dp(5);
         previewCard.addView(div, divLp);
 
-        Bitmap blurTimeBmp = pFree ? MiqatAdaptiveWidgetProvider.createBlurredTextBitmap("05:30", 110, 34, Color.parseColor("#CBD5E1")) : null;
-        Bitmap blurOnPillBmp = pFullLock ? MiqatAdaptiveWidgetProvider.createBlurredTextBitmap("05:30", 110, 34, Color.parseColor("#1E293B")) : null;
+        Bitmap blurTimeBmp = pFree ? MiqatAdaptiveWidgetProvider.createBlurredTextBitmap("05:30", 110, 34, primaryTxt) : null;
+        Bitmap blurOnPillBmp = pFullLock ? MiqatAdaptiveWidgetProvider.createBlurredTextBitmap("05:30", 110, 34, pillTxt) : null;
 
         for (int i = 0; i < 6; i++) {
             LinearLayout row = new LinearLayout(this);
@@ -3961,7 +3967,7 @@ public class MiqatWidgetConfigActivity extends Activity {
 
         if (isPreviewFree()) {
             ImageView blurCdIv = new ImageView(this);
-            blurCdIv.setImageBitmap(MiqatAdaptiveWidgetProvider.createBlurredTextBitmap("-03:45", 130, 34, Color.parseColor("#E2E8F0")));
+            blurCdIv.setImageBitmap(MiqatAdaptiveWidgetProvider.createBlurredTextBitmap("-03:45", 130, 34, accentTxt));
             blurCdIv.setScaleType(ImageView.ScaleType.FIT_START);
             hdr.addView(blurCdIv, new LinearLayout.LayoutParams(dp(58), dp(18)));
         } else {
@@ -4786,7 +4792,7 @@ public class MiqatAdaptiveWidgetPlugin extends Plugin {
     }
   }
 
-  console.log("✔ تم توليد الويجت الذكي PRO (ذهبي بنص داكن + شعار كبير بإطار متباين + أفقي مضغوط + وضع مجاني رمادي مضبّب).");
+  console.log("✔ تم توليد الويجت الذكي PRO (ذهبي بنص داكن + شعار كبير بإطار متباين + أفقي مضغوط + وضع مجاني وقفل كلي ذهبي مضبّب).");
 })();
 
 // تحويل PrayerWidgetProvider القديم ليحدّث الـ 5 Widgets + الويجت الذكي المتأقلم
