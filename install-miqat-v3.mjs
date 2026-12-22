@@ -904,18 +904,6 @@ console.log("==> [1c/6] توليد الويجت الذكي المتأقلم ال
             android:src="@drawable/ic_mq_w_tune"
             android:tint="${goldAccent}" />
 
-        <ImageButton
-            android:id="@+id/btn_next_theme"
-            android:layout_width="26dp"
-            android:layout_height="26dp"
-            android:layout_marginEnd="4dp"
-            android:background="@android:color/transparent"
-            android:contentDescription="Next Color"
-            android:padding="3.5dp"
-            android:scaleType="fitCenter"
-            android:src="@drawable/ic_mq_w_palette"
-            android:tint="${goldAccent}"
-            android:visibility="gone" />
 
         <ImageView
             android:id="@+id/iv_lock_badge"
@@ -976,6 +964,51 @@ ${countdownElXml}
         android:contentDescription="@null" />
 
 ${rowsXml}
+
+    <LinearLayout
+        android:id="@+id/layout_theme_pager"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="4dp"
+        android:gravity="center"
+        android:layoutDirection="ltr"
+        android:orientation="horizontal"
+        android:visibility="gone">
+
+        <TextView
+            android:id="@+id/btn_prev_theme"
+            android:layout_width="36dp"
+            android:layout_height="22dp"
+            android:gravity="center"
+            android:includeFontPadding="false"
+            android:text="‹"
+            android:textColor="${goldAccent}"
+            android:textSize="18sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/tv_theme_dots"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:gravity="center"
+            android:includeFontPadding="false"
+            android:maxLines="1"
+            android:text="● ○ ○"
+            android:textColor="${goldAccent}"
+            android:textSize="10sp" />
+
+        <TextView
+            android:id="@+id/btn_next_theme"
+            android:layout_width="36dp"
+            android:layout_height="22dp"
+            android:gravity="center"
+            android:includeFontPadding="false"
+            android:text="›"
+            android:textColor="${goldAccent}"
+            android:textSize="18sp"
+            android:textStyle="bold" />
+    </LinearLayout>
 </LinearLayout>
 `;
   }
@@ -1087,18 +1120,6 @@ ${rowsXml}
             android:src="@drawable/ic_mq_w_tune"
             android:tint="${goldAccent}" />
 
-        <ImageButton
-            android:id="@+id/btn_next_theme"
-            android:layout_width="23dp"
-            android:layout_height="23dp"
-            android:layout_marginEnd="3dp"
-            android:background="@android:color/transparent"
-            android:contentDescription="Next Color"
-            android:padding="2.5dp"
-            android:scaleType="fitCenter"
-            android:src="@drawable/ic_mq_w_palette"
-            android:tint="${goldAccent}"
-            android:visibility="gone" />
 
         <ImageView
             android:id="@+id/iv_lock_badge"
@@ -1181,6 +1202,51 @@ ${rowsXml}
 
 ${colsXml}
     </LinearLayout>
+
+    <LinearLayout
+        android:id="@+id/layout_theme_pager"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="2dp"
+        android:gravity="center"
+        android:layoutDirection="ltr"
+        android:orientation="horizontal"
+        android:visibility="gone">
+
+        <TextView
+            android:id="@+id/btn_prev_theme"
+            android:layout_width="34dp"
+            android:layout_height="18dp"
+            android:gravity="center"
+            android:includeFontPadding="false"
+            android:text="‹"
+            android:textColor="${goldAccent}"
+            android:textSize="15sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/tv_theme_dots"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:gravity="center"
+            android:includeFontPadding="false"
+            android:maxLines="1"
+            android:text="● ○ ○"
+            android:textColor="${goldAccent}"
+            android:textSize="9sp" />
+
+        <TextView
+            android:id="@+id/btn_next_theme"
+            android:layout_width="34dp"
+            android:layout_height="18dp"
+            android:gravity="center"
+            android:includeFontPadding="false"
+            android:text="›"
+            android:textColor="${goldAccent}"
+            android:textSize="15sp"
+            android:textStyle="bold" />
+    </LinearLayout>
 </LinearLayout>
 </LinearLayout>
 `;
@@ -1262,17 +1328,50 @@ public class MiqatAdaptiveWidgetProvider extends AppWidgetProvider {
     public static final String PREFS_DATA = "miqat_adaptive_widget_data";
     public static final String PREFS_CFG = "miqat_adaptive_widget_prefs";
     public static final String ACTION_CYCLE_THEME = "com.miqat.app.ACTION_ADAPTIVE_CYCLE_THEME";
+    public static final String ACTION_PREV_THEME = "com.miqat.app.ACTION_ADAPTIVE_PREV_THEME";
     public static final int DEFAULT_TRIAL_DAYS = 60;
     public static final int DEFAULT_STAGE2_DAYS = 60;
     public static final String DEFAULT_DEV_PASS_HASH = "${WIDGET_DEV_PASSWORD_HASH}";
 
+    public static void setPendingPinTheme(Context ctx, String themeId) {
+        if (ctx == null) return;
+        SharedPreferences.Editor ed = ctx.getSharedPreferences(PREFS_CFG, Context.MODE_PRIVATE).edit();
+        if (themeId == null || themeId.trim().isEmpty()) {
+            ed.remove("pending_pin_theme").remove("pending_pin_ts");
+        } else {
+            ed.putString("pending_pin_theme", normalizeThemesCsv(themeId))
+              .putLong("pending_pin_ts", System.currentTimeMillis());
+        }
+        ed.apply();
+    }
+
+    private static void consumePendingPinThemeIfNeeded(Context ctx, int appWidgetId) {
+        SharedPreferences sp = ctx.getSharedPreferences(PREFS_CFG, Context.MODE_PRIVATE);
+        if (sp.contains("themes_" + appWidgetId)) return;
+        String pending = sp.getString("pending_pin_theme", "");
+        long ts = sp.getLong("pending_pin_ts", 0L);
+        if (pending != null && !pending.isEmpty() && (System.currentTimeMillis() - ts) < 35000L) {
+            String first = pending.split(",")[0];
+            sp.edit()
+              .putString("themes_" + appWidgetId, pending)
+              .putString("theme_" + appWidgetId, first)
+              .putInt("theme_idx_" + appWidgetId, 0)
+              .remove("pending_pin_theme")
+              .remove("pending_pin_ts")
+              .apply();
+        }
+    }
+
     @Override
     public void onReceive(Context context, Intent intent) {
         super.onReceive(context, intent);
-        if (context != null && intent != null && ACTION_CYCLE_THEME.equals(intent.getAction())) {
+        if (context == null || intent == null) return;
+        String act = intent.getAction();
+        if (ACTION_CYCLE_THEME.equals(act) || ACTION_PREV_THEME.equals(act)) {
+            int delta = ACTION_PREV_THEME.equals(act) ? -1 : 1;
             int wid = intent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID);
             if (wid != AppWidgetManager.INVALID_APPWIDGET_ID) {
-                advanceThemeIndex(context, wid, true);
+                advanceThemeIndex(context, wid, delta, true);
                 updateSingleWidget(context, AppWidgetManager.getInstance(context), wid, null);
             } else {
                 updateAllWidgets(context);
@@ -1284,7 +1383,8 @@ public class MiqatAdaptiveWidgetProvider extends AppWidgetProvider {
     public void onUpdate(Context context, AppWidgetManager appWidgetManager, int[] appWidgetIds) {
         if (appWidgetIds == null) return;
         for (int id : appWidgetIds) {
-            advanceThemeIndex(context, id, false);
+            consumePendingPinThemeIfNeeded(context, id);
+            advanceThemeIndex(context, id, 1, false);
             updateSingleWidget(context, appWidgetManager, id, null);
         }
     }
@@ -1342,7 +1442,7 @@ public class MiqatAdaptiveWidgetProvider extends AppWidgetProvider {
         return normalizeThemesCsv(csv).split(",");
     }
 
-    public static void advanceThemeIndex(Context ctx, int id, boolean forceManual) {
+    public static void advanceThemeIndex(Context ctx, int id, int delta, boolean forceManual) {
         String[] list = getThemesList(ctx, id);
         if (list.length <= 1) return;
         SharedPreferences sp = ctx.getSharedPreferences(PREFS_CFG, Context.MODE_PRIVATE);
@@ -1350,7 +1450,7 @@ public class MiqatAdaptiveWidgetProvider extends AppWidgetProvider {
         long last = sp.getLong("theme_cycle_ts_" + id, 0L);
         if (!forceManual && (now - last) < 18L * 60L * 1000L) return;
         int cur = sp.getInt("theme_idx_" + id, 0);
-        int next = (cur + 1) % list.length;
+        int next = ((cur + delta) % list.length + list.length) % list.length;
         sp.edit()
                 .putInt("theme_idx_" + id, next)
                 .putString("theme_" + id, list[next])
@@ -1956,12 +2056,23 @@ public class MiqatAdaptiveWidgetProvider extends AppWidgetProvider {
                 rv.setViewPadding(R.id.iv_logo, 0, 0, 0, 0);
             }
 
-            rv.setInt(R.id.btn_config, "setColorFilter", "gold".equals(theme) ? accentTxt : mutedTxt);
+            int ctrlTint = "gold".equals(theme) ? accentTxt : mutedTxt;
+            rv.setInt(R.id.btn_config, "setColorFilter", ctrlTint);
             String[] multiList = getThemesList(context, appWidgetId);
-            boolean showCycleBtn = !freeLocked && multiList.length > 1;
-            rv.setViewVisibility(R.id.btn_next_theme, showCycleBtn ? View.VISIBLE : View.GONE);
-            if (showCycleBtn) {
-                rv.setInt(R.id.btn_next_theme, "setColorFilter", "gold".equals(theme) ? accentTxt : mutedTxt);
+            boolean showPager = !freeLocked && multiList.length > 1;
+            rv.setViewVisibility(R.id.layout_theme_pager, showPager ? View.VISIBLE : View.GONE);
+            if (showPager) {
+                int curIdx = context.getSharedPreferences(PREFS_CFG, Context.MODE_PRIVATE).getInt("theme_idx_" + appWidgetId, 0);
+                if (curIdx < 0 || curIdx >= multiList.length) curIdx = 0;
+                StringBuilder dots = new StringBuilder();
+                for (int d = 0; d < multiList.length; d++) {
+                    if (d > 0) dots.append(" ");
+                    dots.append(d == curIdx ? "●" : "○");
+                }
+                rv.setTextViewText(R.id.tv_theme_dots, dots.toString());
+                rv.setTextColor(R.id.tv_theme_dots, ctrlTint);
+                rv.setTextColor(R.id.btn_prev_theme, ctrlTint);
+                rv.setTextColor(R.id.btn_next_theme, ctrlTint);
             }
 
             rv.setTextViewText(R.id.tv_city, city);
@@ -2063,6 +2174,19 @@ public class MiqatAdaptiveWidgetProvider extends AppWidgetProvider {
                     PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
             );
             rv.setOnClickPendingIntent(R.id.btn_next_theme, cyclePi);
+            rv.setOnClickPendingIntent(R.id.tv_theme_dots, cyclePi);
+
+            Intent prevIntent = new Intent(context, MiqatAdaptiveWidgetProvider.class);
+            prevIntent.setAction(ACTION_PREV_THEME);
+            prevIntent.putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId);
+            prevIntent.setData(Uri.parse("miqat://widget/prev/" + appWidgetId));
+            PendingIntent prevPi = PendingIntent.getBroadcast(
+                    context,
+                    9700 + appWidgetId,
+                    prevIntent,
+                    PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
+            );
+            rv.setOnClickPendingIntent(R.id.btn_prev_theme, prevPi);
             rv.setOnClickPendingIntent(R.id.iv_lock_badge, cfgPi);
             rv.setOnClickPendingIntent(R.id.iv_countdown_blur, cfgPi);
             for (int blurId : blurTimeIds) {
@@ -3507,6 +3631,12 @@ public class MiqatAdaptiveWidgetPlugin extends Plugin {
                 provider = new ComponentName(ctx.getPackageName(), ctx.getPackageName() + ".MiqatWidgetSoftProvider");
             } else {
                 provider = new ComponentName(ctx, MiqatAdaptiveWidgetProvider.class);
+                String fixedTheme = call.getString("fixedTheme", "");
+                if (fixedTheme != null && !fixedTheme.trim().isEmpty()) {
+                    MiqatAdaptiveWidgetProvider.setPendingPinTheme(ctx, fixedTheme.trim());
+                } else {
+                    MiqatAdaptiveWidgetProvider.setPendingPinTheme(ctx, "");
+                }
             }
             // التحقق من وجود الـ Receiver في التطبيق قبل طلب التثبيت
             try {
@@ -6383,6 +6513,7 @@ if (fs.existsSync(MANIFEST)) {
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
                 <action android:name="com.miqat.app.ACTION_ADAPTIVE_CYCLE_THEME" />
+                <action android:name="com.miqat.app.ACTION_ADAPTIVE_PREV_THEME" />
             </intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_info_adaptive" />
         </receiver>
