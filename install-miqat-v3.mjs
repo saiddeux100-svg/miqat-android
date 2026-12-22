@@ -840,39 +840,43 @@ console.log("==> [1c/6] توليد الويجت الذكي المتأقلم ال
         android:layout_height="0dp"
         android:layout_weight="1"
         android:gravity="center_vertical"
-        android:orientation="vertical">
+        android:orientation="vertical"
+        android:paddingTop="1dp"
+        android:paddingBottom="1dp">
 
         <LinearLayout
             android:id="@+id/box_${p.key}"
             android:layout_width="match_parent"
-            android:layout_height="wrap_content"
+            android:layout_height="match_parent"
             android:gravity="center_vertical"
             android:layoutDirection="ltr"
             android:orientation="horizontal"
-            android:paddingStart="12dp"
-            android:paddingTop="7dp"
-            android:paddingEnd="12dp"
-            android:paddingBottom="7dp"${rowBgAttr}>
+            android:paddingStart="10dp"
+            android:paddingTop="1dp"
+            android:paddingEnd="10dp"
+            android:paddingBottom="1dp"${rowBgAttr}>
 
             <TextView
                 android:id="@+id/tv_${p.key}_time"
                 android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
+                android:layout_height="match_parent"
+                android:ellipsize="end"
                 android:fontFamily="${fontFamily}"
                 android:gravity="left|center_vertical"
                 android:includeFontPadding="false"
                 android:layoutDirection="ltr"
                 android:maxLines="1"
+                android:singleLine="true"
                 android:text="${p.sample}"
                 android:textColor="${rowTxtColor}"
                 android:textDirection="ltr"
-                android:textSize="15sp"
+                android:textSize="13dp"
                 android:textStyle="${textStyle}" />
 
             <ImageView
                 android:id="@+id/iv_${p.key}_time_blur"
-                android:layout_width="58dp"
-                android:layout_height="20dp"
+                android:layout_width="54dp"
+                android:layout_height="18dp"
                 android:contentDescription="@null"
                 android:scaleType="fitStart"
                 android:visibility="gone" />
@@ -880,16 +884,18 @@ console.log("==> [1c/6] توليد الويجت الذكي المتأقلم ال
             <TextView
                 android:id="@+id/lbl_${p.key}"
                 android:layout_width="0dp"
-                android:layout_height="wrap_content"
+                android:layout_height="match_parent"
                 android:layout_weight="1"
+                android:ellipsize="end"
                 android:fontFamily="${fontFamily}"
                 android:gravity="right|center_vertical"
-                android:includeFontPadding="true"
+                android:includeFontPadding="false"
                 android:maxLines="1"
-                android:paddingStart="8dp"
+                android:paddingStart="6dp"
+                android:singleLine="true"
                 android:text="${p.label}"
                 android:textColor="${rowTxtColor}"
-                android:textSize="14.5sp"
+                android:textSize="13dp"
                 android:textStyle="${textStyle}" />
         </LinearLayout>
     </LinearLayout>`;
@@ -968,11 +974,11 @@ ${countdownElXml}
 
         <ImageView
             android:id="@+id/iv_logo"
-            android:layout_width="38dp"
-            android:layout_height="38dp"
+            android:layout_width="34dp"
+            android:layout_height="34dp"
             android:background="@drawable/bg_mq_logo_ring_gold"
             android:contentDescription="Miqat"
-            android:padding="2.5dp"
+            android:padding="2dp"
             android:scaleType="fitCenter"
             android:src="@drawable/miqat_widget_logo" />
     </LinearLayout>${smartBannerXml}
@@ -981,8 +987,8 @@ ${countdownElXml}
         android:id="@+id/view_divider"
         android:layout_width="match_parent"
         android:layout_height="1dp"
-        android:layout_marginTop="6dp"
-        android:layout_marginBottom="4dp"
+        android:layout_marginTop="4dp"
+        android:layout_marginBottom="3dp"
         android:background="#28140E02"
         android:contentDescription="@null" />
 
@@ -992,7 +998,7 @@ ${rowsXml}
         android:id="@+id/layout_theme_pager"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="4dp"
+        android:layout_marginTop="2dp"
         android:gravity="center"
         android:layoutDirection="ltr"
         android:orientation="horizontal"
@@ -1000,36 +1006,36 @@ ${rowsXml}
 
         <TextView
             android:id="@+id/btn_prev_theme"
-            android:layout_width="48dp"
-            android:layout_height="30dp"
+            android:layout_width="44dp"
+            android:layout_height="24dp"
             android:gravity="center"
             android:includeFontPadding="false"
             android:text="‹"
             android:textColor="${goldAccent}"
-            android:textSize="21sp"
+            android:textSize="19dp"
             android:textStyle="bold" />
 
         <TextView
             android:id="@+id/tv_theme_dots"
             android:layout_width="0dp"
-            android:layout_height="30dp"
+            android:layout_height="24dp"
             android:layout_weight="1"
             android:gravity="center"
             android:includeFontPadding="false"
             android:maxLines="1"
             android:text="● ○ ○"
             android:textColor="${goldAccent}"
-            android:textSize="10.5sp" />
+            android:textSize="10dp" />
 
         <TextView
             android:id="@+id/btn_next_theme"
-            android:layout_width="48dp"
-            android:layout_height="30dp"
+            android:layout_width="44dp"
+            android:layout_height="24dp"
             android:gravity="center"
             android:includeFontPadding="false"
             android:text="›"
             android:textColor="${goldAccent}"
-            android:textSize="21sp"
+            android:textSize="19dp"
             android:textStyle="bold" />
     </LinearLayout>
 </LinearLayout>
@@ -1067,31 +1073,35 @@ ${rowsXml}
 
                 <TextView
                     android:id="@+id/lbl_${p.key}"
-                    android:layout_width="wrap_content"
+                    android:layout_width="match_parent"
                     android:layout_height="wrap_content"
+                    android:ellipsize="end"
                     android:fontFamily="${fontFamily}"
                     android:gravity="center"
                     android:includeFontPadding="false"
                     android:maxLines="1"
+                    android:singleLine="true"
                     android:text="${p.label}"
                     android:textColor="${goldText}"
-                    android:textSize="12sp"
+                    android:textSize="11dp"
                     android:textStyle="${textStyle}" />
 
                 <TextView
                     android:id="@+id/tv_${p.key}_time"
-                    android:layout_width="wrap_content"
+                    android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="2dp"
+                    android:ellipsize="end"
                     android:fontFamily="${fontFamily}"
                     android:gravity="center"
                     android:includeFontPadding="false"
                     android:layoutDirection="ltr"
                     android:maxLines="1"
+                    android:singleLine="true"
                     android:text="${p.sample}"
                     android:textColor="${goldText}"
                     android:textDirection="ltr"
-                    android:textSize="13sp"
+                    android:textSize="12dp"
                     android:textStyle="${textStyle}" />
 
                 <ImageView
@@ -2025,54 +2035,68 @@ public class MiqatAdaptiveWidgetProvider extends AppWidgetProvider {
             if (bgResId == 0) bgResId = R.drawable.bg_mq_w_gold;
             rv.setInt(R.id.widget_root, "setBackgroundResource", bgResId);
 
-            // حساب حجم الخط والهوامش تلقائياً حسب الشكل والأبعاد
-            float citySp;
-            float countSp;
-            float lblSp;
-            float timeSp;
+            // معرفة ما إذا كان شريط نقاط التبديل السفلي ظاهراً قبل حساب مقاسات الخط لمنع قصّ أي نص
+            String[] multiList = getThemesList(context, appWidgetId);
+            boolean showPager = !freeLocked && multiList.length > 1;
+
+            // حساب حجم الخط والهوامش أوتوماتيكياً بوحدة DIP حسب أبعاد وشكل الويجت الحقيقي
+            float cityDp;
+            float countDp;
+            float lblDp;
+            float timeDp;
             int padH;
             int padV;
-            int rowPadH = 11;
-            int rowPadV = 6;
+            int rowPadH = 10;
+            int rowPadV = 2;
 
             if (isHorizontal) {
-                float colW = Math.max(32f, (effW - 18f) / 6f);
-                float spByColW = colW / 3.45f;
-                float spByH = Math.max(9.5f, (effH - 36f) / 3.2f);
-                timeSp = clamp(Math.min(spByColW, spByH), 9.5f, 18.0f);
-                lblSp = clamp(timeSp * 0.88f, 9.0f, 16.0f);
-                citySp = clamp(Math.min(effW / 14.5f, (effH - 18f) / 3.9f), 11.0f, 18.5f);
-                countSp = clamp(citySp * 0.86f, 10.0f, 15.5f);
-
-                padH = Math.round(clamp(effW * 0.028f, 7f, 13f));
-                padV = Math.round(clamp(effH * 0.042f, 4f, 8f));
-                // مسافة رأسية مضغوطة وأنيقة حول مواقيت الصلاة دون أي فراغ علوي أو سفلي زائد
+                padH = Math.round(clamp(effW * 0.025f, 6f, 12f));
+                padV = Math.round(clamp(effH * 0.036f, 4f, 7f));
+                float pagerH = showPager ? 26f : 0f;
+                float usableH = Math.max(36f, effH * 0.94f - (padV * 2f) - 28f - 7f - pagerH);
+                float colW = Math.max(30f, (effW - padH * 2f - 6f) / 6f);
+                float dpByColW = colW / 3.75f;
+                float dpByH = usableH / 3.15f;
+                timeDp = clamp(Math.min(dpByColW, dpByH), 8.5f, 16.5f);
+                lblDp = clamp(timeDp * 0.88f, 8.0f, 14.5f);
+                cityDp = clamp(Math.min((effW - 92f) / 8.5f, 16.0f), 10.0f, 16.0f);
+                countDp = clamp(cityDp * 0.86f, 9.0f, 14.0f);
                 rowPadH = 2;
-                rowPadV = Math.round(clamp(effH * 0.030f, 2f, 5f));
+                rowPadV = Math.round(clamp(usableH * 0.06f, 1f, 4f));
             } else {
-                float rowH = Math.max(16f, (effH - 54f) / 6f);
-                float spByH = rowH * 0.47f;
-                float spByW = Math.max(11f, (effW - 34f) / 6.5f);
-                float prayerSp = clamp(Math.min(spByH, spByW), 10.5f, 23.0f);
-
-                lblSp = prayerSp;
-                timeSp = prayerSp;
-                citySp = clamp(prayerSp * 0.96f, 12.0f, 22.0f);
-                countSp = clamp(prayerSp * 0.84f, 10.0f, 18.0f);
-
                 float aspect = (float) effW / (float) effH;
                 if (aspect > 1.20f) {
-                    padH = Math.round(clamp(effW * 0.050f, 11f, 19f));
-                    padV = Math.round(clamp(effH * 0.032f, 6f, 13f));
+                    padH = Math.round(clamp(effW * 0.044f, 9f, 16f));
+                    padV = Math.round(clamp(effH * 0.024f, 5f, 10f));
                 } else if (aspect < 0.82f) {
-                    padH = Math.round(clamp(effW * 0.046f, 9f, 16f));
-                    padV = Math.round(clamp(effH * 0.030f, 8f, 16f));
+                    padH = Math.round(clamp(effW * 0.040f, 8f, 14f));
+                    padV = Math.round(clamp(effH * 0.026f, 6f, 12f));
                 } else {
-                    padH = Math.round(clamp(effW * 0.044f, 10f, 16f));
-                    padV = Math.round(clamp(effH * 0.034f, 7f, 14f));
+                    padH = Math.round(clamp(effW * 0.040f, 8f, 14f));
+                    padV = Math.round(clamp(effH * 0.025f, 5f, 11f));
                 }
-                rowPadH = Math.round(clamp(effW * 0.040f, 8f, 15f));
-                rowPadV = Math.round(clamp(rowH * 0.14f, 3f, 8f));
+
+                // خصم الارتفاع الحقيقي للترويسة (الشعار 34dp) والفاصل (8dp) وشريط النقاط السفلي (28dp عند ظهوره)
+                float headerH = 36f;
+                float dividerH = 8f;
+                float pagerH = showPager ? 28f : 0f;
+                float usableH = Math.max(78f, effH * 0.93f - (padV * 2f) - headerH - dividerH - pagerH);
+                float rowH = Math.max(13f, usableH / 6f);
+
+                rowPadH = Math.round(clamp(effW * 0.036f, 7f, 14f));
+                rowPadV = Math.round(clamp((rowH - 16f) * 0.12f, 0f, 4f));
+                float netRowH = Math.max(11f, rowH - (rowPadV * 2f) - 2f);
+
+                // ضمان تناسب الحروف العربية (مثل الشروق والمغرب) والأرقام مع الارتفاع والعرض دون قصّ
+                float dpByH = netRowH * 0.56f;
+                float availRowW = Math.max(84f, effW - (padH * 2f) - (rowPadH * 2f) - 10f);
+                float dpByW = availRowW / 8.8f;
+                float prayerDp = clamp(Math.min(dpByH, dpByW), 9.0f, 19.5f);
+
+                lblDp = prayerDp;
+                timeDp = clamp(prayerDp * 1.02f, 9.0f, 20.0f);
+                cityDp = clamp(Math.min(prayerDp * 1.04f, Math.max(10.5f, (effW - 104f) / 7.5f)), 10.5f, 19.0f);
+                countDp = clamp(Math.min(prayerDp * 0.90f, Math.max(9.5f, (effW - 104f) / 8.8f)), 9.5f, 16.0f);
             }
 
             rv.setViewPadding(R.id.widget_root, dp(context, padH), dp(context, padV), dp(context, padH), dp(context, padV));
@@ -2087,7 +2111,7 @@ public class MiqatAdaptiveWidgetProvider extends AppWidgetProvider {
             // صورة التطبيق ظاهرة دائماً وبإطار دائري متباين (أزرق ملكي) في الويجت الذهبي
             rv.setViewVisibility(R.id.iv_logo, View.VISIBLE);
             if ("gold".equals(theme)) {
-                int ringPad = dp(context, isHorizontal ? 2 : 3);
+                int ringPad = dp(context, isHorizontal ? 2 : 2);
                 rv.setInt(R.id.iv_logo, "setBackgroundResource", R.drawable.bg_mq_logo_ring_gold);
                 rv.setViewPadding(R.id.iv_logo, ringPad, ringPad, ringPad, ringPad);
             } else {
@@ -2097,8 +2121,6 @@ public class MiqatAdaptiveWidgetProvider extends AppWidgetProvider {
 
             int ctrlTint = "gold".equals(theme) ? accentTxt : mutedTxt;
             rv.setInt(R.id.btn_config, "setColorFilter", ctrlTint);
-            String[] multiList = getThemesList(context, appWidgetId);
-            boolean showPager = !freeLocked && multiList.length > 1;
             rv.setViewVisibility(R.id.layout_theme_pager, showPager ? View.VISIBLE : View.GONE);
             if (showPager) {
                 int curIdx = context.getSharedPreferences(PREFS_CFG, Context.MODE_PRIVATE).getInt("theme_idx_" + appWidgetId, 0);
@@ -2112,12 +2134,15 @@ public class MiqatAdaptiveWidgetProvider extends AppWidgetProvider {
                 rv.setTextColor(R.id.tv_theme_dots, ctrlTint);
                 rv.setTextColor(R.id.btn_prev_theme, ctrlTint);
                 rv.setTextColor(R.id.btn_next_theme, ctrlTint);
+                rv.setTextViewTextSize(R.id.tv_theme_dots, TypedValue.COMPLEX_UNIT_DIP, isHorizontal ? 8.5f : 9.5f);
+                rv.setTextViewTextSize(R.id.btn_prev_theme, TypedValue.COMPLEX_UNIT_DIP, isHorizontal ? 16.5f : 18.0f);
+                rv.setTextViewTextSize(R.id.btn_next_theme, TypedValue.COMPLEX_UNIT_DIP, isHorizontal ? 16.5f : 18.0f);
             }
 
             rv.setTextViewText(R.id.tv_city, city);
             rv.setTextColor(R.id.tv_city, primaryTxt);
             rv.setInt(R.id.view_divider, "setBackgroundColor", dividerColor);
-            rv.setTextViewTextSize(R.id.tv_city, TypedValue.COMPLEX_UNIT_SP, citySp);
+            rv.setTextViewTextSize(R.id.tv_city, TypedValue.COMPLEX_UNIT_DIP, cityDp);
 
             // الوقت المتبقي للصلاة القادمة: مضبّب مع أيقونة قفل في الوضع المجاني، ويعمل حياً في وضع PRO / التجربة
             if (freeLocked) {
@@ -2130,7 +2155,7 @@ public class MiqatAdaptiveWidgetProvider extends AppWidgetProvider {
                 rv.setViewVisibility(R.id.iv_lock_badge, View.GONE);
                 rv.setViewVisibility(R.id.tv_countdown, View.VISIBLE);
                 rv.setViewVisibility(R.id.iv_countdown_blur, View.GONE);
-                rv.setTextViewTextSize(R.id.tv_countdown, TypedValue.COMPLEX_UNIT_SP, countSp);
+                rv.setTextViewTextSize(R.id.tv_countdown, TypedValue.COMPLEX_UNIT_DIP, countDp);
                 rv.setTextColor(R.id.tv_countdown, accentTxt);
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
                     rv.setChronometerCountDown(R.id.tv_countdown, true);
@@ -2160,7 +2185,7 @@ public class MiqatAdaptiveWidgetProvider extends AppWidgetProvider {
             for (int i = 0; i < 6; i++) {
                 boolean isNext = (i == nextIdx);
                 rv.setTextViewText(lblIds[i], labels[i]);
-                rv.setTextViewTextSize(lblIds[i], TypedValue.COMPLEX_UNIT_SP, lblSp);
+                rv.setTextViewTextSize(lblIds[i], TypedValue.COMPLEX_UNIT_DIP, lblDp);
                 rv.setTextColor(lblIds[i], isNext ? pillTxt : (isHorizontal ? mutedTxt : primaryTxt));
                 rv.setInt(boxIds[i], "setBackgroundResource", isNext ? pillResId : android.R.color.transparent);
                 rv.setViewPadding(boxIds[i], dp(context, rowPadH), dp(context, rowPadV), dp(context, rowPadH), dp(context, rowPadV));
@@ -2175,7 +2200,7 @@ public class MiqatAdaptiveWidgetProvider extends AppWidgetProvider {
                     rv.setViewVisibility(timeIds[i], View.VISIBLE);
                     rv.setViewVisibility(blurTimeIds[i], View.GONE);
                     rv.setTextViewText(timeIds[i], times[i]);
-                    rv.setTextViewTextSize(timeIds[i], TypedValue.COMPLEX_UNIT_SP, timeSp);
+                    rv.setTextViewTextSize(timeIds[i], TypedValue.COMPLEX_UNIT_DIP, timeDp);
                     rv.setTextColor(timeIds[i], isNext ? pillTxt : primaryTxt);
                 }
             }
@@ -3655,17 +3680,18 @@ public class MiqatWidgetConfigActivity extends Activity {
             card.setClipToOutline(true);
         }
 
+        int previewCardH = dp(348);
         if (bgResId != 0) {
             ImageView bgIv = new ImageView(this);
             bgIv.setImageResource(bgResId);
             bgIv.setScaleType(ImageView.ScaleType.CENTER_CROP);
-            card.addView(bgIv, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(320)));
+            card.addView(bgIv, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, previewCardH));
         }
 
         LinearLayout content = new LinearLayout(this);
         content.setOrientation(LinearLayout.VERTICAL);
         content.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
-        content.setPadding(dp(11), dp(9), dp(11), dp(9));
+        content.setPadding(dp(11), dp(8), dp(11), dp(8));
 
         SharedPreferences data = getSharedPreferences(MiqatAdaptiveWidgetProvider.PREFS_DATA, Context.MODE_PRIVATE);
         String city = MiqatAdaptiveWidgetProvider.extractShortTownName(data.getString("city", "مكة"), lang);
@@ -3690,19 +3716,25 @@ public class MiqatWidgetConfigActivity extends Activity {
         TextView locTv = new TextView(this);
         locTv.setText(city + " • " + data.getString("dateText", "ميقات"));
         locTv.setTextColor(primaryTxt);
-        locTv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f);
+        locTv.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 11.5f);
         locTv.setTypeface(null, Typeface.BOLD);
         locTv.setMaxLines(1);
-        top.addView(locTv, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        locTv.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        locTv.setIncludeFontPadding(false);
+        LinearLayout.LayoutParams locLp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+        locLp.setMarginEnd(dp(6));
+        top.addView(locTv, locLp);
 
         TextView themePill = new TextView(this);
         themePill.setText("‹ 🎨 " + tr("غير اللون", "Couleur", "Color") + " ›");
         themePill.setTextColor(primaryTxt);
-        themePill.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10f);
+        themePill.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 10.5f);
         themePill.setTypeface(null, Typeface.BOLD);
-        themePill.setPadding(dp(8), dp(3), dp(8), dp(3));
+        themePill.setMaxLines(1);
+        themePill.setIncludeFontPadding(false);
+        themePill.setPadding(dp(8), dp(4), dp(8), dp(4));
         GradientDrawable tpBg = new GradientDrawable();
-        tpBg.setColor(isLight ? Color.parseColor("#D8FFFFFF") : Color.parseColor("#88000000"));
+        tpBg.setColor(isLight ? Color.parseColor("#E0FFFFFF") : Color.parseColor("#88000000"));
         tpBg.setStroke(dp(1), isLight ? Color.parseColor("#B85E69") : Color.parseColor("#E5B85B"));
         tpBg.setCornerRadius(dp(14));
         themePill.setBackground(tpBg);
@@ -3710,46 +3742,81 @@ public class MiqatWidgetConfigActivity extends Activity {
         top.addView(themePill);
         content.addView(top);
 
-        // فراغ المسجد وعبارة ميقات في النصف العلوي
+        // المنطقة العلوية (وزن 1.68 مقابل 1.00 للجدول) لإظهار المسجد وعبارة «ميقات» بالكامل دون أي تداخل
         LinearLayout mid = new LinearLayout(this);
         mid.setOrientation(LinearLayout.HORIZONTAL);
-        mid.setGravity(Gravity.CENTER_VERTICAL);
-        mid.setPadding(0, dp(20), 0, dp(34));
+        mid.setGravity(Gravity.TOP);
+        mid.setPadding(0, dp(16), 0, 0);
 
         LinearLayout rightStat = new LinearLayout(this);
         rightStat.setOrientation(LinearLayout.VERTICAL);
         rightStat.setGravity(Gravity.CENTER);
-        TextView rLbl = new TextView(this); rLbl.setText(labels[2]); rLbl.setTextColor(isLight ? vis[3] : Color.parseColor("#E5B85B")); rLbl.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f); rLbl.setTypeface(null, Typeface.BOLD);
+        TextView rLbl = new TextView(this);
+        rLbl.setText(labels[2]);
+        rLbl.setTextColor(isLight ? vis[3] : Color.parseColor("#E5B85B"));
+        rLbl.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 12.5f);
+        rLbl.setTypeface(null, Typeface.BOLD);
+        rLbl.setMaxLines(1);
+        rLbl.setIncludeFontPadding(false);
         rightStat.addView(rLbl);
         if (pFullLock) {
             ImageView bIv = new ImageView(this);
             bIv.setImageBitmap(MiqatAdaptiveWidgetProvider.createBlurredTextBitmap("12:41", 110, 34, primaryTxt));
-            rightStat.addView(bIv, new LinearLayout.LayoutParams(dp(56), dp(18)));
+            LinearLayout.LayoutParams bLp = new LinearLayout.LayoutParams(dp(56), dp(18));
+            bLp.topMargin = dp(3);
+            rightStat.addView(bIv, bLp);
         } else {
-            TextView rVal = new TextView(this); rVal.setText(times[2]); rVal.setTextColor(primaryTxt); rVal.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f); rVal.setTypeface(null, Typeface.BOLD);
-            rightStat.addView(rVal);
+            TextView rVal = new TextView(this);
+            rVal.setText(times[2]);
+            rVal.setTextColor(primaryTxt);
+            rVal.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 17f);
+            rVal.setTypeface(null, Typeface.BOLD);
+            rVal.setMaxLines(1);
+            rVal.setIncludeFontPadding(false);
+            LinearLayout.LayoutParams rvLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            rvLp.topMargin = dp(2);
+            rightStat.addView(rVal, rvLp);
         }
         mid.addView(rightStat, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
-        mid.addView(new View(this), new LinearLayout.LayoutParams(0, dp(52), 1.15f));
+        // فراغ وسط أوسع لتجنب المئذنتين والقبة وعبارة «ميقات» تماماً
+        mid.addView(new View(this), new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1.30f));
 
         LinearLayout leftStat = new LinearLayout(this);
         leftStat.setOrientation(LinearLayout.VERTICAL);
         leftStat.setGravity(Gravity.CENTER);
-        TextView lLbl = new TextView(this); lLbl.setText(tr("متبقي", "Reste", "Left")); lLbl.setTextColor(isLight ? vis[3] : Color.parseColor("#E5B85B")); lLbl.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f); lLbl.setTypeface(null, Typeface.BOLD);
+        TextView lLbl = new TextView(this);
+        lLbl.setText(tr("متبقي", "Reste", "Left"));
+        lLbl.setTextColor(isLight ? vis[3] : Color.parseColor("#E5B85B"));
+        lLbl.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 12.5f);
+        lLbl.setTypeface(null, Typeface.BOLD);
+        lLbl.setMaxLines(1);
+        lLbl.setIncludeFontPadding(false);
         leftStat.addView(lLbl);
         if (pFree) {
             ImageView bIv = new ImageView(this);
             bIv.setImageBitmap(MiqatAdaptiveWidgetProvider.createBlurredTextBitmap("-00:45", 110, 34, primaryTxt));
-            leftStat.addView(bIv, new LinearLayout.LayoutParams(dp(56), dp(18)));
+            LinearLayout.LayoutParams bLp = new LinearLayout.LayoutParams(dp(56), dp(18));
+            bLp.topMargin = dp(3);
+            leftStat.addView(bIv, bLp);
         } else {
-            TextView lVal = new TextView(this); lVal.setText("-00:45"); lVal.setLayoutDirection(View.LAYOUT_DIRECTION_LTR); lVal.setTextDirection(View.TEXT_DIRECTION_LTR); lVal.setTextColor(primaryTxt); lVal.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f); lVal.setTypeface(null, Typeface.BOLD);
-            leftStat.addView(lVal);
+            TextView lVal = new TextView(this);
+            lVal.setText("-00:45");
+            lVal.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);
+            lVal.setTextDirection(View.TEXT_DIRECTION_LTR);
+            lVal.setTextColor(primaryTxt);
+            lVal.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 17f);
+            lVal.setTypeface(null, Typeface.BOLD);
+            lVal.setMaxLines(1);
+            lVal.setIncludeFontPadding(false);
+            LinearLayout.LayoutParams lvLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            lvLp.topMargin = dp(2);
+            leftStat.addView(lVal, lvLp);
         }
         mid.addView(leftStat, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        content.addView(mid);
+        content.addView(mid, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1.68f));
 
-        // الشريط الذهبي أسفل عبارة ميقات
+        // الشريط الذهبي أسفل عبارة «ميقات» بمسافة مريحة ونظيفة
         View bar = new View(this);
         GradientDrawable barBg = new GradientDrawable(
                 GradientDrawable.Orientation.LEFT_RIGHT,
@@ -3758,10 +3825,11 @@ public class MiqatWidgetConfigActivity extends Activity {
         barBg.setCornerRadius(dp(4));
         bar.setBackground(barBg);
         LinearLayout.LayoutParams barLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(4));
-        barLp.bottomMargin = dp(6);
+        barLp.topMargin = dp(2);
+        barLp.bottomMargin = dp(5);
         content.addView(bar, barLp);
 
-        // جدول الصلوات في النصف السفلي (عمودان × 3 صفوف)
+        // جدول الصلوات في الثلث السفلي (عمودان × 3 صفوف متساوية الارتفاع تملأ أسفل البطاقة بتناسق)
         Bitmap blurCellBmp = pFree ? MiqatAdaptiveWidgetProvider.createBlurredTextBitmap("05:30", 96, 30, primaryTxt) : null;
         Bitmap blurActiveBmp = pFullLock ? MiqatAdaptiveWidgetProvider.createBlurredTextBitmap("12:41", 96, 30, Color.WHITE) : null;
 
@@ -3769,9 +3837,9 @@ public class MiqatWidgetConfigActivity extends Activity {
         grid.setOrientation(LinearLayout.HORIZONTAL);
         LinearLayout colR = new LinearLayout(this); colR.setOrientation(LinearLayout.VERTICAL);
         LinearLayout colL = new LinearLayout(this); colL.setOrientation(LinearLayout.VERTICAL);
-        LinearLayout.LayoutParams colRLp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+        LinearLayout.LayoutParams colRLp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f);
         colRLp.setMarginEnd(dp(4));
-        LinearLayout.LayoutParams colLLp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+        LinearLayout.LayoutParams colLLp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f);
         colLLp.setMarginStart(dp(4));
 
         for (int i = 0; i < 6; i++) {
@@ -3779,7 +3847,7 @@ public class MiqatWidgetConfigActivity extends Activity {
             LinearLayout row = new LinearLayout(this);
             row.setOrientation(LinearLayout.HORIZONTAL);
             row.setGravity(Gravity.CENTER_VERTICAL);
-            row.setPadding(dp(7), dp(5), dp(7), dp(5));
+            row.setPadding(dp(8), dp(2), dp(8), dp(2));
 
             GradientDrawable rBg = new GradientDrawable();
             rBg.setCornerRadius(dp(9));
@@ -3796,9 +3864,13 @@ public class MiqatWidgetConfigActivity extends Activity {
             TextView pName = new TextView(this);
             pName.setText(labels[i]);
             pName.setTextColor(txtCol);
-            pName.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f);
+            pName.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 12f);
             pName.setTypeface(null, Typeface.BOLD);
-            row.addView(pName, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+            pName.setMaxLines(1);
+            pName.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            pName.setIncludeFontPadding(false);
+            pName.setGravity(Gravity.CENTER_VERTICAL);
+            row.addView(pName, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f));
 
             boolean blurThis = (pFree && !isNext) || (pFullLock && isNext);
             if (blurThis) {
@@ -3810,12 +3882,15 @@ public class MiqatWidgetConfigActivity extends Activity {
                 TextView pTime = new TextView(this);
                 pTime.setText(times[i]);
                 pTime.setTextColor(txtCol);
-                pTime.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f);
+                pTime.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 12f);
                 pTime.setTypeface(null, Typeface.BOLD);
-                row.addView(pTime);
+                pTime.setMaxLines(1);
+                pTime.setIncludeFontPadding(false);
+                pTime.setGravity(Gravity.CENTER_VERTICAL);
+                row.addView(pTime, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.MATCH_PARENT));
             }
 
-            LinearLayout.LayoutParams rLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            LinearLayout.LayoutParams rLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f);
             rLp.topMargin = dp(2);
             rLp.bottomMargin = dp(2);
             if (i < 3) colR.addView(row, rLp); else colL.addView(row, rLp);
@@ -3823,10 +3898,10 @@ public class MiqatWidgetConfigActivity extends Activity {
 
         grid.addView(colR, colRLp);
         grid.addView(colL, colLLp);
-        content.addView(grid);
+        content.addView(grid, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1.00f));
 
-        card.addView(content, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(320)));
-        previewCard.addView(card, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(320)));
+        card.addView(content, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, previewCardH));
+        previewCard.addView(card, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, previewCardH));
 
         if (list.size() > 1) {
             previewCard.addView(makePreviewPagerBar(list.size(), previewColorCursor, Color.parseColor("#F5C842")));
@@ -5758,7 +5833,11 @@ public class MiqatQuranPlayerService extends Service implements SensorEventListe
                 long targetSeek = Math.max(seekToMs, pendingSeekMs);
                 if (targetSeek > 0 && (dur <= 0 || targetSeek < dur - 2500L)) {
                     try {
-                        mp.seekTo((int) targetSeek);
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                            mp.seekTo(targetSeek, MediaPlayer.SEEK_CLOSEST);
+                        } else {
+                            mp.seekTo((int) targetSeek);
+                        }
                         lastKnownPosMs = targetSeek;
                     } catch (Exception ignored) {}
                 }
@@ -5887,6 +5966,18 @@ public class MiqatQuranPlayerService extends Service implements SensorEventListe
     }
 
     private void stopAndNotifyJs(String reason) {
+        int stoppedSurah = currentSurah;
+        long stoppedPos = lastKnownPosMs;
+        long stoppedDur = lastKnownDurationMs;
+        if (mediaPlayer != null && isPrepared) {
+            try {
+                int p = mediaPlayer.getCurrentPosition();
+                int d = mediaPlayer.getDuration();
+                if (p > 0) stoppedPos = p;
+                if (d > 0) stoppedDur = d;
+            } catch (Exception ignored) {}
+        }
+
         isPlaying = false;
         isPrepared = false;
         pausedByTransientFocus = false;
@@ -5912,7 +6003,7 @@ public class MiqatQuranPlayerService extends Service implements SensorEventListe
                         .build());
             } catch (Exception ignored) {}
         }
-        MiqatQuranPlayerPlugin.notifyStopped(reason);
+        MiqatQuranPlayerPlugin.notifyStopped(reason, stoppedSurah, stoppedPos, stoppedDur);
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
             stopForeground(STOP_FOREGROUND_REMOVE);
         } else {
@@ -6248,9 +6339,16 @@ public class MiqatQuranPlayerPlugin extends Plugin {
     }
 
     public static void notifyStopped(String reason) {
+        notifyStopped(reason, 0, 0L, 0L);
+    }
+
+    public static void notifyStopped(String reason, int surahNum, long positionMs, long durationMs) {
         if (activeInstance == null) return;
         JSObject data = new JSObject();
         data.put("reason", reason != null ? reason : "user");
+        data.put("surahNum", surahNum);
+        data.put("positionMs", positionMs);
+        data.put("durationMs", durationMs);
         activeInstance.notifyListeners("onPlaybackStopped", data);
     }
 
@@ -6278,6 +6376,8 @@ public class MiqatQuranPlayerPlugin extends Plugin {
         i.putExtra("sleepMode", call.getString("sleepMode", "off"));
         Long endAt = call.getLong("sleepEndAt", 0L);
         i.putExtra("sleepEndAt", endAt != null ? endAt : 0L);
+        Long resumePos = call.getLong("resumePosMs", 0L);
+        i.putExtra("resumePosMs", (resumePos != null && resumePos > 0L) ? resumePos : 0L);
         i.putExtra("lang", call.getString("lang", "ar"));
         dispatchToService(i);
         call.resolve();
