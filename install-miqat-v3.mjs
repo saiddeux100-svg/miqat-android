@@ -2871,6 +2871,27 @@ public class MiqatWidgetConfigActivity extends Activity {
         saveBtn.setOnClickListener(v -> handleSaveAndApply());
         root.addView(saveBtn, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(48)));
 
+        // رسالة شفافة خفيفة ومريحة للعين أسفل زر الحفظ
+        TextView supportNoteTv = new TextView(this);
+        supportNoteTv.setText(tr(
+                "✦ تتم مراجعة وتطوير هذا العمل بجهد مستمر لنقدم لكم الأفضل؛ لذا أبقينا الأساسيات مجانية للجميع، والميزات الإضافية باشتراك رمزي يضمن استمرارنا في خدمتكم وتطوير التطبيق.",
+                "✦ Ce travail est continuellement amélioré pour vous offrir le meilleur ; les essentiels restent gratuits pour tous, et les options supplémentaires via un abonnement symbolique assurent la continuité du service.",
+                "✦ This app is continuously improved to serve you better; core features remain free for everyone, while extra options via a symbolic subscription support ongoing development."
+        ));
+        supportNoteTv.setTextColor(Color.parseColor("#CFE7DE"));
+        supportNoteTv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.4f);
+        supportNoteTv.setLineSpacing(dp(3), 1.18f);
+        supportNoteTv.setGravity(Gravity.CENTER);
+        supportNoteTv.setPadding(dp(12), dp(10), dp(12), dp(10));
+        GradientDrawable snBg = new GradientDrawable();
+        snBg.setColor(Color.parseColor("#11FFFFFF"));
+        snBg.setCornerRadius(dp(14));
+        snBg.setStroke(dp(1), Color.parseColor("#24F9D977"));
+        supportNoteTv.setBackground(snBg);
+        LinearLayout.LayoutParams snLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        snLp.topMargin = dp(11);
+        root.addView(supportNoteTv, snLp);
+
         // تشغيل بريق PRO المتزامن (من اليمين إلى اليسار)
         shimmerRunnable = new Runnable() {
             @Override
@@ -4476,7 +4497,7 @@ public class MiqatWidgetGalleryActivity extends Activity {
             }
         }
 
-        if ("adaptive".equals(widgetType) && !MiqatAdaptiveWidgetProvider.isProUser(this)) {
+        if ("adaptive".equals(widgetType) && !MiqatAdaptiveWidgetProvider.isProSubscriber(this)) {
             TextView proBadge = makeGalleryProBadge("PRO");
             FrameLayout.LayoutParams pbLp = new FrameLayout.LayoutParams(
                     ViewGroup.LayoutParams.WRAP_CONTENT,
