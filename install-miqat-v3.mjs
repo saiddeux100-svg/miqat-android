@@ -4115,25 +4115,44 @@ import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.animation.Animator;
+import android.animation.AnimatorListenerAdapter;
+import android.animation.ValueAnimator;
+import android.graphics.Canvas;
 import android.graphics.Color;
+import android.graphics.LinearGradient;
+import android.graphics.Paint;
+import android.graphics.Path;
+import android.graphics.RectF;
+import android.graphics.Shader;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.ViewOutlineProvider;
+import android.view.animation.LinearInterpolator;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
+import java.util.ArrayList;
+import java.util.List;
 
 public class MiqatWidgetGalleryActivity extends Activity {
     private String lang = "ar";
+    private final Handler galleryShimmerHandler = new Handler(Looper.getMainLooper());
+    private Runnable galleryShimmerRunnable = null;
+    private ValueAnimator galleryShimmerAnimator = null;
+    private float galleryShimmerProgress = -1f;
+    private final List<View> galleryShimmerViews = new ArrayList<>();
 
     private int dp(int v) {
         return Math.round(TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v, getResources().getDisplayMetrics()));
@@ -4296,6 +4315,110 @@ public class MiqatWidgetGalleryActivity extends Activity {
 
         outer.addView(scroll, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
         setContentView(outer);
+        startGalleryShimmer();
+    }
+
+    @Override
+    protected void onDestroy() {
+        galleryShimmerHandler.removeCallbacksAndMessages(null);
+        if (galleryShimmerAnimator != null) {
+            galleryShimmerAnimator.cancel();
+            galleryShimmerAnimator = null;
+        }
+        super.onDestroy();
+    }
+
+    private void startGalleryShimmer() {
+        if (galleryShimmerViews.isEmpty()) return;
+        galleryShimmerRunnable = new Runnable() {
+            @Override
+            public void run() {
+                if (isFinishing() || (Build.VERSION.SDK_INT >= Build.VERSION_CODES.JELLY_BEAN_MR1 && isDestroyed())) return;
+                if (galleryShimmerAnimator != null) galleryShimmerAnimator.cancel();
+                galleryShimmerAnimator = ValueAnimator.ofFloat(0f, 1f);
+                galleryShimmerAnimator.setDuration(1350L);
+                galleryShimmerAnimator.setInterpolator(new LinearInterpolator());
+                galleryShimmerAnimator.addUpdateListener(anim -> {
+                    galleryShimmerProgress = (Float) anim.getAnimatedValue();
+                    for (int i = 0; i < galleryShimmerViews.size(); i++) galleryShimmerViews.get(i).invalidate();
+                });
+                galleryShimmerAnimator.addListener(new AnimatorListenerAdapter() {
+                    @Override
+                    public void onAnimationEnd(Animator animation) {
+                        galleryShimmerProgress = -1f;
+                        for (int i = 0; i < galleryShimmerViews.size(); i++) galleryShimmerViews.get(i).invalidate();
+                        if (!isFinishing() && (Build.VERSION.SDK_INT < Build.VERSION_CODES.JELLY_BEAN_MR1 || !isDestroyed())) {
+                            galleryShimmerHandler.postDelayed(galleryShimmerRunnable, 3500L);
+                        }
+                    }
+                });
+                galleryShimmerAnimator.start();
+            }
+        };
+        galleryShimmerHandler.postDelayed(galleryShimmerRunnable, 550L);
+    }
+
+    private TextView makeGalleryProBadge(String txt) {
+        final Paint badgeShimmerPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        final Path badgeClipPath = new Path();
+        final RectF badgeRectF = new RectF();
+        final float badgeRadiusPx = dp(12);
+
+        TextView badge = new TextView(this) {
+            @Override
+            protected void onDraw(Canvas canvas) {
+                super.onDraw(canvas);
+                int w = getWidth();
+                int h = getHeight();
+                if (galleryShimmerProgress < 0f || galleryShimmerProgress > 1f || w <= 0 || h <= 0) return;
+                float beamW = Math.max(dp(26), w * 0.56f);
+                float startX = w + beamW * 0.65f;
+                float endX = -beamW * 0.65f;
+                float cx = startX + (endX - startX) * galleryShimmerProgress;
+                int[] colors = new int[] { 0x00FFFFFF, 0x48D1FAE5, 0xB8FFFFFF, 0x48D1FAE5, 0x00FFFFFF };
+                badgeShimmerPaint.setShader(new LinearGradient(
+                        cx - beamW / 2f, 0f,
+                        cx + beamW / 2f, 0f,
+                        colors,
+                        null,
+                        Shader.TileMode.CLAMP
+                ));
+                badgeClipPath.reset();
+                badgeRectF.set(0f, 0f, w, h);
+                badgeClipPath.addRoundRect(badgeRectF, badgeRadiusPx, badgeRadiusPx, Path.Direction.CW);
+                canvas.save();
+                canvas.clipPath(badgeClipPath);
+                canvas.rotate(18f, cx, h / 2f);
+                canvas.drawRect(cx - beamW / 2f, -h, cx + beamW / 2f, h * 2f, badgeShimmerPaint);
+                canvas.restore();
+            }
+        };
+        badge.setText(txt);
+        badge.setTextColor(Color.parseColor("#06261B"));
+        badge.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10.4f);
+        badge.setTypeface(Typeface.create("sans-serif", Typeface.BOLD));
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+            badge.setLetterSpacing(0.08f);
+            badge.setElevation(dp(3));
+            badge.setOutlineProvider(ViewOutlineProvider.BACKGROUND);
+            badge.setClipToOutline(true);
+        }
+        badge.setGravity(Gravity.CENTER);
+        badge.setPadding(dp(9), dp(2), dp(9), dp(2));
+        GradientDrawable gd = new GradientDrawable(
+                GradientDrawable.Orientation.BL_TR,
+                new int[] {
+                    Color.parseColor("#FF9E6B09"),
+                    Color.parseColor("#FFE5B324"),
+                    Color.parseColor("#FFFFF3B0"),
+                    Color.parseColor("#FFD19312")
+                }
+        );
+        gd.setCornerRadius(badgeRadiusPx);
+        gd.setStroke(Math.max(2, dp(1)), Color.parseColor("#FFFFF6CC"));
+        badge.setBackground(gd);
+        galleryShimmerViews.add(badge);
+        return badge;
     }
 
     private LinearLayout buildWidgetShowcaseItem(
@@ -4351,6 +4474,18 @@ public class MiqatWidgetGalleryActivity extends Activity {
                         ViewGroup.LayoutParams.MATCH_PARENT
                 ));
             }
+        }
+
+        if ("adaptive".equals(widgetType) && !MiqatAdaptiveWidgetProvider.isProUser(this)) {
+            TextView proBadge = makeGalleryProBadge("PRO");
+            FrameLayout.LayoutParams pbLp = new FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT
+            );
+            pbLp.gravity = Gravity.TOP | Gravity.END;
+            pbLp.topMargin = dp(10);
+            pbLp.setMarginEnd(dp(10));
+            previewBox.addView(proBadge, pbLp);
         }
 
         LinearLayout.LayoutParams pLp = new LinearLayout.LayoutParams(previewW, previewH);
