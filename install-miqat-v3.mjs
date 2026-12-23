@@ -9262,9 +9262,10 @@ if (fs.existsSync(WEB_DIR)) {
       const st = document.createElement("style");
       st.id = "mqQuranBmCss";
       st.textContent = [
-        ".mushaf-surface { padding: 0 14px 88px !important; }",
-        ".reader-top-bar { margin: 0 -14px 8px !important; padding-left: 14px !important; padding-right: 14px !important; }",
-        ".ayah-item { position: relative; padding: 11px 6px 11px 30px !important; min-height: 64px; }",
+        ".mushaf-surface { padding: 0 22px 88px !important; }",
+        ".reader-top-bar { margin: 0 -22px 8px !important; padding-left: 14px !important; padding-right: 14px !important; }",
+        ".mushaf-page-flow { padding: 4px 4px 4px 2px !important; }",
+        ".ayah-item { position: relative; padding: 11px 8px 11px 30px !important; min-height: 64px; }",
         ".ayah-item .ayah-ar .ayah-star-btn { display: none !important; }",
         ".ayah-item.playing { border-color: #10b981 !important; background: rgba(16, 185, 129, 0.17) !important; }",
         ".page-ayah-span.playing { background: rgba(16, 185, 129, 0.24) !important; border-radius: 6px; }",
