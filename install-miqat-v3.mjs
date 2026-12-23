@@ -9330,13 +9330,13 @@ if (fs.existsSync(WEB_DIR)) {
         ".mushaf-surface.qtheme-beige .mq-jump-arrow, .mushaf-surface.qtheme-parchment .mq-jump-arrow, .mushaf-surface.qtheme-crinkled .mq-jump-arrow { background: rgba(120, 82, 34, 0.14); color: #5c3708; }",
         ".mq-jump-wrap select.reader-jump-select { position: absolute !important; inset: 0 !important; width: 100% !important; height: 100% !important; opacity: 0 !important; margin: 0 !important; padding: 0 !important; border: none !important; background: transparent !important; box-shadow: none !important; cursor: pointer; z-index: 2; }",
         ".mq-qs-quick-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }",
-        ".mq-qs-quick-btn { min-height: 50px !important; height: 50px !important; border: 1.6px solid #e5e7eb !important; background: #f8fafc !important; color: #111827 !important; border-radius: 11px !important; padding: 5px 6px !important; display: flex !important; flex-direction: row !important; align-items: center !important; justify-content: flex-start !important; gap: 6px !important; cursor: pointer; min-width: 0; overflow: hidden; transition: transform 0.12s ease, border-color 0.16s ease, background 0.16s ease; }",
+        ".mq-qs-quick-btn { min-height: 50px !important; height: 50px !important; border: 1.4px solid var(--qs-bdr, #e5e7eb) !important; background: var(--qs-surface, #f8fafc) !important; color: var(--qs-txt, #111827) !important; border-radius: 11px !important; padding: 5px 6px !important; display: flex !important; flex-direction: row !important; align-items: center !important; justify-content: flex-start !important; gap: 6px !important; cursor: pointer; min-width: 0; overflow: hidden; transition: transform 0.12s ease, border-color 0.16s ease, background 0.16s ease; }",
         ".mq-qs-quick-btn:active { transform: scale(0.95); }",
-        ".mq-qs-quick-btn.is-active { background: rgba(15, 138, 95, 0.08) !important; border-color: #0f8a5f !important; }",
+        ".mq-qs-quick-btn.is-active { background: var(--qs-green-soft, rgba(15, 138, 95, 0.08)) !important; border-color: var(--qs-green, #0f8a5f) !important; }",
         ".mq-qs-quick-ico { width: 20px; height: 20px; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; line-height: 1; }",
         ".mq-qs-quick-txt { min-width: 0; flex: 1; display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 1px; text-align: start; }",
-        ".mq-qs-quick-lbl { font-size: 0.72rem; font-weight: 800; color: #111827; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; line-height: 1.25; }",
-        ".mq-qs-quick-sub { font-size: 0.62rem; font-weight: 700; color: #475569; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; line-height: 1.15; }"
+        ".mq-qs-quick-lbl { font-size: 0.72rem; font-weight: 800; color: var(--qs-txt, #111827); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; line-height: 1.25; }",
+        ".mq-qs-quick-sub { font-size: 0.62rem; font-weight: 700; color: var(--qs-mut, #475569); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; line-height: 1.15; }"
       ].join(" ");
       document.head.appendChild(st);
     }
@@ -9406,7 +9406,7 @@ if (fs.existsSync(WEB_DIR)) {
                 '</span>' +
               '</button>' +
               '<button type="button" class="mq-qs-quick-btn" id="mqQsResumeBtn">' +
-                '<span class="mq-qs-quick-ico" style="color:#0f8a5f">' +
+                '<span class="mq-qs-quick-ico" style="color:var(--qs-green-txt, #0f8a5f)">' +
                   '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">' +
                     '<path d="M2 4h7a4 4 0 0 1 3 1.4A4 4 0 0 1 15 4h7v15h-7a3 3 0 0 0-3 2 3 3 0 0 0-3-2H2V4z"/>' +
                     '<line x1="12" y1="5.4" x2="12" y2="21"/>' +
@@ -9487,7 +9487,7 @@ if (fs.existsSync(WEB_DIR)) {
         if (qTitle) qTitle.textContent = s.qsQuickTitle;
         if (favLbl) favLbl.textContent = s.qsFavLbl;
         if (favSub) favSub.textContent = String(favCount);
-        if (favIco) favIco.style.color = favCount > 0 ? "#0f9d68" : "#64748b";
+        if (favIco) favIco.style.color = favCount > 0 ? "var(--qs-green-txt, #0f9d68)" : "var(--qs-mut, #64748b)";
         if (favBtnEl) favBtnEl.classList.toggle("is-active", favCount > 0);
 
         if (bmLbl) bmLbl.textContent = s.qsBmLbl;
@@ -9496,7 +9496,7 @@ if (fs.existsSync(WEB_DIR)) {
             ? (getSurahDisplayName(bm.surahNum).replace(s.surahWord + " ", "") + " : " + bm.numInSurah)
             : s.qsNoneLbl;
         }
-        if (bmIco) bmIco.style.color = bm ? "#0f9d68" : "#64748b";
+        if (bmIco) bmIco.style.color = bm ? "var(--qs-green-txt, #0f9d68)" : "var(--qs-mut, #64748b)";
         if (bmBtnEl) bmBtnEl.classList.toggle("is-active", Boolean(bm));
 
         if (resLbl) resLbl.textContent = s.qsResumeLbl;
