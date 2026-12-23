@@ -1566,11 +1566,38 @@ public class MiqatAdaptiveWidgetProvider extends AppWidgetProvider {
     }
 
     public static boolean isProLockEnabled(Context ctx) {
-        return ctx.getSharedPreferences(PREFS_DATA, Context.MODE_PRIVATE).getBoolean("pro_lock_enabled", false);
+        return ctx.getSharedPreferences(PREFS_DATA, Context.MODE_PRIVATE).getBoolean("pro_lock_enabled", true);
     }
 
     public static boolean isFullLockEnabled(Context ctx) {
-        return ctx.getSharedPreferences(PREFS_DATA, Context.MODE_PRIVATE).getBoolean("pro_full_lock_enabled", false);
+        return ctx.getSharedPreferences(PREFS_DATA, Context.MODE_PRIVATE).getBoolean("pro_full_lock_enabled", true);
+    }
+
+    // حفظ أعلى وقت حقيقي وصل من الإنترنت (Date Header) لمنع تصفير العدّاد بإرجاع ساعة الهاتف للوراء
+    public static void recordServerTimeMs(Context ctx, long serverNowMs) {
+        if (ctx == null || serverNowMs < 1700000000000L) return;
+        SharedPreferences sp = ctx.getSharedPreferences(PREFS_CFG, Context.MODE_PRIVATE);
+        long prevMax = sp.getLong("server_max_ts", 0L);
+        long firstInstall = getFirstInstallAt(ctx);
+        SharedPreferences.Editor ed = sp.edit();
+        boolean changed = false;
+        if (serverNowMs > prevMax) {
+            ed.putLong("server_max_ts", serverNowMs);
+            changed = true;
+        }
+        // إذا ثبّت المستخدم التطبيق وساعته مقدّمة للمستقبل للتحايل، يُصحَّح تاريخ التثبيت للوقت الحقيقي
+        if (firstInstall > serverNowMs + 86400000L) {
+            ed.putLong("first_install_at", serverNowMs);
+            changed = true;
+        }
+        if (changed) ed.apply();
+    }
+
+    public static long getEffectiveNowMs(Context ctx) {
+        long sysNow = System.currentTimeMillis();
+        if (ctx == null) return sysNow;
+        long srvMax = ctx.getSharedPreferences(PREFS_CFG, Context.MODE_PRIVATE).getLong("server_max_ts", 0L);
+        return Math.max(sysNow, srvMax);
     }
 
     public static boolean isProSubscriber(Context ctx) {
@@ -1663,7 +1690,7 @@ public class MiqatAdaptiveWidgetProvider extends AppWidgetProvider {
         if (totalDays <= 0) return 0;
         long start = getFirstInstallAt(ctx);
         long totalMs = (long) totalDays * 24L * 3600L * 1000L;
-        long elapsed = Math.max(0L, System.currentTimeMillis() - start);
+        long elapsed = Math.max(0L, getEffectiveNowMs(ctx) - start);
         if (elapsed >= totalMs) return 0;
         return (int) Math.ceil((double) (totalMs - elapsed) / (24.0 * 3600.0 * 1000.0));
     }
@@ -1675,7 +1702,7 @@ public class MiqatAdaptiveWidgetProvider extends AppWidgetProvider {
         long start = getFirstInstallAt(ctx);
         long stage1Ms = (long) getTrialDaysTotal(ctx) * 24L * 3600L * 1000L;
         long stage2Ms = (long) stage2Days * 24L * 3600L * 1000L;
-        long elapsed = Math.max(0L, System.currentTimeMillis() - start);
+        long elapsed = Math.max(0L, getEffectiveNowMs(ctx) - start);
         if (elapsed <= stage1Ms) return stage2Days;
         long totalBothMs = stage1Ms + stage2Ms;
         if (elapsed >= totalBothMs) return 0;
@@ -2359,6 +2386,7 @@ public class MiqatWidgetConfigActivity extends Activity {
     private LinearLayout fontSectionWrap;
     private LinearLayout fontRow;
     private Button saveBtn;
+    private Button upgradeProBtn;
 
     private int dp(int v) {
         return Math.round(TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v, getResources().getDisplayMetrics()));
@@ -2980,6 +3008,28 @@ public class MiqatWidgetConfigActivity extends Activity {
         saveBtn.setOnClickListener(v -> handleSaveAndApply());
         root.addView(saveBtn, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(48)));
 
+        // زر ترقية PRO منفصل يظهر فقط بعد انتهاء الفترة التجريبية دون تعطيل زر تثبيت وتطبيق الويجت
+        upgradeProBtn = new Button(this);
+        upgradeProBtn.setAllCaps(false);
+        upgradeProBtn.setText(tr("👑 ترقية إلى PRO لفتح جميع المزايا", "👑 Passer à PRO pour tout débloquer", "👑 Upgrade to PRO to Unlock All"));
+        upgradeProBtn.setTextColor(Color.parseColor("#FFE066"));
+        upgradeProBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.8f);
+        upgradeProBtn.setTypeface(null, Typeface.BOLD);
+        GradientDrawable upgBg = new GradientDrawable();
+        upgBg.setColor(Color.parseColor("#FF0B3A2C"));
+        upgBg.setStroke(Math.max(2, dp(1)), Color.parseColor("#FFE4B84A"));
+        upgBg.setCornerRadius(dp(14));
+        upgradeProBtn.setBackground(upgBg);
+        upgradeProBtn.setVisibility(freeLocked ? View.VISIBLE : View.GONE);
+        upgradeProBtn.setOnClickListener(v -> Toast.makeText(
+                this,
+                tr("ميزة الاشتراك PRO عبر Google Play ستتوفّر قريباً", "L'abonnement PRO Google Play sera bientôt disponible", "Google Play PRO subscription coming soon"),
+                Toast.LENGTH_LONG
+        ).show());
+        LinearLayout.LayoutParams upgLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(44));
+        upgLp.topMargin = dp(8);
+        root.addView(upgradeProBtn, upgLp);
+
 
         // تشغيل بريق PRO المتزامن (من اليمين إلى اليسار)
         shimmerRunnable = new Runnable() {
@@ -3097,7 +3147,10 @@ public class MiqatWidgetConfigActivity extends Activity {
             return tr("حفظ وتطبيق الويجت", "Enregistrer et appliquer", "Save & Apply Widget");
         }
         if (freeLocked) {
-            return tr("👑 ترقية إلى PRO لفتح جميع المزايا", "👑 Passer à PRO pour tout débloquer", "👑 Upgrade to PRO to Unlock All");
+            if (lockStage >= 2) {
+                return tr("تثبيت وتطبيق الويجت (قفل كلي)", "Appliquer le widget (Verrou complet)", "Apply Widget (Full Lock)");
+            }
+            return tr("تثبيت وتطبيق الويجت (الوضع المجاني)", "Appliquer le widget (Mode gratuit)", "Apply Widget (Free Mode)");
         }
         int totalDays = MiqatAdaptiveWidgetProvider.getTrialDaysTotal(this);
         int totalStage2 = MiqatAdaptiveWidgetProvider.getStage2DaysTotal(this);
@@ -3162,16 +3215,14 @@ public class MiqatWidgetConfigActivity extends Activity {
 
     private void handleSaveAndApply() {
         if (freeLocked) {
-            Toast.makeText(
-                    this,
-                    tr("ميزة الاشتراك PRO عبر Google Play ستتوفّر قريباً", "L'abonnement PRO Google Play sera bientôt disponible", "Google Play PRO subscription coming soon"),
-                    Toast.LENGTH_LONG
-            ).show();
-            if (appWidgetId != AppWidgetManager.INVALID_APPWIDGET_ID) {
-                MiqatAdaptiveWidgetProvider.updateAllWidgets(this);
+            // السماح بتثبيت وتطبيق الويجت دائماً في الوضع المجاني أو القفل الكلي (مع تطبيق القفل واللون الذهبي تلقائياً)
+            MiqatAdaptiveWidgetProvider.updateAllWidgets(this);
+            if (appWidgetId != AppWidgetManager.INVALID_APPWIDGET_ID && !launchedFromApp) {
                 Intent rv = new Intent();
                 rv.putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId);
                 setResult(RESULT_OK, rv);
+            } else {
+                requestPinForType(activeWidgetType);
             }
             finish();
             return;
@@ -4910,7 +4961,7 @@ public class MiqatAdaptiveWidgetPlugin extends Plugin {
               .putString("dateText", call.getString("dateText", "ميقات"))
               .putString("lang", lang);
             if (call.hasOption("proLockEnabled")) {
-                ed.putBoolean("pro_lock_enabled", Boolean.TRUE.equals(call.getBoolean("proLockEnabled", false)));
+                ed.putBoolean("pro_lock_enabled", Boolean.TRUE.equals(call.getBoolean("proLockEnabled", true)));
             }
             if (call.hasOption("trialDays")) {
                 Integer td = call.getInt("trialDays", MiqatAdaptiveWidgetProvider.DEFAULT_TRIAL_DAYS);
@@ -4921,12 +4972,18 @@ public class MiqatAdaptiveWidgetPlugin extends Plugin {
                 if (s2 != null && s2 >= 0) ed.putInt("pro_stage2_days", s2);
             }
             if (call.hasOption("fullLockEnabled")) {
-                ed.putBoolean("pro_full_lock_enabled", Boolean.TRUE.equals(call.getBoolean("fullLockEnabled", false)));
+                ed.putBoolean("pro_full_lock_enabled", Boolean.TRUE.equals(call.getBoolean("fullLockEnabled", true)));
             }
             if (call.hasOption("isProUser")) {
                 ed.putBoolean("is_pro_user", Boolean.TRUE.equals(call.getBoolean("isProUser", false)));
             }
             ed.apply();
+            if (call.hasOption("serverNowMs")) {
+                Long sNow = call.getLong("serverNowMs", 0L);
+                if (sNow != null && sNow > 1700000000000L) {
+                    MiqatAdaptiveWidgetProvider.recordServerTimeMs(ctx, sNow);
+                }
+            }
             MiqatAdaptiveWidgetProvider.updateAllWidgets(ctx);
 
             // مزامنة البيانات الحية مع الويجتين الجديدين (ميقات – كلاسيكي و ميقات – لمسة ناعمة)
@@ -5036,7 +5093,7 @@ public class MiqatAdaptiveWidgetPlugin extends Plugin {
         if (ctx != null) {
             SharedPreferences.Editor ed = ctx.getSharedPreferences(MiqatAdaptiveWidgetProvider.PREFS_DATA, Context.MODE_PRIVATE).edit();
             if (call.hasOption("proLockEnabled")) {
-                ed.putBoolean("pro_lock_enabled", Boolean.TRUE.equals(call.getBoolean("proLockEnabled", false)));
+                ed.putBoolean("pro_lock_enabled", Boolean.TRUE.equals(call.getBoolean("proLockEnabled", true)));
             }
             if (call.hasOption("trialDays")) {
                 Integer td = call.getInt("trialDays", MiqatAdaptiveWidgetProvider.DEFAULT_TRIAL_DAYS);
@@ -5047,12 +5104,18 @@ public class MiqatAdaptiveWidgetPlugin extends Plugin {
                 if (s2 != null && s2 >= 0) ed.putInt("pro_stage2_days", s2);
             }
             if (call.hasOption("fullLockEnabled")) {
-                ed.putBoolean("pro_full_lock_enabled", Boolean.TRUE.equals(call.getBoolean("fullLockEnabled", false)));
+                ed.putBoolean("pro_full_lock_enabled", Boolean.TRUE.equals(call.getBoolean("fullLockEnabled", true)));
             }
             if (call.hasOption("isProUser")) {
                 ed.putBoolean("is_pro_user", Boolean.TRUE.equals(call.getBoolean("isProUser", false)));
             }
             ed.apply();
+            if (call.hasOption("serverNowMs")) {
+                Long sNow = call.getLong("serverNowMs", 0L);
+                if (sNow != null && sNow > 1700000000000L) {
+                    MiqatAdaptiveWidgetProvider.recordServerTimeMs(ctx, sNow);
+                }
+            }
             if (call.hasOption("devPassword") || call.hasOption("devPasswordHash")) {
                 MiqatAdaptiveWidgetProvider.applyRemoteDevPassword(
                         ctx,
@@ -8001,6 +8064,43 @@ if (fs.existsSync(MANIFEST)) {
       xml = xml.replace("<application", `    ${p}\n    <application`);
     }
   }
+  // قواعد النسخ الاحتياطي التلقائي لحفظ تاريخ أول تثبيت (first_install_at) عند إعادة التثبيت
+  const backupXmlDir = path.join(ANDROID_MAIN, "res/xml");
+  fs.mkdirSync(backupXmlDir, { recursive: true });
+  fs.writeFileSync(
+    path.join(backupXmlDir, "miqat_backup_rules.xml"),
+    `<?xml version="1.0" encoding="utf-8"?>
+<full-backup-content>
+    <include domain="sharedpref" path="miqat_adaptive_widget_prefs.xml" />
+</full-backup-content>
+`,
+    "utf8"
+  );
+  fs.writeFileSync(
+    path.join(backupXmlDir, "miqat_data_extraction_rules.xml"),
+    `<?xml version="1.0" encoding="utf-8"?>
+<data-extraction-rules>
+    <cloud-backup>
+        <include domain="sharedpref" path="miqat_adaptive_widget_prefs.xml" />
+    </cloud-backup>
+    <device-transfer>
+        <include domain="sharedpref" path="miqat_adaptive_widget_prefs.xml" />
+    </device-transfer>
+</data-extraction-rules>
+`,
+    "utf8"
+  );
+  xml = xml.replace(/<application([^>]*)>/, (fullTag, attrs) => {
+    let a = attrs;
+    if (/android:allowBackup=/.test(a)) a = a.replace(/android:allowBackup="[^"]*"/, 'android:allowBackup="true"');
+    else a += ' android:allowBackup="true"';
+    if (/android:fullBackupContent=/.test(a)) a = a.replace(/android:fullBackupContent="[^"]*"/, 'android:fullBackupContent="@xml/miqat_backup_rules"');
+    else a += ' android:fullBackupContent="@xml/miqat_backup_rules"';
+    if (/android:dataExtractionRules=/.test(a)) a = a.replace(/android:dataExtractionRules="[^"]*"/, 'android:dataExtractionRules="@xml/miqat_data_extraction_rules"');
+    else a += ' android:dataExtractionRules="@xml/miqat_data_extraction_rules"';
+    return `<application${a}>`;
+  });
+
   // حذف جميع الويجتات القديمة من قائمة أندرويد لإبقاء الويجت الذكي الموحّد فقط
   const removedWidgetReceivers = [
     "PrayerWidgetProvider",
@@ -8320,7 +8420,7 @@ if (fs.existsSync(WEB_DIR)) {
           ".settings-drawer { padding-top: calc(18px + env(safe-area-inset-top, 0px)) !important; }",
           ".mq-adhan-note-card { margin-top: 4px; padding: 10px 12px; border-radius: 13px; background: var(--card); border: 1px solid var(--bdr); color: var(--mut); font-size: 0.75rem; line-height: 1.65; backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }",
           "#pageAdhkar, .adhkar-page, [id*='pageAdhkar' i] { overflow-y: auto !important; -webkit-overflow-scrolling: touch; padding-bottom: calc(116px + env(safe-area-inset-bottom, 0px)) !important; }",
-          "[id*='tasbih' i], .tasbih-box, .tasbih-bar, .tasbih-footer { scroll-margin-bottom: 110px; margin-bottom: 18px; }",
+          "#pageAdhkar [id*='tasbih' i], .tasbih-box, .tasbih-bar, .tasbih-footer { scroll-margin-bottom: 110px; margin-bottom: 18px; }",
           ".mq-offset-bar { margin-top: 10px; display: flex; align-items: center; gap: 8px; width: 100%; }",
           ".mq-offset-btn { flex: 1; min-width: 0; border-radius: 13px; padding: 9.5px 12px; font-size: 0.82rem; font-weight: 800; cursor: pointer; border: 1px solid var(--bdr); background: var(--select-bg, var(--card)); color: var(--txt); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); transition: transform 0.14s ease, background 0.16s ease; white-space: nowrap; }",
           ".mq-offset-btn:active { transform: scale(0.97); }",
@@ -8739,6 +8839,17 @@ if (fs.existsSync(WEB_DIR)) {
           if (!FORCE_SHOW_AD_PREVIEW) setAdBannerVisible(false);
           return;
         }
+        let serverNowMs = 0;
+        try {
+          const hdrDate = res.headers && res.headers.get("date");
+          if (hdrDate) {
+            const p = Date.parse(hdrDate);
+            if (!Number.isNaN(p) && p > 1700000000000) {
+              serverNowMs = p;
+              if (typeof window.__miqatRecordServerTime === "function") window.__miqatRecordServerTime(p);
+            }
+          }
+        } catch (_) {}
         const data = await res.json();
         if (!data || typeof data !== "object") {
           if (!FORCE_SHOW_AD_PREVIEW) setAdBannerVisible(false);
@@ -8787,6 +8898,7 @@ if (fs.existsSync(WEB_DIR)) {
            typeof data.widgetTrialDays === "number" ||
            typeof data.widgetStage2Days === "number" ||
            typeof data.widgetFullLockEnabled === "boolean" ||
+           serverNowMs > 0 ||
            hasRemoteDevPass ||
            hasRemoteDevHash) &&
           window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.MiqatAdaptiveWidget &&
@@ -8797,6 +8909,7 @@ if (fs.existsSync(WEB_DIR)) {
           if (typeof data.widgetTrialDays === "number" && data.widgetTrialDays >= 0) proCfg.trialDays = Math.round(data.widgetTrialDays);
           if (typeof data.widgetStage2Days === "number" && data.widgetStage2Days >= 0) proCfg.stage2Days = Math.round(data.widgetStage2Days);
           if (typeof data.widgetFullLockEnabled === "boolean") proCfg.fullLockEnabled = data.widgetFullLockEnabled;
+          if (serverNowMs > 0) proCfg.serverNowMs = Math.round(serverNowMs);
           if (hasRemoteDevPass) proCfg.devPassword = data.widgetDevPassword.trim();
           if (hasRemoteDevHash) proCfg.devPasswordHash = data.widgetDevPasswordHash.trim();
           window.Capacitor.Plugins.MiqatAdaptiveWidget.syncProConfig(proCfg).then(() => {
