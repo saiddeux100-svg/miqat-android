@@ -589,8 +589,28 @@ console.log("==> [1c/6] توليد الويجت الذكي المتأقلم ال
     }
     const locStringsSpecs = [
       { dir: "values-ar", name: "ميقات" },
+      { dir: "values-ur", name: "ميقات" },
+      { dir: "values-fa", name: "ميقات" },
       { dir: "values-fr", name: "Miqat" },
-      { dir: "values-en", name: "Miqat" }
+      { dir: "values-en", name: "Miqat" },
+      { dir: "values-id", name: "Miqat" },
+      { dir: "values-in", name: "Miqat" },
+      { dir: "values-ms", name: "Miqat" },
+      { dir: "values-tr", name: "Miqat" },
+      { dir: "values-bn", name: "Miqat" },
+      { dir: "values-de", name: "Miqat" },
+      { dir: "values-es", name: "Miqat" },
+      { dir: "values-ru", name: "Miqat" },
+      { dir: "values-nl", name: "Miqat" },
+      { dir: "values-it", name: "Miqat" },
+      { dir: "values-sv", name: "Miqat" },
+      { dir: "values-pt", name: "Miqat" },
+      { dir: "values-bs", name: "Miqat" },
+      { dir: "values-sq", name: "Miqat" },
+      { dir: "values-sw", name: "Miqat" },
+      { dir: "values-ha", name: "Miqat" },
+      { dir: "values-so", name: "Miqat" },
+      { dir: "values-uz", name: "Miqat" }
     ];
     for (const sp of locStringsSpecs) {
       const ld = path.join(resDir, sp.dir);
@@ -1761,6 +1781,35 @@ public class MiqatAdaptiveWidgetProvider extends AppWidgetProvider {
         return out;
     }
 
+    public static boolean isRtlLang(String lang) {
+        return "ar".equals(lang) || "ur".equals(lang) || "fa".equals(lang);
+    }
+
+    public static String[] getPrayerLabelsForLang(String lang) {
+        if ("ar".equals(lang)) return new String[] { "الفجر", "الشروق", "الظهر", "العصر", "المغرب", "العشاء" };
+        if ("fr".equals(lang)) return new String[] { "Fajr", "Chorouq", "Dhuhr", "Asr", "Maghrib", "Isha" };
+        if ("id".equals(lang)) return new String[] { "Subuh", "Syuruq", "Dzuhur", "Ashar", "Maghrib", "Isya" };
+        if ("ms".equals(lang)) return new String[] { "Subuh", "Syuruk", "Zohor", "Asar", "Maghrib", "Isyak" };
+        if ("tr".equals(lang)) return new String[] { "İmsak", "Güneş", "Öğle", "İkindi", "Akşam", "Yatsı" };
+        if ("ur".equals(lang)) return new String[] { "فجر", "طلوعِ آفتاب", "ظہر", "عصر", "مغرب", "عشاء" };
+        if ("bn".equals(lang)) return new String[] { "ফজর", "সূর্যোদয়", "যোহর", "আসর", "মাগরিব", "ইশা" };
+        if ("fa".equals(lang)) return new String[] { "صبح", "طلوع آفتاب", "ظهر", "عصر", "مغرب", "عشاء" };
+        if ("de".equals(lang)) return new String[] { "Fadschr", "Sonnenaufgang", "Dhuhr", "Asr", "Maghrib", "Ischa" };
+        if ("es".equals(lang)) return new String[] { "Fajr", "Amanecer", "Dhuhr", "Asr", "Maghrib", "Isha" };
+        if ("ru".equals(lang)) return new String[] { "Фаджр", "Восход", "Зухр", "Аср", "Магриб", "Иша" };
+        if ("nl".equals(lang)) return new String[] { "Fadjr", "Zonsopgang", "Dhuhr", "Asr", "Maghrib", "Isha" };
+        if ("it".equals(lang)) return new String[] { "Fajr", "Alba", "Dhuhr", "Asr", "Maghrib", "Isha" };
+        if ("sv".equals(lang)) return new String[] { "Fajr", "Soluppgång", "Dhuhr", "Asr", "Maghrib", "Isha" };
+        if ("pt".equals(lang)) return new String[] { "Fajr", "Nascer", "Dhuhr", "Asr", "Maghrib", "Isha" };
+        if ("bs".equals(lang)) return new String[] { "Zora", "Izlazak", "Podne", "Ikindija", "Akšam", "Jacija" };
+        if ("sq".equals(lang)) return new String[] { "Sabahu", "Lindja", "Dreka", "Ikindia", "Akshami", "Jacia" };
+        if ("sw".equals(lang)) return new String[] { "Alfajiri", "Machweo", "Adhuhuri", "Alasiri", "Magharibi", "Isha" };
+        if ("ha".equals(lang)) return new String[] { "Asuba", "Rana", "Azahar", "La'asar", "Magariba", "Isha'i" };
+        if ("so".equals(lang)) return new String[] { "Subax", "Qorrax", "Duhur", "Casar", "Maqrib", "Cishaa" };
+        if ("uz".equals(lang)) return new String[] { "Bomdod", "Quyosh", "Peshin", "Asr", "Shom", "Xufton" };
+        return new String[] { "Fajr", "Sunrise", "Dhuhr", "Asr", "Maghrib", "Isha" };
+    }
+
     // استخراج اسم البلدة وحدها دون أي تفاصيل إضافية (مثل: مكة، منصورة)
     public static String extractShortTownName(String rawCity, String lang) {
         String fallback = "ar".equals(lang) ? "مكة" : "Makkah";
@@ -1962,11 +2011,7 @@ public class MiqatAdaptiveWidgetProvider extends AppWidgetProvider {
             String lang = data.getString("lang", "ar");
             String city = extractShortTownName(data.getString("city", "مكة"), lang);
 
-            String[] labels = "ar".equals(lang)
-                    ? new String[] { "الفجر", "الشروق", "الظهر", "العصر", "المغرب", "العشاء" }
-                    : ("fr".equals(lang)
-                        ? new String[] { "Fajr", "Chorouq", "Dhuhr", "Asr", "Maghrib", "Isha" }
-                        : new String[] { "Fajr", "Sunrise", "Dhuhr", "Asr", "Maghrib", "Isha" });
+            String[] labels = getPrayerLabelsForLang(lang);
 
             Calendar now = Calendar.getInstance();
             int nowSec = now.get(Calendar.HOUR_OF_DAY) * 3600 + now.get(Calendar.MINUTE) * 60 + now.get(Calendar.SECOND);
@@ -2393,9 +2438,9 @@ public class MiqatWidgetConfigActivity extends Activity {
     }
 
     private String tr(String ar, String fr, String en) {
+        if ("ar".equals(lang)) return ar;
         if ("fr".equals(lang)) return fr;
-        if ("en".equals(lang)) return en;
-        return ar;
+        return en;
     }
 
     private boolean isPreviewFree() {
@@ -2634,7 +2679,7 @@ public class MiqatWidgetConfigActivity extends Activity {
 
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
-        root.setLayoutDirection("ar".equals(lang) ? View.LAYOUT_DIRECTION_RTL : View.LAYOUT_DIRECTION_LTR);
+        root.setLayoutDirection(MiqatAdaptiveWidgetProvider.isRtlLang(lang) ? View.LAYOUT_DIRECTION_RTL : View.LAYOUT_DIRECTION_LTR);
         final int padH = dp(14);
         final int padTop = dp(18);
         final int padBot = dp(28);
@@ -3925,11 +3970,7 @@ public class MiqatWidgetConfigActivity extends Activity {
             data.getString("maghrib", "17:43"),
             data.getString("isha", "19:13")
         };
-        String[] labels = "ar".equals(lang)
-                ? new String[] { "الفجر", "الشروق", "الظهر", "العصر", "المغرب", "العشاء" }
-                : ("fr".equals(lang)
-                    ? new String[] { "Fajr", "Chorouq", "Dhuhr", "Asr", "Maghrib", "Isha" }
-                    : new String[] { "Fajr", "Sunrise", "Dhuhr", "Asr", "Maghrib", "Isha" });
+        String[] labels = MiqatAdaptiveWidgetProvider.getPrayerLabelsForLang(lang);
 
         previewCard.addView(makeHeaderPreview(city, activeTheme, primaryTxt, mutedTxt, accentTxt));
 
@@ -4044,11 +4085,7 @@ public class MiqatWidgetConfigActivity extends Activity {
             data.getString("maghrib", "17:43"),
             data.getString("isha", "19:13")
         };
-        String[] labels = "ar".equals(lang)
-                ? new String[] { "الفجر", "الشروق", "الظهر", "العصر", "المغرب", "العشاء" }
-                : ("fr".equals(lang)
-                    ? new String[] { "Fajr", "Chorouq", "Dhuhr", "Asr", "Maghrib", "Isha" }
-                    : new String[] { "Fajr", "Sunrise", "Dhuhr", "Asr", "Maghrib", "Isha" });
+        String[] labels = MiqatAdaptiveWidgetProvider.getPrayerLabelsForLang(lang);
 
         // ترويسة مصغرة + زر التبديل ‹ غير اللون ›
         LinearLayout top = new LinearLayout(this);
@@ -4494,9 +4531,9 @@ public class MiqatWidgetGalleryActivity extends Activity {
     }
 
     private String tr(String ar, String fr, String en) {
+        if ("ar".equals(lang)) return ar;
         if ("fr".equals(lang)) return fr;
-        if ("en".equals(lang)) return en;
-        return ar;
+        return en;
     }
 
     @Override
@@ -4565,7 +4602,7 @@ public class MiqatWidgetGalleryActivity extends Activity {
         header.addView(appIcon, icoLp);
 
         TextView appNameTv = new TextView(this);
-        appNameTv.setText("ar".equals(lang) ? "ميقات" : "Miqat");
+        appNameTv.setText(MiqatAdaptiveWidgetProvider.isRtlLang(lang) ? "ميقات" : "Miqat");
         appNameTv.setTextColor(Color.WHITE);
         appNameTv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 17f);
         appNameTv.setTypeface(null, Typeface.BOLD);
@@ -5724,12 +5761,50 @@ public class AdhanAlarmReceiver extends BroadcastReceiver {
         }
 
         String title;
-        if ("fr".equals(lang)) {
-            title = "Heure de la prière : " + prayerName;
-        } else if ("en".equals(lang)) {
-            title = "Prayer Time: " + prayerName;
-        } else {
+        if ("ar".equals(lang)) {
             title = "حان الآن موعد أذان " + prayerName;
+        } else if ("fr".equals(lang)) {
+            title = "Heure de la prière : " + prayerName;
+        } else if ("id".equals(lang)) {
+            title = "Waktu Shalat: " + prayerName;
+        } else if ("ms".equals(lang)) {
+            title = "Waktu Solat: " + prayerName;
+        } else if ("tr".equals(lang)) {
+            title = "Namaz Vakti: " + prayerName;
+        } else if ("ur".equals(lang)) {
+            title = "نماز کا وقت: " + prayerName;
+        } else if ("bn".equals(lang)) {
+            title = "নামাজের সময়: " + prayerName;
+        } else if ("fa".equals(lang)) {
+            title = "وقت اذان " + prayerName;
+        } else if ("de".equals(lang)) {
+            title = "Gebetszeit: " + prayerName;
+        } else if ("es".equals(lang)) {
+            title = "Hora de oración: " + prayerName;
+        } else if ("ru".equals(lang)) {
+            title = "Время намаза: " + prayerName;
+        } else if ("nl".equals(lang)) {
+            title = "Gebedstijd: " + prayerName;
+        } else if ("it".equals(lang)) {
+            title = "Orario di preghiera: " + prayerName;
+        } else if ("sv".equals(lang)) {
+            title = "Bönetid: " + prayerName;
+        } else if ("pt".equals(lang)) {
+            title = "Horário de oração: " + prayerName;
+        } else if ("bs".equals(lang)) {
+            title = "Vrijeme namaza: " + prayerName;
+        } else if ("sq".equals(lang)) {
+            title = "Koha e namazit: " + prayerName;
+        } else if ("sw".equals(lang)) {
+            title = "Wakati wa Swala: " + prayerName;
+        } else if ("ha".equals(lang)) {
+            title = "Lokacin Sallah: " + prayerName;
+        } else if ("so".equals(lang)) {
+            title = "Waqtiga Salaadda: " + prayerName;
+        } else if ("uz".equals(lang)) {
+            title = "Namoz vaqti: " + prayerName;
+        } else {
+            title = "Prayer Time: " + prayerName;
         }
 
         String body = city + (prayerTime.isEmpty() ? "" : " — " + prayerTime);
@@ -6173,9 +6248,13 @@ public class MiqatQuranPlayerService extends Service implements SensorEventListe
 
     private String buildSurahTitle(int sNum) {
         int idx = Math.max(0, Math.min(113, sNum - 1));
+        if ("ar".equals(lang)) return "سورة " + SURAH_NAMES_AR[idx];
         if ("fr".equals(lang)) return "Sourate " + SURAH_NAMES_LAT[idx];
-        if ("en".equals(lang)) return "Surah " + SURAH_NAMES_LAT[idx];
-        return "سورة " + SURAH_NAMES_AR[idx];
+        if ("tr".equals(lang)) return "Sure " + SURAH_NAMES_LAT[idx];
+        if ("de".equals(lang)) return "Sure " + SURAH_NAMES_LAT[idx];
+        if ("es".equals(lang) || "it".equals(lang) || "bs".equals(lang) || "sq".equals(lang) || "sw".equals(lang) || "ha".equals(lang) || "uz".equals(lang)) return "Sura " + SURAH_NAMES_LAT[idx];
+        if ("ru".equals(lang)) return "Сура " + SURAH_NAMES_LAT[idx];
+        return "Surah " + SURAH_NAMES_LAT[idx];
     }
 
     private String buildPrimaryUrlForSurah(int sNum) {
@@ -7333,12 +7412,12 @@ public class MiqatDailyReminderReceiver extends BroadcastReceiver {
             }
 
             String title;
-            if ("fr".equals(lang)) {
-                title = isTest ? "✨ Verset et invocation du jour (Test)" : "✨ Verset et invocation du jour — Miqat";
-            } else if ("en".equals(lang)) {
-                title = isTest ? "✨ Daily Verse & Dua (Test)" : "✨ Daily Verse & Dua — Miqat";
-            } else {
+            if ("ar".equals(lang)) {
                 title = isTest ? "✨ آية ودعاء اليوم (تجربة)" : "✨ آية ودعاء اليوم — ميقات";
+            } else if ("fr".equals(lang)) {
+                title = isTest ? "✨ Verset et invocation du jour (Test)" : "✨ Verset et invocation du jour — Miqat";
+            } else {
+                title = isTest ? "✨ Daily Verse & Dua (Test)" : "✨ Daily Verse & Dua — Miqat";
             }
 
             String shortBody = verse + " — " + dua;
@@ -7454,9 +7533,9 @@ public class MiqatDailyReminderPlugin extends Plugin {
 
     private String tr(Context ctx, String ar, String fr, String en) {
         String lg = MiqatDailyReminderReceiver.getLang(ctx);
+        if ("ar".equals(lg)) return ar;
         if ("fr".equals(lg)) return fr;
-        if ("en".equals(lg)) return en;
-        return ar;
+        return en;
     }
 
     @PluginMethod
@@ -8349,7 +8428,7 @@ if (fs.existsSync(WEB_DIR)) {
             adhanNote: ADHAN_NOTE_FR
           };
         }
-        if (l === "en") {
+        if (l !== "ar") {
           return {
             edit: "Adjust Prayer Times",
             save: "Save Changes",
@@ -9081,27 +9160,27 @@ if (fs.existsSync(WEB_DIR)) {
       drawer.appendChild(sec);
     }
     const l = (typeof lang !== "undefined" && lang) ? lang : "ar";
-    const title = l === "fr"
-      ? "Licences et droits d'auteur (DMCA)"
-      : (l === "en" ? "Licenses & Copyright (DMCA)" : "التراخيص وحقوق النشر (DMCA)");
-    const intro = l === "fr"
-      ? "Adhans sous licences libres (CC0 / CC BY) :"
-      : (l === "en"
-          ? "Open-license Adhans (CC0 / CC BY):"
-          : "أصوات الأذان برخص مفتوحة ومجانية (CC0 / CC BY):");
-    const streamNote = l === "fr"
-      ? "Les récitations coraniques sont diffusées en streaming uniquement (sans téléchargement) via AlQuran Cloud / Islamic Network et EveryAyah."
-      : (l === "en"
-          ? "Quran recitations are streamed online only (no MP3 downloads) via AlQuran Cloud / Islamic Network & EveryAyah."
-          : "التلاوات القرآنية تُبَث مباشرة عبر الإنترنت فقط (دون تحميل) من خوادم AlQuran Cloud / Islamic Network وEveryAyah.");
-    const dmcaNote = l === "fr"
-      ? "Vous êtes titulaire de droits sur une récitation ou un adhan et souhaitez son retrait ? Contactez-nous pour une suppression sous 24h :"
-      : (l === "en"
-          ? "Are you a rights holder requesting removal of a recitation or adhan? Contact us for removal within 24 hours:"
-          : "إذا كنت صاحب حق في أي تلاوة أو أذان وترغب في حذفه من التطبيق، يرجى التواصل معنا وسيتم الحذف خلال 24 ساعة:");
-    const btnLbl = l === "fr"
-      ? "✉️ Demander un retrait / Contacter le support"
-      : (l === "en" ? "✉️ Request Removal / Contact Support" : "✉️ تواصل معنا لطلب حذف تلاوة أو أذان");
+    const title = l === "ar"
+      ? "التراخيص وحقوق النشر (DMCA)"
+      : (l === "fr" ? "Licences et droits d'auteur (DMCA)" : "Licenses & Copyright (DMCA)");
+    const intro = l === "ar"
+      ? "أصوات الأذان برخص مفتوحة ومجانية (CC0 / CC BY):"
+      : (l === "fr"
+          ? "Adhans sous licences libres (CC0 / CC BY) :"
+          : "Open-license Adhans (CC0 / CC BY):");
+    const streamNote = l === "ar"
+      ? "التلاوات القرآنية تُبَث مباشرة عبر الإنترنت فقط (دون تحميل) من خوادم AlQuran Cloud / Islamic Network وEveryAyah."
+      : (l === "fr"
+          ? "Les récitations coraniques sont diffusées en streaming uniquement (sans téléchargement) via AlQuran Cloud / Islamic Network et EveryAyah."
+          : "Quran recitations are streamed online only (no MP3 downloads) via AlQuran Cloud / Islamic Network & EveryAyah.");
+    const dmcaNote = l === "ar"
+      ? "إذا كنت صاحب حق في أي تلاوة أو أذان وترغب في حذفه من التطبيق، يرجى التواصل معنا وسيتم الحذف خلال 24 ساعة:"
+      : (l === "fr"
+          ? "Vous êtes titulaire de droits sur une récitation ou un adhan et souhaitez son retrait ? Contactez-nous pour une suppression sous 24h :"
+          : "Are you a rights holder requesting removal of a recitation or adhan? Contact us for removal within 24 hours:");
+    const btnLbl = l === "ar"
+      ? "✉️ تواصل معنا لطلب حذف تلاوة أو أذان"
+      : (l === "fr" ? "✉️ Demander un retrait / Contacter le support" : "✉️ Request Removal / Contact Support");
     const mailHref = "mailto:" + activeSupportEmail + "?subject=" + encodeURIComponent("Miqat App - Copyright / Removal Request");
 
     sec.innerHTML =
@@ -9116,7 +9195,7 @@ if (fs.existsSync(WEB_DIR)) {
           btnLbl + '<div style="font-size:0.68rem;font-weight:400;opacity:0.9;margin-top:2px;direction:ltr">' + activeSupportEmail + '</div>' +
         '</a>' +
         '<a href="' + activePrivacyUrl + '" target="_blank" rel="noopener noreferrer" style="display:block;margin-top:6px;padding:7px 10px;border-radius:9px;text-align:center;text-decoration:none;font-weight:600;font-size:0.73rem;background:rgba(255,255,255,0.06);border:1px solid var(--bdr);color:var(--txt)">' +
-          (l === "fr" ? "🔒 Politique de confidentialité" : (l === "en" ? "🔒 Privacy Policy" : "🔒 سياسة الخصوصية")) +
+          (l === "ar" ? "🔒 سياسة الخصوصية" : (l === "fr" ? "🔒 Politique de confidentialité" : "🔒 Privacy Policy")) +
         '</a>' +
       '</div>';
   }
@@ -9153,7 +9232,7 @@ if (fs.existsSync(WEB_DIR)) {
           noFavsCompact: "Aucun verset favori pour le moment. Appuyez sur ★ sous le signet d'un verset pour l'ajouter."
         };
       }
-      if (l === "en") {
+      if (l !== "ar") {
         return {
           cardLbl: "Reading Stop Bookmark",
           goBtn: "Go to Ayah",
@@ -9968,13 +10047,13 @@ if (fs.existsSync(WEB_DIR)) {
 
       let soundDesc;
       if (state.soundMode === "silent") {
-        soundDesc = l === "fr" ? "Silencieux" : (l === "en" ? "Silent" : "صامت");
+        soundDesc = l === "ar" ? "صامت" : (l === "fr" ? "Silencieux" : "Silent");
       } else if (state.soundMode === "chime") {
-        soundDesc = l === "fr" ? "Carillon Miqat" : (l === "en" ? "Miqat Chime" : "رنة ميقات الخفيفة");
+        soundDesc = l === "ar" ? "رنة ميقات الخفيفة" : (l === "fr" ? "Carillon Miqat" : "Miqat Chime");
       } else if (state.soundMode === "custom" && state.soundTitle) {
         soundDesc = state.soundTitle;
       } else {
-        soundDesc = l === "fr" ? "Sonnerie par défaut" : (l === "en" ? "Phone default tone" : "رنة الهاتف الافتراضية");
+        soundDesc = l === "ar" ? "رنة الهاتف الافتراضية" : (l === "fr" ? "Sonnerie par défaut" : "Phone default tone");
       }
 
       if (l === "fr") {
@@ -9987,9 +10066,9 @@ if (fs.existsSync(WEB_DIR)) {
           testBtn: "Tester"
         };
       }
-      if (l === "en") {
+      if (l !== "ar") {
         return {
-          isRtl: false,
+          isRtl: (typeof isRtlLang === "function") ? isRtlLang(l) : false,
           title: "Daily Notification",
           timeText: tStr,
           ringLabel: "Tone",
