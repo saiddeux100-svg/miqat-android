@@ -9246,13 +9246,24 @@ if (fs.existsSync(WEB_DIR)) {
     }
 
     function makeRibbonSvg(w, h) {
-      return '<svg width="' + w + '" height="' + h + '" viewBox="0 0 18 24" fill="currentColor" aria-hidden="true">' +
-        '<path d="M2 1.6C2 0.72 2.72 0 3.6 0h10.8C15.28 0 16 0.72 16 1.6v21.15c0 0.66-0.74 1.04-1.28 0.66L9 19.35l-5.72 4.06C2.74 23.79 2 23.41 2 22.75V1.6z"/>' +
+      return '<svg width="' + w + '" height="' + h + '" viewBox="0 0 20 20" fill="currentColor" shape-rendering="geometricPrecision" aria-hidden="true">' +
+        '<path d="M4.2 1.8C4.2 1.08 4.78 0.5 5.5 0.5h9c0.72 0 1.3 0.58 1.3 1.3v16.7c0 0.58-0.66 0.92-1.14 0.58L10 15.72l-4.66 3.36c-0.48 0.34-1.14 0-1.14-0.58V1.8z"/>' +
+      '</svg>';
+    }
+
+    function makeLargeRibbonSvg() {
+      return '<svg width="46" height="106" viewBox="0 0 46 106" fill="none" shape-rendering="geometricPrecision" aria-hidden="true">' +
+        '<defs><linearGradient id="mqBigRibGrad" x1="0" y1="0" x2="0" y2="1">' +
+          '<stop offset="0%" stop-color="#14c174"/>' +
+          '<stop offset="55%" stop-color="#0fa866"/>' +
+          '<stop offset="100%" stop-color="#0b8c54"/>' +
+        '</linearGradient></defs>' +
+        '<path d="M7 0h32c3.87 0 7 3.13 7 7v95.2c0 2.55-2.92 4.02-4.96 2.48L23 91.1 4.96 104.68C2.92 106.22 0 104.75 0 102.2V7c0-3.87 3.13-7 7-7z" fill="url(#mqBigRibGrad)"/>' +
       '</svg>';
     }
 
     function makeStarSvg(w, h) {
-      return '<svg width="' + w + '" height="' + h + '" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">' +
+      return '<svg width="' + w + '" height="' + h + '" viewBox="0 0 24 24" fill="currentColor" shape-rendering="geometricPrecision" aria-hidden="true">' +
         '<path d="M12 2.4l2.92 6.08 6.68.92-4.86 4.68 1.18 6.64L12 17.52l-5.92 3.2 1.18-6.64L2.4 9.4l6.68-.92L12 2.4z"/>' +
       '</svg>';
     }
@@ -9262,17 +9273,20 @@ if (fs.existsSync(WEB_DIR)) {
       const st = document.createElement("style");
       st.id = "mqQuranBmCss";
       st.textContent = [
-        ".mushaf-surface { padding: 0 22px 88px !important; }",
-        ".reader-top-bar { margin: 0 -22px 8px !important; padding-left: 14px !important; padding-right: 14px !important; }",
+        ".mushaf-surface { padding: 0 18px 94px 13px !important; }",
+        ".reader-top-bar { margin: 0 -18px 8px -13px !important; padding-left: 14px !important; padding-right: 14px !important; }",
         ".mushaf-page-flow { padding: 4px 4px 4px 2px !important; }",
-        ".ayah-item { position: relative; padding: 11px 8px 11px 30px !important; min-height: 64px; }",
+        ".ayah-item { position: relative; padding: 13px 4px 14px 2px !important; min-height: 68px; overflow: visible !important; }",
+        ".ayah-item > .ayah-ar, .ayah-item > .ayah-trans, .ayah-item > .ayah-translit { position: relative; z-index: 2; }",
         ".ayah-item .ayah-ar .ayah-star-btn { display: none !important; }",
         ".ayah-item.playing { border-color: #10b981 !important; background: rgba(16, 185, 129, 0.17) !important; }",
         ".page-ayah-span.playing { background: rgba(16, 185, 129, 0.24) !important; border-radius: 6px; }",
         ".mushaf-surface.qtheme-dark .ayah-item.playing, .mushaf-surface.qtheme-emerald .ayah-item.playing, .mushaf-surface.qtheme-navy .ayah-item.playing, .mushaf-surface.qtheme-charcoal .ayah-item.playing { border-color: #34d399 !important; background: rgba(16, 185, 129, 0.22) !important; }",
         ".mushaf-surface.qtheme-dark .page-ayah-span.playing, .mushaf-surface.qtheme-emerald .page-ayah-span.playing, .mushaf-surface.qtheme-navy .page-ayah-span.playing, .mushaf-surface.qtheme-charcoal .page-ayah-span.playing { background: rgba(52, 211, 153, 0.26) !important; }",
-        ".mq-ayah-side-tools { position: absolute; left: 0px; top: 10px; width: 22px; display: flex; flex-direction: column; align-items: center; gap: 7px; z-index: 3; }",
-        ".mq-bm-btn, .mq-star-side-btn { border: none; background: transparent; padding: 0; margin: 0; cursor: pointer; width: 22px; height: 22px; display: inline-flex; align-items: center; justify-content: center; color: rgba(115, 122, 130, 0.38); transition: transform 0.16s ease, color 0.18s ease, filter 0.18s ease; -webkit-tap-highlight-color: transparent; }",
+        ".mq-ayah-big-ribbon { position: absolute; top: 4px; left: -10px; width: 46px; height: 106px; z-index: 0; pointer-events: none; opacity: 0; transform: translateY(-6px) scaleY(0.92); transform-origin: top center; transition: opacity 0.22s ease, transform 0.24s cubic-bezier(0.22, 1, 0.36, 1); }",
+        ".ayah-item.has-stop-bm > .mq-ayah-big-ribbon { opacity: 0.90; transform: translateY(0) scaleY(1); }",
+        ".mq-ayah-side-tools { position: relative; z-index: 2; width: 100%; display: flex; flex-direction: row; align-items: center; justify-content: flex-start; direction: rtl; gap: 11px; margin-top: 18px; padding: 2px 0 4px; }",
+        ".mq-bm-btn, .mq-star-side-btn { border: none; background: transparent; padding: 0; margin: 0; cursor: pointer; width: 24px; height: 24px; display: inline-flex; align-items: center; justify-content: center; color: rgba(115, 122, 130, 0.44); transition: transform 0.16s ease, color 0.18s ease, filter 0.18s ease; -webkit-tap-highlight-color: transparent; }",
         ".mq-bm-btn:active, .mq-star-side-btn:active { transform: scale(0.84); }",
         ".mq-bm-btn.active, .mq-star-side-btn.active { color: #0f9d68; transform: scale(1.08); filter: drop-shadow(0 2px 6px rgba(16, 185, 129, 0.42)); }",
         ".mushaf-surface.qtheme-dark .mq-bm-btn, .mushaf-surface.qtheme-dark .mq-star-side-btn, .mushaf-surface.qtheme-emerald .mq-bm-btn, .mushaf-surface.qtheme-emerald .mq-star-side-btn, .mushaf-surface.qtheme-navy .mq-bm-btn, .mushaf-surface.qtheme-navy .mq-star-side-btn, .mushaf-surface.qtheme-charcoal .mq-bm-btn, .mushaf-surface.qtheme-charcoal .mq-star-side-btn { color: rgba(215, 226, 232, 0.36); }",
@@ -9604,6 +9618,18 @@ if (fs.existsSync(WEB_DIR)) {
           Number(btn.dataset.anum) === bm.numInSurah
         );
         btn.classList.toggle("active", isMatch);
+        const ayahEl = btn.closest(".ayah-item");
+        if (ayahEl) {
+          ayahEl.classList.toggle("has-stop-bm", isMatch);
+          let bigRib = ayahEl.querySelector(":scope > .mq-ayah-big-ribbon");
+          if (isMatch && !bigRib) {
+            bigRib = document.createElement("div");
+            bigRib.className = "mq-ayah-big-ribbon";
+            bigRib.setAttribute("aria-hidden", "true");
+            bigRib.innerHTML = makeLargeRibbonSvg();
+            ayahEl.insertBefore(bigRib, ayahEl.firstChild);
+          }
+        }
       });
     }
 
@@ -9647,7 +9673,7 @@ if (fs.existsSync(WEB_DIR)) {
         bmBtn.dataset.snum = String(ayah.surahNum);
         bmBtn.dataset.anum = String(ayah.numberInSurah);
         bmBtn.setAttribute("aria-label", s.ariaMark);
-        bmBtn.innerHTML = makeRibbonSvg(15, 20);
+        bmBtn.innerHTML = makeRibbonSvg(17, 17);
 
         bmBtn.addEventListener("click", (ev) => {
           ev.preventDefault();
@@ -9712,8 +9738,18 @@ if (fs.existsSync(WEB_DIR)) {
           syncStopBookmarkShortcutsUI();
         });
 
-        sideTools.appendChild(bmBtn);
+        if (node.classList.contains("ayah-item")) {
+          node.classList.toggle("has-stop-bm", isBmActive);
+          if (isBmActive && !node.querySelector(":scope > .mq-ayah-big-ribbon")) {
+            const bigRib = document.createElement("div");
+            bigRib.className = "mq-ayah-big-ribbon";
+            bigRib.setAttribute("aria-hidden", "true");
+            bigRib.innerHTML = makeLargeRibbonSvg();
+            node.insertBefore(bigRib, node.firstChild);
+          }
+        }
         sideTools.appendChild(starBtn);
+        sideTools.appendChild(bmBtn);
         node.appendChild(sideTools);
       });
     }
